@@ -3,6 +3,8 @@ import type { Exercise } from './exercise';
 import type { PiecePlan } from './plan';
 import type { KeyLive, PieceGrade } from './grade';
 import { fretList, type Shape } from './guitar';
+import { cueMidi, openStrings, type Lesson } from '../trainer/curriculum';
+import { noteNames } from '../music/notes';
 import {
   GRAVITY,
   celebration,
@@ -48,7 +50,7 @@ export function pieceShell(): void {
     <header class="trainer-header topbar"><button id="piece-menu" type="button" class="icon-btn" aria-label="Open menu" aria-haspopup="dialog">${ICON_MENU}</button><div class="brand"><h1 id="piece-title">Learn a piece</h1><span id="piece-composer" class="composer"></span></div><button id="piece-today-chip" type="button" class="chip" aria-haspopup="dialog">${ICON_RING}<span id="piece-today-long" class="long"></span><span id="piece-today-short" class="short"></span></button><button id="piece-status-chip" type="button" class="chip status-chip" aria-haspopup="dialog"><span class="dot" aria-hidden="true"></span><span id="piece-status-long" class="long"></span><span id="piece-status-short" class="short"></span></button></header>
     <section class="lesson-card stage" aria-labelledby="unit-title">
       <div class="hud">
-        <div class="hud-passage"><span id="unit-stage" class="eyebrow"></span><div class="passage-row"><h2 id="unit-title"></h2><span id="unit-stars" class="unit-stars"></span><details id="piece-about-step" class="about-step"><summary aria-label="About this step">${ICON_INFO}</summary><div class="about-body"><p id="unit-goal"></p><p id="unit-why" class="unit-why"></p><div id="lane-help"></div><p id="piece-about-muted" class="about-muted"></p></div></details></div><p id="unit-caption" class="unit-caption"></p></div>
+        <div class="hud-passage"><span id="unit-stage" class="eyebrow"></span><div class="passage-row"><h2 id="unit-title"></h2><span id="unit-stars" class="unit-stars"></span><details id="piece-about-step" class="about-step"><summary aria-label="About this step">${ICON_INFO}</summary><div class="about-body"><p id="unit-goal"></p><p id="unit-why" class="unit-why"></p><p id="unit-technique" class="unit-technique" hidden></p><div id="unit-phrase" class="phrase-preview" aria-label="Phrase notes"></div><div id="lane-help"></div><p id="piece-about-muted" class="about-muted"></p></div></details></div><p id="unit-caption" class="unit-caption"></p></div>
         <div class="hud-tempo" id="piece-tempo">
           <div class="readout"><span id="piece-bpm-num" class="bpm-num"></span><div class="bpm-side"><div class="side-row"><span class="bpm-unit">BPM</span><span id="piece-free-tag" class="free-tag" hidden>free</span><button id="piece-free-open" type="button" class="icon-btn pencil" aria-label="Free tempo" aria-expanded="false" aria-controls="piece-free">${ICON_PEN}</button></div><p class="goal-row"><span id="piece-tempo-help"></span><span id="piece-goal-sub" class="goal-sub"></span></p></div>
             <div id="piece-free" class="free-pop" role="group" aria-label="Free tempo" hidden><div class="stepper"><button id="piece-bpm-down" type="button" aria-label="Slower">−</button><input id="piece-bpm" type="number" min="20" max="240" step="1" inputmode="numeric" aria-label="Tempo in BPM" aria-describedby="piece-free-line piece-bpm-error"><button id="piece-bpm-up" type="button" aria-label="Faster">+</button></div><p id="piece-free-line">Free tempo: takes here do not move the ladder</p><p id="piece-bpm-error" class="free-error"></p><button id="piece-free-back" type="button" class="free-back" hidden></button><button id="piece-free-done" type="button" class="free-done">Done</button></div>
@@ -80,9 +82,9 @@ export function pieceShell(): void {
         <ol id="today-list" class="today-list"></ol><p id="today-done" class="today-done" role="status" hidden></p><button id="piece-next">Next in today's plan</button>
         <p class="muted">One phrase at a time: hear the piece, warm up, review what is due, play yesterday's new steps again, then today's phrase. Short sessions on several days beat one long one. Keep going as long as you like.</p></details>
       <details id="piece-map"><summary>Your piece <span id="map-count" class="muted"></span></summary><div id="map-body"></div></details>
-      <details id="piece-course"><summary>Course <span id="course-count"></span></summary><div class="instrument-toggle course-views" role="group" aria-label="Show the course as"><button id="course-view-journey" type="button" aria-pressed="true">Journey</button><button id="course-view-list" type="button" aria-pressed="false">List</button></div><div id="course-journey" class="journey"></div><div id="course-list-view" hidden><p>Each step climbs a tempo ladder: 50, 60, 70, 80, 88, 94 and 100% of the goal tempo. Two clean, comfortable takes at a step (80% or better, not necessarily in a row) move up one step. At 80% and 100% three takes fade the help: notes visible, then from memory, then a click only on each bar. Two needs-more-room takes in a row (under 65%, or answered "Needs more room") step down. Hands together, joins and sections open as their parts reach the tempo they need.</p><div id="course-list"></div></div></details>
+      <details id="piece-course"><summary>Course <span id="course-count"></span></summary><div class="instrument-toggle course-views" role="group" aria-label="Show the course as"><button id="course-view-journey" type="button" aria-pressed="true">Journey</button><button id="course-view-list" type="button" aria-pressed="false">List</button></div><div class="course-tools"><button id="piece-guided" type="button" hidden>Bring back the cues</button></div><div id="course-journey" class="journey"></div><div id="course-list-view" hidden><p>Each step climbs a tempo ladder: 50, 60, 70, 80, 88, 94 and 100% of the goal tempo. Two clean, comfortable takes at a step (80% or better, not necessarily in a row) move up one step. At 80% and 100% three takes fade the help: notes visible, then from memory, then a click only on each bar. Two needs-more-room takes in a row (under 65%, or answered "Needs more room") step down. Hands together, joins and sections open as their parts reach the tempo they need.</p><div id="course-list"></div></div></details>
       <details id="piece-setup" class="piece-setup"><summary>Piece &amp; input <span id="piece-setup-summary" class="muted">Piano · Microphone</span></summary>
-        <div class="piece-controls"><label>Piece <select id="piece-select"></select></label><div class="instrument-toggle" role="group" aria-label="Instrument"><button id="inst-piano" aria-pressed="true">Piano</button><button id="inst-guitar" aria-pressed="false">Guitar</button><button id="inst-accompany" aria-pressed="false">Accompany</button></div><div class="instrument-toggle" id="input-toggle" role="group" aria-label="Play with"><button id="input-mic" aria-pressed="true">Microphone</button><button id="input-keys" aria-pressed="false">Keyboard · MIDI</button></div><label class="inline-check"><input type="checkbox" id="piece-backing"> <span id="piece-backing-label">Play the other hand with me</span></label></div>
+        <div class="piece-controls"><label>Piece <select id="piece-select"></select></label><button id="piece-foundations" type="button" class="link-btn">Guitar Foundations · 13 lessons</button><div class="instrument-toggle" role="group" aria-label="Instrument"><button id="inst-piano" aria-pressed="true">Piano</button><button id="inst-guitar" aria-pressed="false">Guitar</button><button id="inst-accompany" aria-pressed="false">Accompany</button></div><div class="instrument-toggle" id="input-toggle" role="group" aria-label="Play with"><button id="input-mic" aria-pressed="true">Microphone</button><button id="input-keys" aria-pressed="false">Keyboard · MIDI</button></div><label class="inline-check"><input type="checkbox" id="piece-backing"> <span id="piece-backing-label">Play the other hand with me</span></label></div>
       </details>
       <details id="piece-settings"><summary>Sound &amp; timing <span id="piece-setup-hint"></span></summary>
         <div class="trainer-status"><span id="piece-mic">Mic off</span><span id="piece-model"></span><span id="piece-calibration">Timing not calibrated</span><span id="piece-verified"></span></div>
@@ -114,6 +116,25 @@ export function pieceShell(): void {
       </div>
     </div></dialog>
   </main>`;
+}
+
+/**
+ * Foundations' suggested positions, thin string at the top, as the guitar course draws them. Moved here so the Pieces
+ * page can show it without pulling in the retired course page.
+ */
+export function fretGuide(lesson: Lesson): string {
+  const positions = [...new Map(lesson.notes.map((n) => [`${n.string}:${n.fret}`, n])).values()];
+  return `<svg viewBox="0 0 310 160" role="img" aria-label="Suggested note positions, thin string at top">${Array.from({ length: 6 }, (_, i) => `<line x1="48" x2="292" y1="${24 + i * 23}" y2="${24 + i * 23}" stroke="#657268" stroke-width="${1 + i * 0.15}"/><text x="8" y="${28 + i * 23}" fill="#a5b4a8" font-size="12">${i + 1} ${noteNames[openStrings[i] % 12]}</text>`).join('')}${Array.from({ length: 5 }, (_, i) => `<line x1="${65 + i * 55}" x2="${65 + i * 55}" y1="18" y2="144" stroke="#798776" stroke-width="${i === 0 ? 4 : 1}"/>${i ? `<text x="${38 + i * 55}" y="12" fill="#a5b4a8" font-size="10">${i}</text>` : ''}`).join('')}${positions.map((n) => `<circle cx="${n.fret ? 38 + n.fret * 55 : 51}" cy="${24 + (n.string - 1) * 23}" r="9" fill="#c8d8a7"/><text x="${n.fret ? 38 + n.fret * 55 : 51}" y="${28 + (n.string - 1) * 23}" text-anchor="middle" font-size="10" fill="#17211b">${n.fret}</text>`).join('')}</svg>`;
+}
+/** The phrase's own note names and positions, one chip per distinct string and fret, as the guitar course shows them. */
+export function phrasePreview(lesson: Lesson): string {
+  if (lesson.rhythmOnly)
+    return '<span>Muted strings · rhythm only</span><small>Chord identity and strum direction are not graded.</small>';
+  const positions = [...new Map(lesson.notes.map((n) => [`${n.string}:${n.fret}`, n])).values()];
+  return (
+    positions.map((n) => `<span>${noteName(cueMidi(n))} · string ${n.string}, fret ${n.fret}</span>`).join('') +
+    '<small>Sound is graded; string choice is a guide.</small>'
+  );
 }
 
 const HAND = { L: '#8fb9d9', R: '#c8d8a7' };

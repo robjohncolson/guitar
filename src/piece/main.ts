@@ -35,6 +35,14 @@ import {
   type UnitProgress,
 } from './progress';
 import { pieceMap } from './map';
+import {
+  buildFoundationsCurriculum,
+  FOUNDATIONS_ID,
+  FOUNDATIONS_STAGES,
+  FOUNDATIONS_TITLE,
+  foundationsExercise,
+} from './foundations';
+import { lessons } from '../trainer/curriculum';
 import { bestKey, compareTake, keyStats, pruneBests, tightness, timingSummary } from './bests';
 import { PieceAudio, type PieceTake } from './audio';
 import {
@@ -44,11 +52,13 @@ import {
   clearMoment,
   drawKeys,
   drawStrings,
+  fretGuide,
   handColour,
   keyHit,
   laneAnimating,
   laneResized,
   lightProbe,
+  phrasePreview,
   pieceShell,
   setLaneHeight,
   showMoment,
@@ -433,13 +443,22 @@ const heard = new Set<string>(),
   session = { takes: 0, seconds: 0, notes: [] as string[] },
   visit = new Visit(progress.units);
 
-const courseTag = () => (instrument === 'piano' ? '' : pieceCourse() ? '#guitar-piece' : '#guitar');
-const stagesNow = () => (instrument === 'piano' ? STAGES : pieceCourse() ? PIECE_STAGES : GUITAR_STAGES);
-const units = () => (instrument === 'piano' ? curriculum.units : pieceCourse() ? pUnits : gUnits);
+const courseTag = () =>
+  isFoundations() ? '' : instrument === 'piano' ? '' : pieceCourse() ? '#guitar-piece' : '#guitar';
+/** Foundations is a guitar-only built-in course with its own six stages. */
+function isFoundations(): boolean {
+  return pack?.id === FOUNDATIONS_ID;
+}
+const foundationLesson = (u: Unit) =>
+  isFoundations() ? lessons.find((lesson) => lesson.id === (u.lessonId ?? u.id)) : undefined;
+const stagesNow = () =>
+  isFoundations() ? FOUNDATIONS_STAGES : instrument === 'piano' ? STAGES : pieceCourse() ? PIECE_STAGES : GUITAR_STAGES;
+const units = () =>
+  isFoundations() ? curriculum.units : instrument === 'piano' ? curriculum.units : pieceCourse() ? pUnits : gUnits;
 const key = (id: string) => progressId(`${pack.id}${courseTag()}`, id);
 const get = (id: string): UnitProgress | undefined => progress.units[key(id)];
 const current = () => get(unit.id) ?? initialUnit();
-const goal = () => progress.goals[pack.id] ?? score.tempo.bpm;
+const goal = () => progress.goals[pack.id] ?? (isFoundations() ? curriculum.goalBpm : score.tempo.bpm);
 const bpmNow = () => (spot ? spot.bpm : (manualBpm ?? rungBpm(unit, current())));
 const placeTarget = () => {
   const top = unit.rungs.length - 1;
@@ -591,7 +610,14 @@ function loadPack(id: string): void {
   choice = undefined;
   offer = undefined;
   const all = packs(),
-    load = pickPack(all, id);
+    wasFoundations = isFoundations();
+  if (id === FOUNDATIONS_ID) {
+    loadFoundations(all);
+    return;
+  }
+  // Foundations locks the guitar in place while it is open; another piece gets the learner's own instrument back.
+  if (wasFoundations) instrument = progress.selected.instrument;
+  const load = pickPack(all, id);
   if (!load) {
     // Nothing readable at all: say why, keep whatever was open in place, and still fill the picker.
     const broken = all.find((p) => p.id === id) ?? all[0];
@@ -611,6 +637,7 @@ function loadPack(id: string): void {
   pieceArr = arrangePiece(score);
   pUnits = guitarPieceUnits(score, pieceArr, goal());
   progress.selected.piece = pack.id;
+  pressCourse();
   paintPicker(all);
   el('piece-title').textContent = score.meta.title;
   el('piece-composer').textContent = score.meta.composer;
@@ -625,16 +652,46 @@ function loadPack(id: string): void {
   // selectUnit clears NOTICE, so a piece file's problem is said once the fallback step has opened.
   if (load.refused) say('piece-error', pieceProblems(load.refused.compiled.diagnostics));
 }
+/**
+ * The built-in guitar course as one Pieces course: no piece file, no score. Its lessons keep their own goal tempo, so
+ * the piece's goal field only says what the course holds. The instrument is locked to Guitar while it is open.
+ */
+function loadFoundations(all: Pack[]): void {
+  pack = { id: FOUNDATIONS_ID, text: '', origin: 'bundled' };
+  instrument = 'guitar';
+  curriculum = buildFoundationsCurriculum();
+  gUnits = [];
+  pUnits = [];
+  progress.selected.piece = FOUNDATIONS_ID;
+  pressCourse();
+  paintPicker(all);
+  el('piece-title').textContent = FOUNDATIONS_TITLE;
+  el('piece-composer').textContent = '13 lessons · six stages';
+  el('piece-summary').textContent = curriculum.summary.slice(1).join(' · ');
+  paintVerified();
+  el<HTMLInputElement>('piece-goal').value = String(goal());
+  el('piece-goal-help').textContent = 'Each lesson keeps its own goal tempo';
+  paintAbout();
+  const wanted =
+    progress.selected.unit && units().some((u) => u.id === progress.selected.unit) ? progress.selected.unit : landing();
+  selectUnit(wanted);
+}
 /** The piece picker (pickerLabel: his own pieces say "yours", and "draft" until he has confirmed them by ear). */
 function paintPicker(all = packs()): void {
-  el<HTMLSelectElement>('piece-select').innerHTML = all
-    .map((p) => {
-      const meta = pieceMeta(p.text);
-      return `<option value="${escape(p.id)}"${p.id === pack?.id ? ' selected' : ''}>${escape(pickerLabel(meta.title ?? p.id, p.origin, meta.verified))}</option>`;
-    })
-    .join('');
+  el<HTMLSelectElement>('piece-select').innerHTML =
+    `<option value="${FOUNDATIONS_ID}"${isFoundations() ? ' selected' : ''}>${escape(FOUNDATIONS_TITLE)} (13 lessons)</option>` +
+    all
+      .map((p) => {
+        const meta = pieceMeta(p.text);
+        return `<option value="${escape(p.id)}"${p.id === pack?.id ? ' selected' : ''}>${escape(pickerLabel(meta.title ?? p.id, p.origin, meta.verified))}</option>`;
+      })
+      .join('');
 }
 function paintVerified(): void {
+  if (isFoundations()) {
+    el('piece-verified').textContent = `${FOUNDATIONS_STAGES.length} stages · 13 short guitar lessons`;
+    return;
+  }
   el('piece-verified').textContent =
     pack.origin === 'mine' && isDraft(score.meta.verified)
       ? 'Draft: listen with Hear the whole piece, then confirm it under Add your own piece'
@@ -646,6 +703,19 @@ function paintVerified(): void {
         }[score.meta.verified];
 }
 function paintAbout(): void {
+  if (isFoundations()) {
+    el('piece-about-body').innerHTML =
+      `<p>${escape(`${FOUNDATIONS_TITLE}: ${curriculum.summary.join('. ')}.`)}</p>` +
+      `<h3>${escape(`${FOUNDATIONS_STAGES.length} stages`)}</h3><ul class="plain">${FOUNDATIONS_STAGES.map(
+        (name, i) => {
+          const members = curriculum.units.filter((u) => u.stage === i);
+          return `<li><strong>${escape(name)}</strong> · ${members.map((u) => escape(u.title)).join(', ')}</li>`;
+        },
+      ).join('')}</ul>` +
+      '<p class="muted">The microphone checks timing and pitch. Two or more strings at once, and strums, are timing only. Fingering, tone and posture stay for you to judge.</p>';
+    el('piece-listen').hidden = true;
+    return;
+  }
   const spans = chordSpans(score),
     counts = new Map<string, number>();
   for (const s of spans) counts.set(s.symbol, (counts.get(s.symbol) ?? 0) + 1);
@@ -666,11 +736,13 @@ function prepareEar(): void {
   if (painted) audio.prepareFor(exercise);
 }
 const stepExercise = () =>
-  instrument === 'piano'
-    ? exerciseFor(score, unit)
-    : pieceCourse()
-      ? pieceExercise(score, pieceArr, unit)
-      : guitarExerciseFor(score, arrangement, unit);
+  isFoundations()
+    ? foundationsExercise(unit)
+    : instrument === 'piano'
+      ? exerciseFor(score, unit)
+      : pieceCourse()
+        ? pieceExercise(score, pieceArr, unit)
+        : guitarExerciseFor(score, arrangement, unit);
 function selectUnit(id: string): void {
   const dropped = Boolean(pending);
   audio.stop();
@@ -695,7 +767,8 @@ function selectUnit(id: string): void {
   exercise = stepExercise();
   prepareEar();
   progress.selected.unit = unit.id;
-  progress.selected.instrument = instrument;
+  // Foundations is locked to the guitar; another piece gets back the learner's own instrument choice.
+  if (!isFoundations()) progress.selected.instrument = instrument;
   const stages = stagesNow();
   el('unit-stage').textContent = `${String(unit.stage + 1).padStart(2, '0')} · ${stages[unit.stage].toUpperCase()}`;
   el('unit-title').textContent = unit.title;
@@ -712,12 +785,20 @@ function selectUnit(id: string): void {
       return `Bar ${at.number}, beat ${at.beat}: ${e.notes.map((n) => `${noteName(n.midi, exercise.keySig)}${n.finger ? ` finger ${n.finger}` : ''}${part(n.hand)}`).join(', ')}`;
     })
     .join('. ');
-  el('unit-shapes').innerHTML = exercise.shapes
-    ? exercise.shapes
-        .filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i)
-        .map((s) => chordBox(s, exercise.capo))
-        .join('')
-    : '';
+  const lesson = foundationLesson(unit);
+  el('unit-technique').textContent = lesson?.technique ?? '';
+  el('unit-technique').hidden = !lesson;
+  el('unit-phrase').innerHTML = lesson ? phrasePreview(lesson) : '';
+  el('unit-phrase').hidden = !lesson;
+  el('unit-shapes').innerHTML = lesson
+    ? `<div class="unit-fret-guide">${fretGuide(lesson)}</div>`
+    : exercise.shapes
+      ? exercise.shapes
+          .filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i)
+          .map((s) => chordBox(s, exercise.capo))
+          .join('')
+      : '';
+  el('piece-listen').hidden = isFoundations();
   applyInput();
   const backing = el<HTMLInputElement>('piece-backing');
   const other = pieceCourse()
@@ -750,14 +831,53 @@ function paintCourse(): void {
     `· all ${list.filter((u) => !u.sameAs).length} steps · ${starCount(pieceStars(list, get))}`;
   if (unit) el('unit-stars').innerHTML = stepStarsHtml(list, unit, get, now);
   el('course-list').innerHTML = courseListHtml(stagesNow(), row);
+  if (isFoundations()) {
+    // The six-stage course: each lesson is its own stop, grouped by stage, instead of a map of written bars.
+    const journeyRow = { ...row, units: foundationsJourneyUnits(list) };
+    journey.paint(() => ({
+      ...journeyRow,
+      score: foundationsJourneyScore(),
+      plan: new Set(todayPlan().map((r) => r.unit.id)),
+    }));
+    el('map-count').textContent = `· ${FOUNDATIONS_STAGES.length} stages`;
+    el('map-body').innerHTML = courseListHtml(FOUNDATIONS_STAGES, row);
+    return;
+  }
   journey.paint(() => ({ ...row, score, plan: new Set(todayPlan().map((r) => r.unit.id)) }));
   // The headline progress: a map of the piece from saved progress only.
   const map = pieceMap(score, list, get, now, instrument, unit?.id);
   el('map-count').textContent = `· ${map.headline}`;
   el('map-body').innerHTML = map.html;
 }
+/** Foundations lessons as journey stops, one per lesson: each gets its own bar so the map groups them by stage. */
+function foundationsJourneyUnits(list: Unit[]): Unit[] {
+  return list.map((u, i) => ({ ...u, kind: 'section' as const, bars: [i] }));
+}
+/** The stage sections and one synthetic bar per lesson, for the journey map only. Nothing here is saved. */
+function foundationsJourneyScore(): {
+  sections: { name: string; from: number; to: number }[];
+  bars: { number: number }[];
+} {
+  const at = new Map(curriculum.units.map((u, i) => [u.id, i]));
+  return {
+    sections: FOUNDATIONS_STAGES.map((name, i) => {
+      const members = curriculum.units.filter((u) => u.stage === i),
+        first = members[0],
+        last = members[members.length - 1];
+      return { name, from: first ? at.get(first.id)! : 0, to: last ? at.get(last.id)! : 0 };
+    }),
+    bars: curriculum.units.map((_, i) => ({ number: i + 1 })),
+  };
+}
 /** Today's checklist for this course, fixed the first time it is shown each day so that it has an end. */
 const courseKey = () => `${pack.id}${courseTag()}`;
+/**
+ * The course as the daily plan reads it. Foundations lessons are each their own stop, like a passage: the plan walks
+ * them one at a time. This mapping is for the plan only; it is never saved.
+ */
+const planUnits = () =>
+  isFoundations() ? units().map((u, i) => ({ ...u, kind: 'section' as const, bars: [i] })) : units();
+const planCourse = () => ({ ...curriculum, units: planUnits() });
 function todayPlan(): PlanRow[] {
   const now = Date.now(),
     day = dayOf(now),
@@ -767,7 +887,7 @@ function todayPlan(): PlanRow[] {
       const u = units().find((x) => x.id === r.id);
       return u ? [{ unit: u, reason: r.reason, slot: r.slot }] : [];
     });
-  const rows = suggestToday({ ...curriculum, units: units() }, get, now, progress.weakSpots[courseKey()] ?? []);
+  const rows = suggestToday(planCourse(), get, now, progress.weakSpots[courseKey()] ?? []);
   for (const [k, t] of Object.entries(progress.today)) if (t.day !== day) delete progress.today[k];
   progress.today[courseKey()] = { day, rows: rows.map((r) => ({ id: r.unit.id, reason: r.reason, slot: r.slot })) };
   return rows;
@@ -787,7 +907,7 @@ const landing = () => {
 };
 /** The next step: today's first unfinished row, then fresh suggestions once the plan is done. Continuing is always allowed. */
 function nextRow(): PlanRow | undefined {
-  const fresh = suggestToday({ ...curriculum, units: units() }, get, Date.now(), progress.weakSpots[courseKey()] ?? []);
+  const fresh = suggestToday(planCourse(), get, Date.now(), progress.weakSpots[courseKey()] ?? []);
   return (
     [...todayPlan(), ...fresh].find((r) => r.unit.id !== unit.id && !isDone(r)) ??
     fresh.find((r) => r.unit.id !== unit.id && r.slot === 'phrase') ??
@@ -875,6 +995,7 @@ function paintJournal(): void {
     : '<p class="muted">No takes of this piece yet today.</p>';
 }
 function otherPart(): XEvent[] {
+  if (isFoundations()) return [];
   if (!el<HTMLInputElement>('piece-backing').checked || audio.mode !== 'headphones') return [];
   if (pieceCourse()) {
     const hands = spot?.hands ?? unit.hands;
@@ -928,9 +1049,12 @@ async function start(kind: 'practice' | 'demo', place?: number): Promise<void> {
     listenPlan = audio.plan;
     return;
   }
-  // New short steps are demonstrated once before the count-in; long sections are not (use Hear it).
+  // New short steps are demonstrated once before the count-in; a by-ear lesson always is. Long sections are not (use Hear it).
   const demonstrate =
-    !spot && place === undefined && kind === 'practice' && !heard.has(unit.id) && !unit.sameAs && exercise.beats <= 24;
+    !spot &&
+    place === undefined &&
+    kind === 'practice' &&
+    (Boolean(exercise.byEar) || (!heard.has(unit.id) && !unit.sameAs && exercise.beats <= 24));
   const { mine, auto } = kind === 'practice' ? reachSplit(exercise) : { mine: exercise, auto: [] };
   autoKeys = new Set(auto.flatMap((e) => e.notes.map((n) => noteKey(e.beat, n.midi))));
   if (kind === 'practice') placing = place;
@@ -1163,6 +1287,7 @@ audio.onTake = (take) => {
     keys,
     timed: timed(take),
     piano: instrument === 'piano',
+    articulation: result.articulation ?? null,
   });
   el('piece-verdicts').innerHTML = [
     ['heard', 'heard', count('heard')],
@@ -1733,13 +1858,31 @@ el<HTMLSelectElement>('piece-select').onchange = () => {
   progress.selected.unit = '';
   loadPack(el<HTMLSelectElement>('piece-select').value);
 };
+el('piece-foundations').onclick = () => {
+  if (active() || isFoundations()) return;
+  progress.selected.unit = '';
+  loadPack(FOUNDATIONS_ID);
+};
+el('piece-guided').onclick = () => {
+  if (active() || pending) return;
+  const p = get(unit.id);
+  if (!p) return;
+  progress.units[key(unit.id)] = { ...p, support: 0, clean: 0, hard: 0 };
+  persist();
+  showStatus('Moving cues are back. Your certified tempo is kept.');
+  paintCourse();
+};
 const pressCourse = () => {
+  const locked = isFoundations();
+  el('inst-piano').hidden = locked;
+  el('inst-accompany').hidden = locked;
+  el('piece-foundations').hidden = locked;
   el('inst-piano').setAttribute('aria-pressed', String(instrument === 'piano'));
   el('inst-guitar').setAttribute('aria-pressed', String(pieceCourse()));
   el('inst-accompany').setAttribute('aria-pressed', String(instrument === 'guitar' && !pieceCourse()));
 };
 const chooseCourse = (next: 'piano' | 'piece' | 'accompany') => {
-  if (active()) return;
+  if (active() || isFoundations()) return;
   const same =
     next === 'piano' ? instrument === 'piano' : instrument === 'guitar' && (next === 'piece') === pieceCourse();
   if (same) return;
@@ -1828,6 +1971,7 @@ el('piece-demo').onclick = () => {
   void start('demo');
 };
 el('piece-listen').onclick = () => {
+  if (isFoundations()) return;
   const piece = pieceCourse(),
     listen = (piece ? pUnits : curriculum.units).find((u) => u.kind === 'listen')!;
   const ex = piece ? pieceExercise(score, pieceArr, listen) : exerciseFor(score, listen);
@@ -2184,6 +2328,11 @@ el<HTMLInputElement>('piece-goal').onchange = () => {
     el<HTMLInputElement>('piece-goal').value = String(goal());
     return;
   }
+  if (isFoundations()) {
+    // Foundations keeps each lesson's own goal tempo; this field only shows the course's top tempo.
+    el<HTMLInputElement>('piece-goal').value = String(goal());
+    return;
+  }
   progress.goals[pack.id] = value;
   curriculum = buildCurriculum(score, value);
   gUnits = guitarUnits(score, arrangement, value);
@@ -2271,8 +2420,7 @@ el('piece-finish').onclick = () => {
   player.pause();
   // After a counted take in this visit, the summary card (summary.ts); otherwise the one sentence, as before.
   const piece = pieceCourses(pack.id, courseTag(), curriculum.units, pUnits, gUnits),
-    plan = (time: number) =>
-      suggestToday({ ...curriculum, units: units() }, get, time, progress.weakSpots[courseKey()] ?? []),
+    plan = (time: number) => suggestToday(planCourse(), get, time, progress.weakSpots[courseKey()] ?? []),
     title = (id: string) => titleIn(packs(), id),
     shown = finishView({ progress, visit, piece, title, notes: session.notes, plan, now: Date.now() });
   el('piece-session').hidden = false;
@@ -2806,14 +2954,34 @@ function paint(): void {
     el('piece-meter').hidden = !hearing;
   }
   if (hearing) node('piece-meter').style.setProperty('--level', Math.min(1, Math.sqrt(audio.level) * 1.5).toFixed(2));
-  const guidance = unit.kind === 'listen' ? '' : (['Notes shown', 'From memory', 'Click on each bar'][p.support] ?? '');
+  const guidance =
+    unit.kind === 'listen'
+      ? ''
+      : exercise.byEar
+        ? 'From memory'
+        : (['Notes shown', 'From memory', 'Click on each bar'][p.support] ?? '');
   text('piece-guidance', guidance);
-  text('piece-lane-line', p.support > 0 && guidance ? guidance : laneLine);
+  text('piece-lane-line', (p.support > 0 || exercise.byEar) && guidance ? guidance : laneLine);
+  // A by-ear lesson hides its notes as they play even with all the help still on. Its phrase chips go with them.
+  const playing = Boolean(
+      plan && plan.kind !== 'demo' && plan.kind !== 'calibration' && now >= plan.playAt && now < plan.end,
+    ),
+    previewHidden = playing && (p.support > 0 || Boolean(exercise.byEar));
+  if (shown.get('phrase:vis') !== String(previewHidden)) {
+    shown.set('phrase:vis', String(previewHidden));
+    el('unit-phrase').style.visibility = previewHidden ? 'hidden' : 'visible';
+  }
+  const guided = !spot && !pending && p.support > 0;
+  if (shown.get('guided') !== String(guided)) {
+    shown.set('guided', String(guided));
+    el('piece-guided').hidden = !guided;
+  }
+  disable('piece-guided', running);
   if (reveal) stepReveal();
   if (after && performance.now() >= after.until) endMoment(true);
   paintPips(p);
   const result = !plan && !wait && audio.take?.unit === (spot ? spot.id : unit.id) ? audio.take.result : undefined,
-    hide = p.support > 0 && unit.kind !== 'listen';
+    hide = (p.support > 0 || Boolean(exercise.byEar)) && unit.kind !== 'listen';
   const sweep = reveal && result ? revealBeat : undefined;
   // A lane where nothing moves is drawn again only when something it shows has changed.
   const clockMs = performance.now(),
@@ -3039,7 +3207,7 @@ function live(): Parameters<typeof drawKeys>[8] {
     run: scoring && runFrom && plan ? runFrom.now(audio.now - plan.playAt).run : 0,
   };
 }
-loadPack(progress.selected.piece || packs()[0].id);
+loadPack(progress.selected.piece || FOUNDATIONS_ID);
 booting = false;
 if (pieceLoad.warning) el('piece-storage').textContent = pieceLoad.warning;
 pressCourse();

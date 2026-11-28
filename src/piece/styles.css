@@ -50,6 +50,24 @@
   gap: 10px;
   padding-top: 10px;
 }
+.unit-fret-guide {
+  max-width: 340px;
+  width: 100%;
+}
+.unit-fret-guide svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.unit-technique {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b6c4ab;
+  margin: 8px 0 0;
+}
+#unit-phrase {
+  padding: 8px 0 2px;
+}
 .chord-box {
   margin: 0;
   width: 92px;

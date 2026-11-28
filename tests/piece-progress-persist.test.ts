@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Unit } from '../src/piece/curriculum';
 import type { WeakSpot } from '../src/piece/spot';
+import { FOUNDATIONS_ID } from '../src/piece/foundations';
 import {
   advanceUnit,
   clearPieceProgress,
@@ -240,6 +241,39 @@ it('clears one piece’s steps, today rows, bests, goal and history across all t
   ]);
   expect(progress.history.map((h) => h.piece)).toEqual(['gone-extra', 'stays']);
   expect(Object.keys(progress.weakSpots).sort()).toEqual(['gone-extra', 'stays']);
+});
+
+it('clears the Foundations course without touching another piece or the calibration', () => {
+  const step = (rung: number): UnitProgress => ({ ...initialUnit(), rung, attempts: 1 }),
+    progress: PieceProgress = parsePieceProgress(null);
+  progress.offset = 0.042;
+  progress.calibrated = true;
+  progress.calibrationKey = 'device-a';
+  progress.units = {
+    [progressId(FOUNDATIONS_ID, 'pulse')]: step(2),
+    [progressId(FOUNDATIONS_ID, 'rests')]: step(1),
+    [progressId(FOUNDATIONS_ID, 'leftover')]: step(3),
+    [progressId('gymnopedie', 'listen')]: step(4),
+  };
+  progress.today = {
+    [FOUNDATIONS_ID]: { day: '2026-11-14', rows: [] },
+    gymnopedie: { day: '2026-11-14', rows: [] },
+  };
+  progress.goals = { [FOUNDATIONS_ID]: 100, gymnopedie: 70 };
+  progress.history = [
+    { date: now, piece: FOUNDATIONS_ID, unit: 'pulse', bpm: 60, score: 0.9, trusted: true, clean: true },
+    { date: now, piece: 'gymnopedie', unit: 'listen', bpm: 60, score: 0.9, trusted: true },
+  ];
+
+  clearPieceProgress(progress, FOUNDATIONS_ID);
+
+  expect(Object.keys(progress.units)).toEqual([progressId('gymnopedie', 'listen')]);
+  expect(progress.today).toEqual({ gymnopedie: { day: '2026-11-14', rows: [] } });
+  expect(progress.goals).toEqual({ gymnopedie: 70 });
+  expect(progress.history.map((h) => h.piece)).toEqual(['gymnopedie']);
+  expect(progress.offset).toBe(0.042);
+  expect(progress.calibrated).toBe(true);
+  expect(progress.calibrationKey).toBe('device-a');
 });
 
 describe('calibration latency', () => {

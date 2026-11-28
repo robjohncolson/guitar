@@ -382,6 +382,16 @@ it('shows no percentage in the metrics of an unscored take', () => {
   expect(metricsHtml({ ...v, trusted: false })).toBe('<span>Not scored</span>');
 });
 
+it('adds a releases chip only when the lesson checked the damped releases', () => {
+  const v: MetricsView = { trusted: true, timing: 0.876, pitch: 0.92, keys: false, timed: true, piano: false };
+  expect(metricsHtml({ ...v, articulation: 0.75 })).toContain('<span><strong>75%</strong> releases</span>');
+  expect(metricsHtml({ ...v, articulation: 1 })).toContain('<span><strong>100%</strong> releases</span>');
+  expect(metricsHtml({ ...v, articulation: 0 })).toContain('<span><strong>0%</strong> releases</span>');
+  expect(metricsHtml(v)).not.toContain('releases');
+  expect(metricsHtml({ ...v, articulation: null })).not.toContain('releases');
+  expect(metricsHtml({ ...v, trusted: false, articulation: 0.75 })).toBe('<span>Not scored</span>');
+});
+
 it('lists a step with its stars and, once learned, a seal that a due review puts a clock on', () => {
   const html = starsHtml({ stars: 2, learned: false, due: false });
   expect(html).toBe(
