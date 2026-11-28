@@ -358,6 +358,13 @@ export function advanceUnit(
   now: number,
   calibrated: boolean,
 ): { progress: UnitProgress; message: string; event: AdvanceEvent } {
+  // A warm-up is never scored: it neither earns nor costs ladder progress, whatever the take sounded like.
+  if (unit.unscored)
+    return {
+      progress: before,
+      message: 'Warm-up: nothing here is scored.',
+      event: { kind: 'uncounted', clean: false, overnight: false },
+    };
   const step = ladder(unit, before, result, comfortable, now, calibrated),
     counted = result.trusted && calibrated,
     clean = counted && result.score >= CLEAN && comfortable;

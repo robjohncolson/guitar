@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LADDER } from '../src/piece/curriculum';
+import { clearPieceProgress, initialUnit, parsePieceProgress } from '../src/piece/progress';
 import {
   buildVocalFoundationsCurriculum,
   VOCAL_FOUNDATIONS_ID,
@@ -133,5 +134,55 @@ describe('Vocal Foundations exercises', () => {
     expect(() =>
       vocalFoundationsExercise({ ...unitOf('vocal-hold:long'), id: 'nope', lessonId: 'nope' }, custom),
     ).toThrow(/Unknown Vocal Foundations lesson/);
+  });
+
+  it('clears every Vocal Foundations step and leaves other pieces alone', () => {
+    const progress = parsePieceProgress(null),
+      unit = { ...initialUnit(), rung: 2, attempts: 1, last: 1000 },
+      weak = { unit: 'vocal-hold:long', from: 0, to: 1, hands: ['R'] as ('L' | 'R')[], due: 1000, count: 1 };
+    // Both possible keys are covered: the plain built-in course key today, and the older singing tag.
+    progress.units[`${VOCAL_FOUNDATIONS_ID}|vocal-hold:long`] = unit;
+    progress.units[`${VOCAL_FOUNDATIONS_ID}#voice|vocal-hold:long`] = unit;
+    progress.units['gymnopedie-1|listen'] = unit;
+    progress.bests[`${VOCAL_FOUNDATIONS_ID}|vocal-hold:long`] = {
+      score: 0.8,
+      tight: 20,
+      last: 0.5,
+      memory: false,
+      date: 1000,
+    };
+    progress.bests['gymnopedie-1|listen'] = { score: 0.5, tight: 30, last: 0.4, memory: false, date: 1000 };
+    progress.today[VOCAL_FOUNDATIONS_ID] = { day: '2026-11-28', rows: [] };
+    progress.today['gymnopedie-1'] = { day: '2026-11-28', rows: [] };
+    progress.goals[VOCAL_FOUNDATIONS_ID] = 72;
+    progress.weakSpots[VOCAL_FOUNDATIONS_ID] = [weak];
+    progress.history = [
+      { date: 1000, piece: VOCAL_FOUNDATIONS_ID, unit: 'vocal-hold:long', bpm: 60, score: 0.8, trusted: true },
+      { date: 1000, piece: 'gymnopedie-1', unit: 'listen', bpm: 60, score: 0.5, trusted: true },
+    ];
+
+    clearPieceProgress(progress, VOCAL_FOUNDATIONS_ID);
+
+    expect(Object.keys(progress.units)).toEqual(['gymnopedie-1|listen']);
+    expect(Object.keys(progress.bests)).toEqual(['gymnopedie-1|listen']);
+    expect(progress.today[VOCAL_FOUNDATIONS_ID]).toBeUndefined();
+    expect(progress.today['gymnopedie-1']).toBeDefined();
+    expect(progress.goals[VOCAL_FOUNDATIONS_ID]).toBeUndefined();
+    expect(progress.weakSpots[VOCAL_FOUNDATIONS_ID]).toBeUndefined();
+    expect(progress.history.map((take) => take.piece)).toEqual(['gymnopedie-1']);
+  });
+});
+
+describe('unscored warm-up steps', () => {
+  it('never change ladder progress, whatever the take scored', async () => {
+    const { advanceUnit } = await import('../src/piece/progress');
+    const { initialUnit } = await import('../src/piece/progress');
+    const warm = buildVocalFoundationsCurriculum().units.find((u) => u.unscored)!;
+    const before = initialUnit();
+    for (const score of [0, 0.5, 1]) {
+      const out = advanceUnit(warm, before, { trusted: true, score }, true, Date.now(), true);
+      expect(out.progress).toEqual(before);
+      expect(out.event.kind).toBe('uncounted');
+    }
   });
 });

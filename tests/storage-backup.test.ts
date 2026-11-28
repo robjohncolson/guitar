@@ -9,11 +9,13 @@ import {
   readBackup,
   restoreBackup,
   summaryOf,
+  summaryText,
   type BackupStore,
 } from '../src/storage/backup';
 import { initialSkill, parseProgress, type Progress } from '../src/trainer/progress';
 import { initialUnit, parsePieceProgress, type PieceProgress } from '../src/piece/progress';
 import { FOUNDATIONS_ID } from '../src/piece/foundations-migrate';
+import { VOCAL_FOUNDATIONS_ID } from '../src/piece/vocal-foundations';
 import { lessons } from '../src/trainer/curriculum';
 import type { Mine } from '../src/piece/mine';
 
@@ -228,6 +230,47 @@ describe('offline JSON backup', () => {
     chosen.setItem('piece.trainer.v1', JSON.stringify(piece({ voice: ownVoice, units: {} })));
     expect(restoreBackup(read.backup, 'merge', chosen).ok).toBe(true);
     expect((JSON.parse(chosen.getItem('piece.trainer.v1')!) as PieceProgress).voice).toEqual(ownVoice);
+  });
+
+  it('counts and round-trips Vocal Foundations steps without calling them guitar lessons', () => {
+    const vocalUnit = { ...initialUnit(), rung: 3, best: 0.8, last: 2000, attempts: 2, certified: [0.8] };
+    const pieceUnit = { ...initialUnit(), rung: 1, attempts: 1, last: 1000 };
+    const source = new Store();
+    source.setItem(
+      'piece.trainer.v1',
+      JSON.stringify(
+        piece({
+          units: {
+            [`${VOCAL_FOUNDATIONS_ID}|vocal-hold:long`]: vocalUnit,
+            'one|R:1-4': pieceUnit,
+          },
+          selected: { piece: VOCAL_FOUNDATIONS_ID, unit: 'vocal-hold:long', instrument: 'voice' },
+        }),
+      ),
+    );
+    const { backup } = createBackup(source),
+      summary = summaryOf(backup);
+    expect(summary.steps).toBe(2);
+    expect(summary.lessons).toBe(0);
+    expect(summary.vocalLessons).toBe(1);
+    expect(summaryText(summary)).toContain('1 vocal lesson');
+
+    const read = readBackup(backupText(backup));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.summary.vocalLessons).toBe(1);
+    for (const mode of ['merge', 'replace'] as const) {
+      const target = new Store();
+      expect(restoreBackup(read.backup, mode, target).ok).toBe(true);
+      const restored = JSON.parse(target.getItem('piece.trainer.v1')!) as PieceProgress;
+      expect(restored.units[`${VOCAL_FOUNDATIONS_ID}|vocal-hold:long`]).toEqual(vocalUnit);
+      expect(restored.units['one|R:1-4']).toEqual(pieceUnit);
+      expect(restored.selected).toEqual({
+        piece: VOCAL_FOUNDATIONS_ID,
+        unit: 'vocal-hold:long',
+        instrument: 'voice',
+      });
+    }
   });
 
   it('folds a legacy guitar-only backup into a version 3 Pieces save instead of orphaning its lessons', () => {

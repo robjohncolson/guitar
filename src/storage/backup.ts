@@ -7,6 +7,7 @@ import { defaultStore, loadVersioned, quarantineRaw, type StorageLike } from './
 import { parseProgress, type Progress } from '../trainer/progress';
 import { mergeWeakSpots } from '../piece/spot';
 import { FOUNDATIONS_ID, importTrainerProgress } from '../piece/foundations-migrate';
+import { VOCAL_FOUNDATIONS_ID } from '../piece/vocal-foundations';
 import { LOG_DAYS, parsePieceProgress, type DayLog, type PieceProgress, type PieceTake } from '../piece/progress';
 import { DEFAULT_VOICE, type VoiceSettings } from '../piece/voice-range';
 import { MAX_BYTES, MAX_PIECES, type Mine } from '../piece/mine';
@@ -52,6 +53,8 @@ export interface BackupSummary {
   days: number;
   /** Guitar lessons that have a saved record. */
   lessons: number;
+  /** Vocal Foundations lessons that have a saved record. */
+  vocalLessons: number;
   parts: BackupKey[];
 }
 export type RestoreMode = 'merge' | 'replace';
@@ -245,6 +248,8 @@ export const backupFilename = (date: Date = new Date()): string =>
 
 /** Foundations steps live in the Pieces record under `<FOUNDATIONS_ID>|<lesson>` ids. */
 const FOUNDATIONS_PREFIX = `${FOUNDATIONS_ID}|`;
+/** Vocal Foundations steps live in the same record under `<VOCAL_FOUNDATIONS_ID>|<lesson>` ids. */
+const VOCAL_FOUNDATIONS_PREFIX = `${VOCAL_FOUNDATIONS_ID}|`;
 
 export function summaryOf(backup: Backup): BackupSummary {
   const piece = backup.data['piece.trainer.v1'],
@@ -253,12 +258,15 @@ export function summaryOf(backup: Backup): BackupSummary {
   const lessonIds = new Set<string>(trainer ? Object.keys(trainer.skills) : []);
   for (const id of Object.keys(piece?.units ?? {}))
     if (id.startsWith(FOUNDATIONS_PREFIX)) lessonIds.add(id.slice(FOUNDATIONS_PREFIX.length));
+  // Vocal Foundations keeps its own lessons; they are never guitar lessons, but they still count as saved steps.
+  const vocalLessons = Object.keys(piece?.units ?? {}).filter((id) => id.startsWith(VOCAL_FOUNDATIONS_PREFIX)).length;
   return {
     exportedAt: backup.exportedAt,
     pieces: backup.data['piece.imported.v1']?.length ?? 0,
     steps: piece ? Object.keys(piece.units).length : 0,
     days: piece ? piece.log.length : 0,
     lessons: lessonIds.size,
+    vocalLessons,
     parts: BACKUP_KEYS.filter((key) => backup.data[key] !== undefined),
   };
 }
@@ -269,8 +277,11 @@ export function summaryText(summary: BackupSummary): string {
     pieces = `${summary.pieces} of your own piece${summary.pieces === 1 ? '' : 's'}`,
     steps = `${summary.steps} piece step${summary.steps === 1 ? '' : 's'}`,
     days = `${summary.days} practised day${summary.days === 1 ? '' : 's'}`,
-    lessons = `${summary.lessons} guitar lesson${summary.lessons === 1 ? '' : 's'}`;
-  return `Backup from ${date}: ${pieces}, ${steps}, ${days}, ${lessons}.`;
+    lessons = `${summary.lessons} guitar lesson${summary.lessons === 1 ? '' : 's'}`,
+    vocal = summary.vocalLessons
+      ? `, ${summary.vocalLessons} vocal lesson${summary.vocalLessons === 1 ? '' : 's'}`
+      : '';
+  return `Backup from ${date}: ${pieces}, ${steps}, ${days}, ${lessons}${vocal}.`;
 }
 
 export function readBackup(text: string): ReadBackupResult {

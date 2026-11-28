@@ -42,6 +42,13 @@ import {
   FOUNDATIONS_TITLE,
   foundationsExercise,
 } from './foundations';
+import {
+  buildVocalFoundationsCurriculum,
+  VOCAL_FOUNDATIONS_ID,
+  VOCAL_FOUNDATIONS_TITLE,
+  VOCAL_STAGES,
+  vocalFoundationsExercise,
+} from './vocal-foundations';
 import { lessons, openStrings } from '../trainer/curriculum';
 import { bestKey, compareTake, keyStats, pruneBests, tightness, timingSummary } from './bests';
 import { PieceAudio, type PieceTake } from './audio';
@@ -475,7 +482,7 @@ const heard = new Set<string>(),
   visit = new Visit(progress.units);
 
 const courseTag = () =>
-  isFoundations()
+  isBuiltIn()
     ? ''
     : instrument === 'piano'
       ? ''
@@ -488,32 +495,42 @@ const courseTag = () =>
 function isFoundations(): boolean {
   return pack?.id === FOUNDATIONS_ID;
 }
+/** Vocal Foundations is a voice-only built-in course with its own five stages. */
+function isVocalFoundations(): boolean {
+  return pack?.id === VOCAL_FOUNDATIONS_ID;
+}
+/** A built-in course has no piece file and locks its own instrument while it is open. */
+const isBuiltIn = () => isFoundations() || isVocalFoundations();
 const foundationLesson = (u: Unit) =>
   isFoundations() ? lessons.find((lesson) => lesson.id === (u.lessonId ?? u.id)) : undefined;
 const stagesNow = () =>
   isFoundations()
     ? FOUNDATIONS_STAGES
-    : instrument === 'piano'
-      ? STAGES
-      : instrument === 'voice'
-        ? SINGING_STAGES
-        : pieceCourse()
-          ? PIECE_STAGES
-          : GUITAR_STAGES;
+    : isVocalFoundations()
+      ? VOCAL_STAGES
+      : instrument === 'piano'
+        ? STAGES
+        : instrument === 'voice'
+          ? SINGING_STAGES
+          : pieceCourse()
+            ? PIECE_STAGES
+            : GUITAR_STAGES;
 const units = () =>
   isFoundations()
     ? curriculum.units
-    : instrument === 'piano'
+    : isVocalFoundations()
       ? curriculum.units
-      : instrument === 'voice'
-        ? sUnits
-        : pieceCourse()
-          ? pUnits
-          : gUnits;
+      : instrument === 'piano'
+        ? curriculum.units
+        : instrument === 'voice'
+          ? sUnits
+          : pieceCourse()
+            ? pUnits
+            : gUnits;
 const key = (id: string) => progressId(`${pack.id}${courseTag()}`, id);
 const get = (id: string): UnitProgress | undefined => progress.units[key(id)];
 const current = () => get(unit.id) ?? initialUnit();
-const goal = () => progress.goals[pack.id] ?? (isFoundations() ? curriculum.goalBpm : score.tempo.bpm);
+const goal = () => progress.goals[pack.id] ?? (isBuiltIn() ? curriculum.goalBpm : score.tempo.bpm);
 const bpmNow = () => (spot ? spot.bpm : (manualBpm ?? rungBpm(unit, current())));
 const placeTarget = () => {
   const top = unit.rungs.length - 1;
@@ -696,13 +713,17 @@ function loadPack(id: string): void {
   choice = undefined;
   offer = undefined;
   const all = packs(),
-    wasFoundations = isFoundations();
+    wasBuiltIn = isBuiltIn();
   if (id === FOUNDATIONS_ID) {
     loadFoundations(all);
     return;
   }
-  // Foundations locks the guitar in place while it is open; another piece gets the learner's own instrument back.
-  if (wasFoundations) instrument = progress.selected.instrument;
+  if (id === VOCAL_FOUNDATIONS_ID) {
+    loadVocalFoundations(all);
+    return;
+  }
+  // A built-in course locks its own instrument while it is open; another piece gets the learner's own choice back.
+  if (wasBuiltIn) instrument = progress.selected.instrument;
   const load = pickPack(all, id);
   if (!load) {
     // Nothing readable at all: say why, keep whatever was open in place, and still fill the picker.
@@ -766,10 +787,39 @@ function loadFoundations(all: Pack[]): void {
     progress.selected.unit && units().some((u) => u.id === progress.selected.unit) ? progress.selected.unit : landing();
   selectUnit(wanted);
 }
+/**
+ * The built-in vocal course as one Pieces course: no piece file, no score. Every lesson is moved into the singer's own
+ * range when its take is built, and each keeps its own goal tempo, so the piece's goal field is only a read-out. The
+ * instrument is locked to Singing while it is open.
+ */
+function loadVocalFoundations(all: Pack[]): void {
+  pack = { id: VOCAL_FOUNDATIONS_ID, text: '', origin: 'bundled' };
+  instrument = 'voice';
+  curriculum = buildVocalFoundationsCurriculum();
+  gUnits = [];
+  pUnits = [];
+  sUnits = [];
+  progress.selected.piece = VOCAL_FOUNDATIONS_ID;
+  pressCourse();
+  paintPicker(all);
+  el('piece-title').textContent = VOCAL_FOUNDATIONS_TITLE;
+  el('piece-composer').textContent = '13 lessons · five stages';
+  el('piece-summary').textContent = curriculum.summary.slice(1).join(' · ');
+  paintVerified();
+  el<HTMLInputElement>('piece-goal').value = String(goal());
+  el('piece-goal-help').textContent = 'Each lesson keeps its own goal tempo';
+  // Each lesson keeps its own goal tempo, so the field is a read-out here and cannot be edited.
+  disable('piece-goal', true);
+  paintAbout();
+  const wanted =
+    progress.selected.unit && units().some((u) => u.id === progress.selected.unit) ? progress.selected.unit : landing();
+  selectUnit(wanted);
+}
 /** The piece picker (pickerLabel: his own pieces say "yours", and "draft" until he has confirmed them by ear). */
 function paintPicker(all = packs()): void {
   el<HTMLSelectElement>('piece-select').innerHTML =
     `<option value="${FOUNDATIONS_ID}"${isFoundations() ? ' selected' : ''}>${escape(FOUNDATIONS_TITLE)} (13 lessons)</option>` +
+    `<option value="${VOCAL_FOUNDATIONS_ID}"${isVocalFoundations() ? ' selected' : ''}>${escape(VOCAL_FOUNDATIONS_TITLE)} (13 lessons)</option>` +
     all
       .map((p) => {
         const meta = pieceMeta(p.text);
@@ -780,6 +830,10 @@ function paintPicker(all = packs()): void {
 function paintVerified(): void {
   if (isFoundations()) {
     el('piece-verified').textContent = `${FOUNDATIONS_STAGES.length} stages · 13 short guitar lessons`;
+    return;
+  }
+  if (isVocalFoundations()) {
+    el('piece-verified').textContent = `${VOCAL_STAGES.length} stages · 13 short vocal lessons`;
     return;
   }
   el('piece-verified').textContent =
@@ -793,16 +847,21 @@ function paintVerified(): void {
         }[score.meta.verified];
 }
 function paintAbout(): void {
-  if (isFoundations()) {
+  if (isFoundations() || isVocalFoundations()) {
+    const stages = isFoundations() ? FOUNDATIONS_STAGES : VOCAL_STAGES,
+      title = isFoundations() ? FOUNDATIONS_TITLE : VOCAL_FOUNDATIONS_TITLE,
+      course = isFoundations()
+        ? 'The microphone checks timing and pitch. Two or more strings at once, and strums, are timing only. Fingering, tone and posture stay for you to judge.'
+        : 'The microphone checks pitch, timing and hold. Warming up is never scored, and an unclear take never counts either way.';
     el('piece-about-body').innerHTML =
-      `<p>${escape(`${FOUNDATIONS_TITLE}: ${curriculum.summary.join('. ')}.`)}</p>` +
-      `<h3>${escape(`${FOUNDATIONS_STAGES.length} stages`)}</h3><ul class="plain">${FOUNDATIONS_STAGES.map(
-        (name, i) => {
+      `<p>${escape(`${title}: ${curriculum.summary.join('. ')}.`)}</p>` +
+      `<h3>${escape(`${stages.length} stages`)}</h3><ul class="plain">${stages
+        .map((name, i) => {
           const members = curriculum.units.filter((u) => u.stage === i);
           return `<li><strong>${escape(name)}</strong> · ${members.map((u) => escape(u.title)).join(', ')}</li>`;
-        },
-      ).join('')}</ul>` +
-      '<p class="muted">The microphone checks timing and pitch. Two or more strings at once, and strums, are timing only. Fingering, tone and posture stay for you to judge.</p>';
+        })
+        .join('')}</ul>` +
+      `<p class="muted">${escape(course)}</p>`;
     el('piece-listen').hidden = true;
     return;
   }
@@ -828,13 +887,15 @@ function prepareEar(): void {
 const stepExercise = () =>
   isFoundations()
     ? foundationsExercise(unit)
-    : instrument === 'voice'
-      ? singingExercise(score, unit, voiceRange())
-      : instrument === 'piano'
-        ? exerciseFor(score, unit)
-        : pieceCourse()
-          ? pieceExercise(score, pieceArr, unit)
-          : guitarExerciseFor(score, arrangement, unit);
+    : isVocalFoundations()
+      ? vocalFoundationsExercise(unit, voiceRange())
+      : instrument === 'voice'
+        ? singingExercise(score, unit, voiceRange())
+        : instrument === 'piano'
+          ? exerciseFor(score, unit)
+          : pieceCourse()
+            ? pieceExercise(score, pieceArr, unit)
+            : guitarExerciseFor(score, arrangement, unit);
 function selectUnit(id: string): void {
   const dropped = Boolean(pending);
   audio.stop();
@@ -860,8 +921,8 @@ function selectUnit(id: string): void {
   exercise = stepExercise();
   prepareEar();
   progress.selected.unit = unit.id;
-  // Foundations is locked to the guitar; another piece gets back the learner's own instrument choice.
-  if (!isFoundations()) progress.selected.instrument = instrument;
+  // A built-in course locks its own instrument; another piece gets back the learner's own instrument choice.
+  if (!isBuiltIn()) progress.selected.instrument = instrument;
   const stages = stagesNow();
   el('unit-stage').textContent = `${String(unit.stage + 1).padStart(2, '0')} · ${stages[unit.stage].toUpperCase()}`;
   el('unit-title').textContent = unit.title;
@@ -886,9 +947,10 @@ function selectUnit(id: string): void {
       return `Bar ${at.number}, beat ${at.beat}: ${e.notes.map((n) => `${noteName(n.midi, exercise.keySig)}${n.finger ? ` finger ${n.finger}` : ''}${part(n.hand)}`).join(', ')}`;
     })
     .join('. ');
-  const lesson = foundationLesson(unit);
-  el('unit-technique').textContent = lesson?.technique ?? '';
-  el('unit-technique').hidden = !lesson;
+  const lesson = foundationLesson(unit),
+    technique = lesson?.technique ?? unit.technique ?? '';
+  el('unit-technique').textContent = technique;
+  el('unit-technique').hidden = !technique;
   el('unit-create').textContent = lesson?.create ? `Make it yours: ${lesson.create}` : '';
   el('unit-create').hidden = !lesson;
   el('piece-create').hidden = !lesson;
@@ -905,7 +967,7 @@ function selectUnit(id: string): void {
           .map((s) => chordBox(s, exercise.capo))
           .join('')
       : '';
-  el('piece-listen').hidden = isFoundations();
+  el('piece-listen').hidden = isBuiltIn();
   applyInput();
   const backing = el<HTMLInputElement>('piece-backing');
   const other =
@@ -1088,16 +1150,17 @@ function paintCourse(): void {
     `· all ${list.filter((u) => !u.sameAs).length} steps · ${starCount(pieceStars(list, get))}`;
   if (unit) el('unit-stars').innerHTML = stepStarsMarkup(list, unit, get, now);
   el('course-list').innerHTML = courseListHtml(stagesNow(), row);
-  if (isFoundations()) {
-    // The six-stage course: each lesson is its own stop, grouped by stage, instead of a map of written bars.
-    const journeyRow = { ...row, units: foundationsJourneyUnits(list) };
+  if (isBuiltIn()) {
+    // A built-in course is its own stops, grouped by stage, instead of a map of written bars: each lesson in turn.
+    const stages = isFoundations() ? FOUNDATIONS_STAGES : VOCAL_STAGES,
+      journeyRow = { ...row, units: lessonJourneyUnits(list) };
     journey.paint(() => ({
       ...journeyRow,
-      score: foundationsJourneyScore(),
+      score: lessonJourneyScore(stages, list),
       plan: new Set(todayPlan().map((r) => r.unit.id)),
     }));
-    el('map-count').textContent = `· ${FOUNDATIONS_STAGES.length} stages`;
-    el('map-body').innerHTML = mapEmpty + courseListHtml(FOUNDATIONS_STAGES, row);
+    el('map-count').textContent = `· ${stages.length} stages`;
+    el('map-body').innerHTML = mapEmpty + courseListHtml(stages, row);
     return;
   }
   journey.paint(() => ({ ...row, score, plan: new Set(todayPlan().map((r) => r.unit.id)) }));
@@ -1112,24 +1175,27 @@ function paintCourse(): void {
   el('map-count').textContent = `· ${map.headline}`;
   el('map-body').innerHTML = mapEmpty + map.html;
 }
-/** Foundations lessons as journey stops, one per lesson: each gets its own bar so the map groups them by stage. */
-function foundationsJourneyUnits(list: Unit[]): Unit[] {
+/** A built-in course's lessons as journey stops, one per lesson: each gets its own bar so the map groups them by stage. */
+function lessonJourneyUnits(list: Unit[]): Unit[] {
   return list.map((u, i) => ({ ...u, kind: 'section' as const, bars: [i] }));
 }
 /** The stage sections and one synthetic bar per lesson, for the journey map only. Nothing here is saved. */
-function foundationsJourneyScore(): {
+function lessonJourneyScore(
+  stages: readonly string[],
+  list: readonly Unit[],
+): {
   sections: { name: string; from: number; to: number }[];
   bars: { number: number }[];
 } {
-  const at = new Map(curriculum.units.map((u, i) => [u.id, i]));
+  const at = new Map(list.map((u, i) => [u.id, i]));
   return {
-    sections: FOUNDATIONS_STAGES.map((name, i) => {
-      const members = curriculum.units.filter((u) => u.stage === i),
+    sections: stages.map((name, i) => {
+      const members = list.filter((u) => u.stage === i),
         first = members[0],
         last = members[members.length - 1];
       return { name, from: first ? at.get(first.id)! : 0, to: last ? at.get(last.id)! : 0 };
     }),
-    bars: curriculum.units.map((_, i) => ({ number: i + 1 })),
+    bars: list.map((_, i) => ({ number: i + 1 })),
   };
 }
 /** Today's checklist for this course, fixed the first time it is shown each day so that it has an end. */
@@ -1139,7 +1205,7 @@ const courseKey = () => `${pack.id}${courseTag()}`;
  * them one at a time. This mapping is for the plan only; it is never saved.
  */
 const planUnits = () =>
-  isFoundations() ? units().map((u, i) => ({ ...u, kind: 'section' as const, bars: [i] })) : units();
+  isBuiltIn() ? units().map((u, i) => ({ ...u, kind: 'section' as const, bars: [i] })) : units();
 const planCourse = () => ({ ...curriculum, units: planUnits() });
 function todayPlan(): PlanRow[] {
   const now = Date.now(),
@@ -1261,7 +1327,7 @@ function paintJournal(): void {
     : '<p class="muted">Completed takes from this browser will appear here.</p>';
 }
 function otherPart(): XEvent[] {
-  if (isFoundations()) return [];
+  if (isBuiltIn()) return [];
   if (!el<HTMLInputElement>('piece-backing').checked || audio.mode !== 'headphones') return [];
   if (pieceCourse()) {
     const hands = spot?.hands ?? unit.hands;
@@ -2156,9 +2222,10 @@ el('piece-guided').onclick = () => {
   paintCourse();
 };
 const pressCourse = () => {
-  const locked = isFoundations();
+  const locked = isBuiltIn();
   el('inst-piano').hidden = locked;
-  el('inst-voice').hidden = locked;
+  el('inst-voice').hidden = isFoundations();
+  el('inst-guitar').hidden = isVocalFoundations();
   el('inst-accompany').hidden = locked;
   el('inst-piano').setAttribute('aria-pressed', String(instrument === 'piano'));
   el('inst-guitar').setAttribute('aria-pressed', String(pieceCourse()));
@@ -2167,7 +2234,7 @@ const pressCourse = () => {
   paintSettings();
 };
 const chooseCourse = (next: 'piano' | 'piece' | 'accompany' | 'voice') => {
-  if (active() || isFoundations()) return;
+  if (active() || isBuiltIn()) return;
   const same =
     next === 'voice'
       ? instrument === 'voice'
@@ -2286,7 +2353,7 @@ el<HTMLInputElement>('piece-first-demo').onchange = () => {
   saveInput();
 };
 el('piece-listen').onclick = () => {
-  if (isFoundations()) return;
+  if (isBuiltIn()) return;
   const piece = pieceCourse(),
     listen = (piece ? pUnits : curriculum.units).find((u) => u.kind === 'listen')!;
   const ex = piece ? pieceExercise(score, pieceArr, listen) : exerciseFor(score, listen);
@@ -2705,8 +2772,8 @@ el<HTMLInputElement>('piece-goal').onchange = () => {
     el<HTMLInputElement>('piece-goal').value = String(goal());
     return;
   }
-  if (isFoundations()) {
-    // Foundations keeps each lesson's own goal tempo; this field only shows the course's top tempo.
+  if (isBuiltIn()) {
+    // A built-in course keeps each lesson's own goal tempo; this field only shows the course's top tempo.
     el<HTMLInputElement>('piece-goal').value = String(goal());
     return;
   }
@@ -2888,11 +2955,15 @@ addPanel.addEventListener('toggle', () => {
   if (addPanel.open) void loadAddPanel();
 });
 /**
- * A course's title as the piece picker shows it. The built-in guitar course is not a piece pack, so `titleIn` cannot
- * find it; it is named here instead of showing its raw `foundations` id.
+ * A course's title as the piece picker shows it. A built-in course is not a piece pack, so `titleIn` cannot find it; it
+ * is named here instead of showing its raw id.
  */
 function courseTitle(id: string): string | undefined {
-  return id === FOUNDATIONS_ID ? FOUNDATIONS_TITLE : titleIn(packs(), id);
+  return id === FOUNDATIONS_ID
+    ? FOUNDATIONS_TITLE
+    : id === VOCAL_FOUNDATIONS_ID
+      ? VOCAL_FOUNDATIONS_TITLE
+      : titleIn(packs(), id);
 }
 el('piece-finish').onclick = () => {
   audio.stop();
@@ -3250,8 +3321,8 @@ function paint(): void {
       'voice-check-start',
       'voice-check-stop',
     ])
-      // Foundations keeps each lesson's own goal tempo, so its goal field stays disabled even while nothing runs.
-      disable(id, id === 'piece-goal' ? running || isFoundations() : running);
+      // A built-in course keeps each lesson's own goal tempo, so its goal field stays disabled even while nothing runs.
+      disable(id, id === 'piece-goal' ? running || isBuiltIn() : running);
   }
   disable('piece-card-hear', !audio.take || running);
   if (!el('piece-result').hidden && !pending && choice === undefined && !running && !reveal)

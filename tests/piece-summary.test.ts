@@ -5,6 +5,7 @@ import { compile } from '../src/piece/notation';
 import { buildCurriculum } from '../src/piece/curriculum';
 import { arrange, guitarUnits } from '../src/piece/guitar';
 import { FOUNDATIONS_ID, FOUNDATIONS_TITLE } from '../src/piece/foundations';
+import { VOCAL_FOUNDATIONS_ID, VOCAL_FOUNDATIONS_TITLE } from '../src/piece/vocal-foundations';
 import {
   advanceUnit,
   DAY,
@@ -475,14 +476,17 @@ it('never warns of loss, and keeps its copy of the page load apart from later ch
 });
 
 describe('the built-in guitar course in the Finish card', () => {
-  it('names Guitar Foundations instead of its raw id', () => {
+  it('names a built-in course instead of its raw id', () => {
     const courseTitle = mainHelper('courseTitle', 'id', {
       FOUNDATIONS_ID,
       FOUNDATIONS_TITLE,
+      VOCAL_FOUNDATIONS_ID,
+      VOCAL_FOUNDATIONS_TITLE,
       titleIn,
       packs: () => [{ id: 'gymnopedie-1', text: gymnopedie }],
     });
     expect(courseTitle(FOUNDATIONS_ID)).toBe('Guitar Foundations');
+    expect(courseTitle(VOCAL_FOUNDATIONS_ID)).toBe('Vocal Foundations');
     expect(courseTitle('gymnopedie-1')).toBe('Gymnopédie No. 1');
     expect(courseTitle('gone')).toBeUndefined();
     // The card names progress made in Foundations in this visit, not "another piece" or a raw id.
@@ -491,6 +495,18 @@ describe('the built-in guitar course in the Finish card', () => {
     v.visit.counted = 1;
     expect(card(v.units, v.visit, { title: (id) => courseTitle(id) })).toContain(
       '1 step made progress in Guitar Foundations.',
+    );
+    // The same for Vocal Foundations, whose steps also live under the course's own id.
+    const vocal = visitOf({});
+    vocal.units[`${VOCAL_FOUNDATIONS_ID}|vocal-hold:long`] = {
+      ...initialUnit(),
+      best: 0.5,
+      attempts: 1,
+      last: now,
+    };
+    vocal.visit.counted = 1;
+    expect(card(vocal.units, vocal.visit, { title: (id) => courseTitle(id) })).toContain(
+      '1 step made progress in Vocal Foundations.',
     );
   });
 });
