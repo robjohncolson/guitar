@@ -8,6 +8,7 @@ import { parseProgress, type Progress } from '../trainer/progress';
 import { mergeWeakSpots } from '../piece/spot';
 import { FOUNDATIONS_ID, importTrainerProgress } from '../piece/foundations-migrate';
 import { LOG_DAYS, parsePieceProgress, type DayLog, type PieceProgress, type PieceTake } from '../piece/progress';
+import { DEFAULT_VOICE, type VoiceSettings } from '../piece/voice-range';
 import { MAX_BYTES, MAX_PIECES, type Mine } from '../piece/mine';
 
 export interface BackupStore extends StorageLike {
@@ -25,10 +26,10 @@ export const NEVER_BACKUP_KEYS = ['piece.reader.v1', 'guitar.sync.v1'] as const;
 export type InputPreferences = Record<string, unknown>;
 /**
  * A Pieces record this build can restore. Before the Foundations copy runs, saves carry version 1; after it the same
- * fields carry version 2. A version 2 record is kept as version 2 in a restored copy, so an older build still reads it
- * as read-only instead of overwriting it.
+ * fields carry version 2; version 3 adds Singing's optional voice settings. A version 2 or 3 record is kept as it is in
+ * a restored copy, so an older build still reads it as read-only instead of overwriting it.
  */
-export type SavedPieceProgress = Omit<PieceProgress, 'version'> & { version: 1 | 2 };
+export type SavedPieceProgress = Omit<PieceProgress, 'version'> & { version: 1 | 2 | 3 };
 export type BackupData = {
   'guitar.trainer.v1'?: Progress;
   'piece.trainer.v1'?: SavedPieceProgress;
@@ -99,21 +100,21 @@ function readTrainer(value: unknown): Progress | undefined {
 }
 
 function readPiece(value: unknown): SavedPieceProgress | undefined {
-  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) return undefined;
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3)) return undefined;
   for (const part of ['units', 'goals', 'bests', 'today', 'weakSpots'] as const)
     if (value[part] !== undefined && !isRecord(value[part])) return undefined;
   for (const part of ['history', 'log'] as const)
     if (value[part] !== undefined && !Array.isArray(value[part])) return undefined;
   if (value.selected !== undefined && !isRecord(value.selected)) return undefined;
   if (value.dailyGoal !== undefined && typeof value.dailyGoal !== 'number') return undefined;
-  const version = value.version,
-    // A version 2 record carries exactly the same fields as version 1, so both are checked through the same parser and
-    // the record's own version is put back for the write-back.
-    versionOne = JSON.stringify({ ...value, version: 1 });
+  if (value.voice !== undefined && !isRecord(value.voice)) return undefined;
+  const version = value.version;
   return versioned(
     'piece.trainer.v1',
     JSON.stringify(value),
-    () => ({ ...parsePieceProgress(versionOne), version }),
+    // Versions 1 to 3 all go through the same bounded parser (Singing's voice settings are optional), and the
+    // record's own version is put back so a restored copy still tells an older build what it is.
+    () => ({ ...parsePieceProgress(JSON.stringify(value)), version }),
     version,
   );
 }
@@ -350,6 +351,14 @@ function mergeDays(local: DayLog[], incoming: DayLog[]): DayLog[] {
   return [...days.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-LOG_DAYS);
 }
 
+/** The learner's own voice setting: anything other than the untouched default range and tolerance. */
+const ownVoice = (voice?: VoiceSettings): boolean =>
+  voice !== undefined &&
+  (voice.preset !== DEFAULT_VOICE.preset ||
+    voice.lowMidi !== DEFAULT_VOICE.lowMidi ||
+    voice.highMidi !== DEFAULT_VOICE.highMidi ||
+    voice.toleranceCents !== DEFAULT_VOICE.toleranceCents);
+
 function mergePiece(local: SavedPieceProgress, incoming: SavedPieceProgress): SavedPieceProgress {
   const units = { ...local.units },
     bests = { ...local.bests };
@@ -365,10 +374,12 @@ function mergePiece(local: SavedPieceProgress, incoming: SavedPieceProgress): Sa
     local.history.length > 0 || Object.keys(local.units).length > 0 || Boolean(local.selected.piece);
   return {
     ...local,
-    // A merged copy is at least as new as either side, so a version 2 record is never written back as version 1.
-    version: Math.max(local.version, incoming.version) as 1 | 2,
+    // A merged copy is at least as new as either side, so a version 3 record is never written back as version 1 or 2.
+    version: Math.max(local.version, incoming.version) as 1 | 2 | 3,
     units,
     bests,
+    // The singer's own range and tolerance win once chosen; a browser still on the untouched default takes the file's.
+    voice: ownVoice(local.voice) || incoming.voice === undefined ? local.voice : incoming.voice,
     // The learner's own goals and today's fixed checklist win; the backup fills in what this browser has no copy of.
     goals: { ...incoming.goals, ...local.goals },
     today: { ...incoming.today, ...local.today },
@@ -448,10 +459,12 @@ export function restoreBackup(backup: Backup, mode: RestoreMode, store?: BackupS
           : mode === 'replace' || before === undefined
             ? (part as SavedPieceProgress)
             : mergePiece(before as SavedPieceProgress, part as SavedPieceProgress);
-      if (trainerTarget !== undefined && (base === undefined || base.version === 2)) {
-        // A version 2 save is read as-is on the next load, so the restored lessons must be folded in now. A version 1
-        // save is left to the one-time 1 -> 2 migration, which reads the restored guitar record itself.
-        next = importTrainerProgress((base ?? parsePieceProgress(null)) as PieceProgress, trainerTarget);
+      if (trainerTarget !== undefined && (base === undefined || base.version !== 1)) {
+        // A version 2 or 3 save is read as-is on the next load, so the restored lessons must be folded in now. A
+        // version 1 save is left to the one-time 1 -> 2 migration, which reads the restored guitar record itself.
+        const folded = importTrainerProgress((base ?? parsePieceProgress(null)) as PieceProgress, trainerTarget);
+        // Keep the restored record's own version: a version 2 file stays readable by an older build.
+        next = base === undefined ? folded : { ...folded, version: base.version };
       } else {
         if (part === undefined) continue;
         next = base;

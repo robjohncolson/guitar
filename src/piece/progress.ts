@@ -4,6 +4,7 @@ import { readProgress } from '../trainer/progress';
 import { importTrainerProgress } from './foundations-migrate';
 import { WEAK_MAX, type WeakSpot } from './spot';
 import type { Curriculum, Unit } from './curriculum';
+import { defaultVoiceSettings, normalizeVoiceSettings, type VoiceSettings } from './voice-range';
 
 /** Bounded local progress for piece practice. Never stores audio. */
 export const pieceProgressKey = 'piece.trainer.v1';
@@ -44,8 +45,11 @@ export interface TodayPlan {
   rows: { id: string; reason: string; slot: PlanSlot }[];
 }
 export interface PieceProgress {
-  /** 2 since the one-time copy of the standalone guitar course; version 1 records are read and migrated on load. */
-  version: 2;
+  /**
+   * 3 since Singing added the singer's voice range and tolerance; version 1 (the standalone guitar copy) and version 2
+   * records are read and migrated on load.
+   */
+  version: 3;
   units: Record<string, UnitProgress>;
   goals: Record<string, number>;
   history: PieceTake[];
@@ -56,7 +60,9 @@ export interface PieceProgress {
   checkPitch: boolean;
   /** The output latency the browser reported when the offset was measured; a take re-bases the offset on the latency it reports then. */
   latency?: number;
-  selected: { piece: string; unit: string; instrument: 'piano' | 'guitar' };
+  selected: { piece: string; unit: string; instrument: 'piano' | 'guitar' | 'voice' };
+  /** The singer's own range and vocal tolerance. Saved with this record so a backup carries it; piano and guitar never read it. */
+  voice?: VoiceSettings;
   /** Personal bests per step, tempo and input (see bests.ts). Trusted takes only. */
   bests: Record<string, TakeBest>;
   /** About 120 practised days, oldest first. */
@@ -78,10 +84,10 @@ export interface TakeBest {
 }
 export const DAY = 86400000;
 export const LOG_DAYS = 120;
-/** Every course key a piece's progress can live under (piano, guitar course, guitar piece). */
-const courseKeys = (piece: string) => [piece, `${piece}#guitar`, `${piece}#guitar-piece`];
+/** Every course key a piece's progress can live under (piano, guitar course, guitar piece, singing). */
+const courseKeys = (piece: string) => [piece, `${piece}#guitar`, `${piece}#guitar-piece`, `${piece}#voice`];
 /**
- * Removes everything saved for one piece, across all three courses: steps, today's checklist, personal bests, the tempo
+ * Removes everything saved for one piece, across all four courses: steps, today's checklist, personal bests, the tempo
  * goal, remembered weak passages and the takes in history. Other pieces are left exactly as they were. Used both for
  * "Reset progress for this piece" and when a locally added piece is removed, so its progress cannot be inherited by a
  * future piece of that name.
@@ -119,7 +125,7 @@ export function parsePieceProgress(
   fallbackCalibration?: { offset: number; calibrated: boolean; calibrationKey: string },
 ): PieceProgress {
   const result: PieceProgress = {
-    version: 2,
+    version: 3,
     units: {},
     goals: {},
     history: [],
@@ -129,6 +135,7 @@ export function parsePieceProgress(
     auto: true,
     checkPitch: true,
     selected: { piece: '', unit: '', instrument: 'piano' },
+    voice: defaultVoiceSettings(),
     bests: {},
     log: [],
     dailyGoal: 6,
@@ -137,8 +144,9 @@ export function parsePieceProgress(
   };
   try {
     const value = JSON.parse(raw ?? '{}');
-    // Version 2 is current; a version 1 save holds exactly the same fields and is read through the same rules.
-    if (!value || (value.version !== 1 && value.version !== 2)) return result;
+    // Version 3 is current; versions 1 and 2 hold the same fields (plus Singing's optional voice settings) and are
+    // read through the same bounded rules.
+    if (!value || (value.version !== 1 && value.version !== 2 && value.version !== 3)) return result;
     result.offset = bounded(value.offset, -0.3, 0.5, 0);
     if (typeof value.latency === 'number') result.latency = bounded(value.latency, 0, 1, 0);
     result.calibrated = value.calibrated === true;
@@ -150,8 +158,10 @@ export function parsePieceProgress(
       result.selected = {
         piece: String(value.selected.piece ?? '').slice(0, 120),
         unit: String(value.selected.unit ?? '').slice(0, 160),
-        instrument: value.selected.instrument === 'guitar' ? 'guitar' : 'piano',
+        instrument:
+          value.selected.instrument === 'guitar' ? 'guitar' : value.selected.instrument === 'voice' ? 'voice' : 'piano',
       };
+    if (value.voice !== undefined) result.voice = normalizeVoiceSettings(value.voice);
     for (const [id, g] of Object.entries(value.goals ?? {}))
       if (id.length < 120) result.goals[id] = Math.round(bounded(g, 20, 240, 60));
     for (const [id, saved] of Object.entries(value.units ?? {}).slice(0, 4000)) {
@@ -276,9 +286,11 @@ export function parsePieceProgress(
 }
 
 /**
- * Reads the saved progress through the versioned loader: old saves are migrated with a backup, unreadable ones are
- * quarantined. A version 1 Pieces save is first copied once from the standalone guitar course (version 1 -> 2). The
- * old course is read through the same loader as everything else, so corrupt text is quarantined instead of skipped.
+ * Reads the saved progress through the versioned loader: old saves are migrated one version at a time with a backup of
+ * the exact old text (`.backup.v1`, then `.backup.v2`), and unreadable ones are quarantined. A version 1 Pieces save is
+ * first copied once from the standalone guitar course (version 1 -> 2); version 2 then gains the singer's voice
+ * settings (2 -> 3). The old course is read through the same loader as everything else, so corrupt text is quarantined
+ * instead of skipped.
  */
 export function readPieceProgress(
   fallbackCalibration?: { offset: number; calibrated: boolean; calibrationKey: string },
@@ -288,19 +300,21 @@ export function readPieceProgress(
   const loaded = loadVersioned<PieceProgress>(
     pieceProgressKey,
     {
-      currentVersion: 2,
+      currentVersion: 3,
       migrations: {
         1: (value) => ({
           ...importTrainerProgress(value as unknown as PieceProgress, readProgress(s).value),
           version: 2,
         }),
+        // Voice settings are the singer's own, so a v2 save keeps everything and gains the default range only here.
+        2: (value) => ({ ...value, voice: normalizeVoiceSettings(value.voice), version: 3 }),
       },
       parse: (value) => parsePieceProgress(value == null ? null : JSON.stringify(value), fallbackCalibration),
     },
     store,
   );
   // No Pieces save yet: someone who only used the old guitar page still gets the one-time copy. Nothing is written
-  // here; the first save stores it as version 2, after which this branch no longer runs.
+  // here; the first save stores it as version 3, after which this branch no longer runs.
   const old = loaded.status === 'missing' ? readProgress(s) : null;
   if (old === null || old.status === 'missing') return loaded;
   return {

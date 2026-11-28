@@ -258,7 +258,7 @@ let pack: Pack,
   gUnits: Unit[] = [],
   pieceArr: PieceArrangement,
   pUnits: Unit[] = [];
-let instrument: 'piano' | 'guitar' = progress.selected.instrument,
+let instrument: 'piano' | 'guitar' = progress.selected.instrument === 'voice' ? 'piano' : progress.selected.instrument,
   unit: Unit,
   exercise: Exercise,
   manualBpm: number | undefined;
@@ -629,7 +629,7 @@ function loadPack(id: string): void {
     return;
   }
   // Foundations locks the guitar in place while it is open; another piece gets the learner's own instrument back.
-  if (wasFoundations) instrument = progress.selected.instrument;
+  if (wasFoundations) instrument = progress.selected.instrument === 'voice' ? 'piano' : progress.selected.instrument;
   const load = pickPack(all, id);
   if (!load) {
     // Nothing readable at all: say why, keep whatever was open in place, and still fill the picker.

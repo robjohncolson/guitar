@@ -151,7 +151,7 @@ describe('offline JSON backup', () => {
       expect(restoreBackup(read.backup, mode, target).ok).toBe(true);
       expect(JSON.parse(target.getItem('guitar.trainer.v1')!)).toEqual(trainerData);
       const restored = JSON.parse(target.getItem('piece.trainer.v1')!) as PieceProgress;
-      expect(restored.version).toBe(2);
+      expect(restored.version).toBe(3);
       expect(restored.units['one|R:1-4']).toEqual(pieceData.units['one|R:1-4']);
       expect(restored.goals).toEqual(pieceData.goals);
       expect(restored.log).toEqual(pieceData.log);
@@ -192,7 +192,45 @@ describe('offline JSON backup', () => {
     }
   });
 
-  it('folds a legacy guitar-only backup into a version 2 Pieces save instead of orphaning its lessons', () => {
+  it('carries the singer’s voice settings through a version 3 backup and keeps the learner’s own on merge', () => {
+    const fileVoice = { preset: 'custom' as const, lowMidi: 50, highMidi: 72, toleranceCents: 20 };
+    const ownVoice = { preset: 'tenor' as const, lowMidi: 48, highMidi: 69, toleranceCents: 50 };
+    const source = new Store();
+    source.setItem(
+      'piece.trainer.v1',
+      JSON.stringify(
+        piece({
+          voice: fileVoice,
+          selected: { piece: 'one', unit: '', instrument: 'voice' },
+          units: { 'one|R:1-4': { ...initialUnit(), rung: 2, attempts: 1, last: 1000 } },
+        }),
+      ),
+    );
+    const read = readBackup(backupText(createBackup(source).backup));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+
+    const replaced = new Store();
+    expect(restoreBackup(read.backup, 'replace', replaced).ok).toBe(true);
+    const fromFile = JSON.parse(replaced.getItem('piece.trainer.v1')!) as PieceProgress;
+    expect(fromFile.version).toBe(3);
+    expect(fromFile.voice).toEqual(fileVoice);
+    expect(fromFile.selected.instrument).toBe('voice');
+
+    // A browser still on the untouched default range takes the file's own range.
+    const untouched = new Store();
+    untouched.setItem('piece.trainer.v1', JSON.stringify(piece({ units: {} })));
+    expect(restoreBackup(read.backup, 'merge', untouched).ok).toBe(true);
+    expect((JSON.parse(untouched.getItem('piece.trainer.v1')!) as PieceProgress).voice).toEqual(fileVoice);
+
+    // A singer who has chosen their own range keeps it.
+    const chosen = new Store();
+    chosen.setItem('piece.trainer.v1', JSON.stringify(piece({ voice: ownVoice, units: {} })));
+    expect(restoreBackup(read.backup, 'merge', chosen).ok).toBe(true);
+    expect((JSON.parse(chosen.getItem('piece.trainer.v1')!) as PieceProgress).voice).toEqual(ownVoice);
+  });
+
+  it('folds a legacy guitar-only backup into a version 3 Pieces save instead of orphaning its lessons', () => {
     const localUnit = { ...initialUnit(), rung: 2, best: 0.8, last: 1000, attempts: 4 };
     const localPiece = JSON.stringify(piece({ units: { 'one|R:1-4': localUnit }, goals: { one: 72 } }));
     const text = JSON.stringify({
@@ -211,7 +249,7 @@ describe('offline JSON backup', () => {
       expect(restoreBackup(read.backup, mode, target).ok).toBe(true);
 
       const restored = JSON.parse(target.getItem('piece.trainer.v1')!) as PieceProgress;
-      expect(restored.version).toBe(2);
+      expect(restored.version).toBe(3);
       // The file has no Pieces part, so this browser's own step is only added to, never replaced.
       expect(restored.units['one|R:1-4']).toEqual(localUnit);
       expect(restored.goals.one).toBe(72);
@@ -230,7 +268,7 @@ describe('offline JSON backup', () => {
       format: 'clean-take-backup',
       version: 1,
       exportedAt: '2026-11-27T12:00:00.000Z',
-      data: { 'piece.trainer.v1': { ...piece(), version: 3 } },
+      data: { 'piece.trainer.v1': { ...piece(), version: 4 } },
     });
     const result = importBackup(text, 'replace', store);
     expect(result.ok).toBe(false);
