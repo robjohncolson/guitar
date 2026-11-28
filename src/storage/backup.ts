@@ -6,6 +6,7 @@
 import { defaultStore, loadVersioned, quarantineRaw, type StorageLike } from './migrate';
 import { parseProgress, type Progress } from '../trainer/progress';
 import { mergeWeakSpots } from '../piece/spot';
+import { FOUNDATIONS_ID, importTrainerProgress } from '../piece/foundations-migrate';
 import { LOG_DAYS, parsePieceProgress, type DayLog, type PieceProgress, type PieceTake } from '../piece/progress';
 import { MAX_BYTES, MAX_PIECES, type Mine } from '../piece/mine';
 
@@ -242,7 +243,7 @@ export const backupFilename = (date: Date = new Date()): string =>
   `clean-take-backup-${date.toISOString().slice(0, 10)}.json`;
 
 /** Foundations steps live in the Pieces record under `<FOUNDATIONS_ID>|<lesson>` ids. */
-const FOUNDATIONS_PREFIX = 'foundations|';
+const FOUNDATIONS_PREFIX = `${FOUNDATIONS_ID}|`;
 
 export function summaryOf(backup: Backup): BackupSummary {
   const piece = backup.data['piece.trainer.v1'],
@@ -399,8 +400,10 @@ function mergePieces(local: Mine[], incoming: Mine[]): Mine[] | string {
 /**
  * Adds a checked backup to `store`. Merge keeps this browser's newer per-step state, adds the file's other steps and
  * pieces, and keeps the device's own goals and input settings. Replace uses the file's copy for every part it contains.
- * Parts the file does not contain are left alone in both modes. Nothing is written until every target value is valid;
- * an unreadable saved key is copied to `<key>.quarantine` first, and a failed write restores every key it touched.
+ * Parts the file does not contain are left alone in both modes; a restored guitar-course record is folded into the
+ * Pieces record, because a version 2 save is never migrated again on load. Nothing is written until every target value
+ * is valid; an unreadable saved key is copied to `<key>.quarantine` first, and a failed write restores every key it
+ * touched.
  */
 export function restoreBackup(backup: Backup, mode: RestoreMode, store?: BackupStore): RestoreResult {
   const checked = checkBackup(backup);
@@ -424,31 +427,55 @@ export function restoreBackup(backup: Backup, mode: RestoreMode, store?: BackupS
       return undefined;
     }
   };
+  // The guitar-course record a restore leaves behind, merged the same way its own key is written below.
+  const incomingTrainer = incoming['guitar.trainer.v1'] as Progress | undefined,
+    localTrainer = localPart('guitar.trainer.v1') as Progress | undefined,
+    trainerTarget =
+      incomingTrainer === undefined
+        ? undefined
+        : mode === 'replace' || localTrainer === undefined
+          ? incomingTrainer
+          : mergeTrainer(localTrainer, incomingTrainer);
+
   for (const key of BACKUP_KEYS) {
     const part = incoming[key];
-    if (part === undefined) continue;
     const before = localPart(key);
     let next: unknown;
-    if (mode === 'replace' || before === undefined) next = part;
-    else
-      switch (key) {
-        case 'guitar.trainer.v1':
-          next = mergeTrainer(before as Progress, part as Progress);
-          break;
-        case 'piece.trainer.v1':
-          next = mergePiece(before as SavedPieceProgress, part as SavedPieceProgress);
-          break;
-        case 'piece.imported.v1': {
-          const merged = mergePieces(before as Mine[], part as Mine[]);
-          if (typeof merged === 'string') return { ok: false, reason: merged };
-          next = merged;
-          break;
-        }
-        case 'piece.input.v1':
-          // Input settings describe this device, so a merge never changes them when this browser already has a copy.
-          next = before;
-          break;
+    if (key === 'piece.trainer.v1') {
+      const base =
+        part === undefined
+          ? (before as SavedPieceProgress | undefined)
+          : mode === 'replace' || before === undefined
+            ? (part as SavedPieceProgress)
+            : mergePiece(before as SavedPieceProgress, part as SavedPieceProgress);
+      if (trainerTarget !== undefined && (base === undefined || base.version === 2)) {
+        // A version 2 save is read as-is on the next load, so the restored lessons must be folded in now. A version 1
+        // save is left to the one-time 1 -> 2 migration, which reads the restored guitar record itself.
+        next = importTrainerProgress((base ?? parsePieceProgress(null)) as PieceProgress, trainerTarget);
+      } else {
+        if (part === undefined) continue;
+        next = base;
       }
+    } else {
+      if (part === undefined) continue;
+      if (mode === 'replace' || before === undefined) next = part;
+      else
+        switch (key) {
+          case 'guitar.trainer.v1':
+            next = trainerTarget;
+            break;
+          case 'piece.imported.v1': {
+            const merged = mergePieces(before as Mine[], part as Mine[]);
+            if (typeof merged === 'string') return { ok: false, reason: merged };
+            next = merged;
+            break;
+          }
+          case 'piece.input.v1':
+            // Input settings describe this device, so a merge never changes them when this browser already has a copy.
+            next = before;
+            break;
+        }
+    }
     const stillValid = readPart(key, next);
     if (!stillValid)
       return { ok: false, reason: `The ${LABELS[key]} part could not be prepared, so nothing was imported.` };

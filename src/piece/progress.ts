@@ -1,6 +1,6 @@
 import { bounded, REVIEW_DAYS } from '../storage/bounds';
 import { defaultStore, loadVersioned, type Loaded, type StorageLike } from '../storage/migrate';
-import { parseProgress, progressKey as trainerProgressKey } from '../trainer/progress';
+import { readProgress } from '../trainer/progress';
 import { importTrainerProgress } from './foundations-migrate';
 import { WEAK_MAX, type WeakSpot } from './spot';
 import type { Curriculum, Unit } from './curriculum';
@@ -275,18 +275,10 @@ export function parsePieceProgress(
   return result;
 }
 
-/** The old guitar-course record, read only: the one-time copy never writes, moves or deletes it. */
-const trainerRaw = (store: StorageLike | undefined): string | null => {
-  try {
-    return store?.getItem(trainerProgressKey) ?? null;
-  } catch {
-    return null;
-  }
-};
-
 /**
  * Reads the saved progress through the versioned loader: old saves are migrated with a backup, unreadable ones are
- * quarantined. A version 1 Pieces save is first copied once from the standalone guitar course (version 1 -> 2).
+ * quarantined. A version 1 Pieces save is first copied once from the standalone guitar course (version 1 -> 2). The
+ * old course is read through the same loader as everything else, so corrupt text is quarantined instead of skipped.
  */
 export function readPieceProgress(
   fallbackCalibration?: { offset: number; calibrated: boolean; calibrationKey: string },
@@ -299,7 +291,7 @@ export function readPieceProgress(
       currentVersion: 2,
       migrations: {
         1: (value) => ({
-          ...importTrainerProgress(value as unknown as PieceProgress, parseProgress(trainerRaw(s))),
+          ...importTrainerProgress(value as unknown as PieceProgress, readProgress(s).value),
           version: 2,
         }),
       },
@@ -309,14 +301,11 @@ export function readPieceProgress(
   );
   // No Pieces save yet: someone who only used the old guitar page still gets the one-time copy. Nothing is written
   // here; the first save stores it as version 2, after which this branch no longer runs.
-  const old = loaded.status === 'missing' ? trainerRaw(s) : null;
-  if (old === null) return loaded;
+  const old = loaded.status === 'missing' ? readProgress(s) : null;
+  if (old === null || old.status === 'missing') return loaded;
   return {
     ...loaded,
-    value: parsePieceProgress(
-      JSON.stringify(importTrainerProgress(loaded.value, parseProgress(old))),
-      fallbackCalibration,
-    ),
+    value: parsePieceProgress(JSON.stringify(importTrainerProgress(loaded.value, old.value)), fallbackCalibration),
     changed: true,
   };
 }

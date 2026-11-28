@@ -270,6 +270,23 @@ describe('one-time copy of guitar-course progress', () => {
     expect(store.getItem(GUITAR)).toBe(GUITAR_V1);
   });
 
+  it('quarantines a corrupt guitar-course record during the 1 -> 2 copy without blocking Pieces', () => {
+    const store = new Store();
+    const raw = '{"version":1,';
+    store.setItem(KEY, PIECE_V1);
+    store.setItem(GUITAR, raw);
+    const loaded = readPieceProgress(undefined, store);
+
+    expect(loaded.status).toBe('migrated');
+    expect(loaded.value.version).toBe(2);
+    expect(JSON.parse(store.getItem(KEY)!).version).toBe(2);
+    expect(store.getItem(`${KEY}.backup.v1`)).toBe(PIECE_V1);
+    expect(loaded.value.units['other|listen']).toMatchObject({ rung: 1 });
+    // The corrupt old-course text is copied aside, never deleted or rewritten, and never blocks the Pieces save.
+    expect(store.getItem(GUITAR)).toBe(raw);
+    expect(store.getItem(`${GUITAR}.quarantine`)).toBe(raw);
+  });
+
   it('leaves a newer schema read-only', () => {
     const store = new Store();
     const raw = JSON.stringify({ version: 99, units: {} });

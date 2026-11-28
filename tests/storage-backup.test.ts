@@ -13,6 +13,7 @@ import {
 } from '../src/storage/backup';
 import { initialSkill, parseProgress, type Progress } from '../src/trainer/progress';
 import { initialUnit, parsePieceProgress, type PieceProgress } from '../src/piece/progress';
+import { FOUNDATIONS_ID } from '../src/piece/foundations-migrate';
 import { lessons } from '../src/trainer/curriculum';
 import type { Mine } from '../src/piece/mine';
 
@@ -128,7 +129,7 @@ describe('offline JSON backup', () => {
     expect(JSON.parse(oldTarget.getItem('piece.trainer.v1')!).weakSpots).toEqual({});
   });
 
-  it('restores a legacy backup with both v1 records unchanged, in Merge and Replace', () => {
+  it('restores a legacy guitar record alongside a version 2 Pieces record and folds the lessons in', () => {
     const trainerData = trainer();
     const pieceData = piece({
       units: { 'one|R:1-4': { ...initialUnit(), rung: 2, best: 0.8, last: 1000, attempts: 4 } },
@@ -149,7 +150,21 @@ describe('offline JSON backup', () => {
       const target = new Store();
       expect(restoreBackup(read.backup, mode, target).ok).toBe(true);
       expect(JSON.parse(target.getItem('guitar.trainer.v1')!)).toEqual(trainerData);
-      expect(JSON.parse(target.getItem('piece.trainer.v1')!)).toEqual(pieceData);
+      const restored = JSON.parse(target.getItem('piece.trainer.v1')!) as PieceProgress;
+      expect(restored.version).toBe(2);
+      expect(restored.units['one|R:1-4']).toEqual(pieceData.units['one|R:1-4']);
+      expect(restored.goals).toEqual(pieceData.goals);
+      expect(restored.log).toEqual(pieceData.log);
+      // The pending guitar lessons are visible in Foundations straight away instead of being orphaned.
+      expect(restored.units[`${FOUNDATIONS_ID}|${lesson.id}`]).toBeDefined();
+      expect(restored.history).toContainEqual({
+        date: 1000,
+        piece: FOUNDATIONS_ID,
+        unit: lesson.id,
+        bpm: 64,
+        score: 0.92,
+        trusted: true,
+      });
     }
   });
 
@@ -174,6 +189,36 @@ describe('offline JSON backup', () => {
       const restored = JSON.parse(target.getItem('piece.trainer.v1')!) as PieceProgress & { version: number };
       expect(restored.version).toBe(2);
       expect(restored.units['foundations|pulse']).toEqual(unit);
+    }
+  });
+
+  it('folds a legacy guitar-only backup into a version 2 Pieces save instead of orphaning its lessons', () => {
+    const localUnit = { ...initialUnit(), rung: 2, best: 0.8, last: 1000, attempts: 4 };
+    const localPiece = JSON.stringify(piece({ units: { 'one|R:1-4': localUnit }, goals: { one: 72 } }));
+    const text = JSON.stringify({
+      format: 'clean-take-backup',
+      version: 1,
+      exportedAt: '2026-11-27T12:00:00.000Z',
+      data: { 'guitar.trainer.v1': trainer() },
+    });
+    const read = readBackup(text);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    for (const mode of ['merge', 'replace'] as const) {
+      const target = new Store();
+      target.setItem('piece.trainer.v1', localPiece);
+      target.setItem('piece.trainer.v1.backup.v1', localPiece);
+      expect(restoreBackup(read.backup, mode, target).ok).toBe(true);
+
+      const restored = JSON.parse(target.getItem('piece.trainer.v1')!) as PieceProgress;
+      expect(restored.version).toBe(2);
+      // The file has no Pieces part, so this browser's own step is only added to, never replaced.
+      expect(restored.units['one|R:1-4']).toEqual(localUnit);
+      expect(restored.goals.one).toBe(72);
+      // The restored guitar lessons are visible in Foundations straight away instead of being orphaned.
+      expect(restored.units[`${FOUNDATIONS_ID}|${lesson.id}`]).toBeDefined();
+      expect(JSON.parse(target.getItem('guitar.trainer.v1')!)).toEqual(trainer());
+      expect(target.getItem('piece.trainer.v1.backup.v1')).toBe(localPiece);
     }
   });
 
@@ -273,7 +318,9 @@ describe('offline JSON backup', () => {
     const merged = local();
     expect(restoreBackup(read.backup, 'merge', merged).ok).toBe(true);
     const mergedPiece = JSON.parse(merged.getItem('piece.trainer.v1')!) as PieceProgress;
-    expect(Object.keys(mergedPiece.units).sort()).toEqual(['one|R:1-4', 'one|R:5-8', 'one|R:9-12']);
+    expect(Object.keys(mergedPiece.units).sort()).toEqual(
+      ['one|R:1-4', 'one|R:5-8', 'one|R:9-12', `${FOUNDATIONS_ID}|${lesson.id}`].sort(),
+    );
     expect(mergedPiece.units['one|R:1-4'].rung).toBe(1); // the file's copy of this step is newer
     expect(mergedPiece.units['one|R:9-12'].rung).toBe(1); // a step only this browser has stays
     expect(mergedPiece.goals.one).toBe(72); // the learner's own goal wins
@@ -290,7 +337,9 @@ describe('offline JSON backup', () => {
     const replaced = local();
     expect(restoreBackup(read.backup, 'replace', replaced).ok).toBe(true);
     const replacedPiece = JSON.parse(replaced.getItem('piece.trainer.v1')!) as PieceProgress;
-    expect(Object.keys(replacedPiece.units).sort()).toEqual(['one|R:1-4', 'one|R:5-8']);
+    expect(Object.keys(replacedPiece.units).sort()).toEqual(
+      ['one|R:1-4', 'one|R:5-8', `${FOUNDATIONS_ID}|${lesson.id}`].sort(),
+    );
     expect(replacedPiece.units['one|R:1-4'].rung).toBe(1);
     expect((JSON.parse(replaced.getItem('piece.imported.v1')!) as Mine[]).map((p) => p.id).sort()).toEqual([
       'mine:one',
