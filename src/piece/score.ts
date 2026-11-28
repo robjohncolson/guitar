@@ -55,6 +55,8 @@ export interface ScoreMeta {
   redistributable: boolean;
   /** Who checked the note text against what: none, checks (compiler only), sources (independent comparison), owner (listened). */
   verified: 'none' | 'checks' | 'sources' | 'owner';
+  /** A multi-part vocal arrangement read part by part. Absent for ordinary piano and guitar pieces. */
+  kind?: 'choral';
 }
 export interface Score {
   meta: ScoreMeta;

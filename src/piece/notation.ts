@@ -560,6 +560,11 @@ export function compile(source: string): Compiled {
         if (value === 'printed' || value === 'sounding') mode = value;
         else error(lineNumber, 'pitch-mode must be printed or sounding.');
         break;
+      case 'kind':
+        // Choral pieces name their vocal parts in the voices: header; every other kind is left as an ordinary piece.
+        if (value === 'choral') meta.kind = 'choral';
+        else warn(lineNumber, `Kind "${value}" is not understood; only kind: choral is.`);
+        break;
       case 'key': {
         const k = parseKeySignature(value);
         if (k === undefined) error(lineNumber, `Bad key signature "${value}". Write 0, 2#, 3b.`);
