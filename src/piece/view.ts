@@ -51,6 +51,14 @@ export function takeAction(take: { kind: PieceKind; result?: unknown }): 'free' 
   return take.result ? 'scored' : 'none';
 }
 
+/**
+ * Whether a Sound & timing row belongs to the instrument now in use. A row with no data-inst is shared by every
+ * instrument; piano-only and guitar-only rows carry their instrument's name in data-inst. Singing will add "voice".
+ */
+export function settingVisible(inst: string | undefined, instrument: 'piano' | 'guitar'): boolean {
+  return inst === undefined || inst === instrument;
+}
+
 export function pieceShell(): void {
   document.querySelector('#app')!.innerHTML = pieceMarkup();
 }
@@ -105,19 +113,22 @@ export function pieceMarkup(): string {
       <details id="piece-settings"><summary>Sound &amp; timing <span id="piece-setup-hint"></span></summary>
         <div class="trainer-status"><span id="piece-mic">Mic off</span><span id="piece-model"></span><span id="piece-calibration">Timing not calibrated</span><span id="piece-verified"></span></div>
         <p>Use headphones so the click and the app's notes stay out of the microphone. Put the laptop on the piano's music desk or a chair beside it, mic facing the strings, the same place every time.</p>
-        <div id="piece-tuner" class="tuner" hidden><span>Open strings · reference tones</span><div id="string-tones" role="group" aria-label="Open-string reference tones"></div></div>
+        <div id="piece-tuner" class="tuner" data-inst="guitar" hidden><span>Open strings · reference tones</span><div id="string-tones" role="group" aria-label="Open-string reference tones"></div></div>
         <label>Goal tempo for this piece <input id="piece-goal" type="number" min="30" max="200" step="1"> <span id="piece-goal-help" class="muted"></span></label>
-        <label>Input processing <select id="piece-output"><option value="headphones">Headphones · clean input</option><option value="speakers">Speakers · echo cancellation</option></select></label>
         <label>Demo &amp; take volume <input id="piece-volume" type="range" min="0" max="1" step=".01" value=".5"><output id="piece-volume-value">50%</output></label>
         <label><input id="piece-click" type="checkbox" checked> Metronome during practice</label>
         <label><input id="piece-first-demo" type="checkbox" checked> Demonstrate a new lesson before my first take</label>
-        <label>Timing leniency <select id="piece-leniency"><option value="tight">Tight · about 85 ms</option><option value="standard">Standard · about 130 ms</option><option value="relaxed">Relaxed · about 210 ms</option><option value="loose">Loose · about 290 ms</option></select> <span class="muted">how far from the beat a note still counts as on time</span></label>
-        <label>Piano sound <select id="piece-piano"><option value="grand">Grand piano</option><option value="simple">Simple</option></select> <span id="piece-piano-status" class="muted" role="status"></span></label>
-        <label>Key feedback <select id="piece-effects"><option value="lively">Lively</option><option value="calm">Calm</option></select> <span id="piece-effects-help" class="muted"></span></label>
-        <label><input id="piece-midi-sound" type="checkbox" checked> Sound for MIDI keys (turn off if your keyboard makes its own sound)</label>
-        <label><input id="piece-check-pitch" type="checkbox" checked> Piano note checks (turn off for a piano far out of tune)</label>
-        <div class="calibration"><p><strong>Measure your sound delay</strong></p><p>Keep the instrument quiet. Hold one headphone earcup close to the microphone so it can hear eight short clicks; without headphones, turn the volume up so the speaker reaches the microphone.</p><button id="piece-calibrate" type="button">Calibrate with 8 clicks</button><p id="piece-calibration-feedback" role="status">Practice works without it; calibration lets tempo steps count.</p><label for="piece-offset">Manual input offset (ms)</label><div class="offset-row"><input id="piece-offset" type="number" min="-300" max="500" step="1" value="0"><button id="piece-use-offset" type="button">Use this offset</button></div></div>
-        <div class="honesty"><p><strong>What the microphone can and cannot tell</strong></p><p>Timing comes from each attack. For piano, a note counts as <em>heard</em> only when its own partials rise at the attack; <em>not heard</em> needs them to stay quiet. Notes doubled an octave or a twelfth above another note have no partials of their own: <em>can't check</em>. Everything else is <em>unclear</em> and counts neither way. Tested on real piano recordings, a played note was called missing or wrong about 2% of the time and an unplayed note was confirmed under 1% of the time. Your room and piano may differ; listen back to your takes.</p><p>For guitar, a single plucked string is checked for pitch; two or more strings at once, and strums, are timing only. Fingering, hand position, pedalling, tone and which strings rang stay for you to judge.</p></div>
+        <label data-inst="piano">Piano sound <select id="piece-piano"><option value="grand">Grand piano</option><option value="simple">Simple</option></select> <span id="piece-piano-status" class="muted" role="status"></span></label>
+        <label data-inst="piano">Key feedback <select id="piece-effects"><option value="lively">Lively</option><option value="calm">Calm</option></select> <span id="piece-effects-help" class="muted"></span></label>
+        <label data-inst="piano"><input id="piece-midi-sound" type="checkbox" checked> Sound for MIDI keys (turn off if your keyboard makes its own sound)</label>
+        <label data-inst="piano"><input id="piece-check-pitch" type="checkbox" checked> Piano note checks (turn off for a piano far out of tune)</label>
+        <div class="calibration"><p><strong>Measure your sound delay</strong></p><p>Keep the instrument quiet. Hold one headphone earcup close to the microphone so it can hear eight short clicks; without headphones, turn the volume up so the speaker reaches the microphone.</p><button id="piece-calibrate" type="button">Calibrate with 8 clicks</button><p id="piece-calibration-feedback" role="status">Practice works without it; calibration lets tempo steps count.</p></div>
+        <details id="piece-settings-advanced" class="drawer-sub"><summary>Advanced audio &amp; calibration</summary>
+          <label for="piece-offset">Manual input offset (ms)</label><div class="offset-row"><input id="piece-offset" type="number" min="-300" max="500" step="1" value="0"><button id="piece-use-offset" type="button">Use this offset</button></div>
+          <label>Input processing <select id="piece-output"><option value="headphones">Headphones · clean input</option><option value="speakers">Speakers · echo cancellation</option></select></label>
+          <label>Timing leniency <select id="piece-leniency"><option value="tight">Tight · about 85 ms</option><option value="standard">Standard · about 130 ms</option><option value="relaxed">Relaxed · about 210 ms</option><option value="loose">Loose · about 290 ms</option></select> <span class="muted">how far from the beat a note still counts as on time</span></label>
+          <div class="honesty"><p><strong>What the microphone can and cannot tell</strong></p><p>Timing comes from each attack. For piano, a note counts as <em>heard</em> only when its own partials rise at the attack; <em>not heard</em> needs them to stay quiet. Notes doubled an octave or a twelfth above another note have no partials of their own: <em>can't check</em>. Everything else is <em>unclear</em> and counts neither way. Tested on real piano recordings, a played note was called missing or wrong about 2% of the time and an unplayed note was confirmed under 1% of the time. Your room and piano may differ; listen back to your takes.</p><p>For guitar, a single plucked string is checked for pitch; two or more strings at once, and strums, are timing only. Fingering, hand position, pedalling, tone and which strings rang stay for you to judge.</p></div>
+        </details>
         <details id="piece-keys" class="drawer-sub"><summary>Keyboard shortcuts</summary><footer><span><kbd>Space</kbd> start practice</span><span><kbd>Esc</kbd> stop everything</span><span><kbd>↑</kbd> <kbd>↓</kbd> answer after a take</span><span>Listening happens in this browser; nothing is uploaded, except pictures of pages you send yourself to an AI from Add your own piece.</span></footer></details>
       </details>
       <details id="piece-add"><summary>Add a piece &amp; back up</summary><div id="piece-add-body"><p class="muted">Open to add a piece of your own. It stays in this browser.</p></div>

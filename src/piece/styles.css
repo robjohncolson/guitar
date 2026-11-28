@@ -536,6 +536,39 @@ main.piece #piece-notice.error .notice-dot {
 .honesty p {
   max-width: 720px;
 }
+/* Sound & timing on a phone: each row stacks its label above its control, controls keep a 44 px touch target, and a
+   long option list can never push the drawer sideways. Shared rows and the advanced disclosure get the same treatment. */
+@media (max-width: 430px) {
+  main.piece #piece-settings > label,
+  main.piece #piece-settings-advanced > label {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  main.piece #piece-settings > label:has(> input[type='checkbox']),
+  main.piece #piece-settings-advanced > label:has(> input[type='checkbox']) {
+    flex-direction: row;
+    align-items: center;
+    min-height: 44px;
+  }
+  main.piece #piece-settings select,
+  main.piece #piece-settings input[type='number'] {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+  }
+  main.piece #piece-settings button {
+    min-height: 44px;
+  }
+  main.piece #piece-settings .offset-row {
+    flex-wrap: wrap;
+  }
+  main.piece #piece-settings .offset-row input {
+    flex: 1 1 120px;
+    width: auto;
+  }
+}
 #piece-file-report ul {
   margin: 6px 0;
   padding-left: 18px;

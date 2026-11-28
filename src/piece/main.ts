@@ -60,6 +60,7 @@ import {
   phrasePreview,
   pieceShell,
   setLaneHeight,
+  settingVisible,
   showMoment,
   takeAction,
 } from './view';
@@ -371,6 +372,14 @@ const keyInput = new KeyInput(
 const usingKeys = () => inputPrefs.keys && instrument === 'piano';
 /** Key presses need no sound-delay calibration: their timing is measured on the audio clock directly. */
 const timed = (take?: PieceTake) => Boolean(take?.presses) || progress.calibrated;
+/**
+ * Sound & timing shows the rows for the active instrument only: the piano's sound and key settings are gone while a
+ * guitar course is open, and the open-string tuner is gone on the piano. Shared rows carry no data-inst.
+ */
+function paintSettings(): void {
+  for (const row of document.querySelectorAll<HTMLElement>('#piece-settings [data-inst]'))
+    row.hidden = !settingVisible(row.dataset.inst, instrument);
+}
 function applyInput(): void {
   const keys = usingKeys();
   // A timer must never open the microphone: leaving Keyboard · MIDI turns Repeat takes off.
@@ -388,6 +397,7 @@ function applyInput(): void {
   el('input-mic').setAttribute('aria-pressed', String(!inputPrefs.keys));
   el('input-keys').setAttribute('aria-pressed', String(inputPrefs.keys));
   el('input-toggle').hidden = instrument !== 'piano';
+  paintSettings();
   if (keys) void keyInput.connectMidi();
   if (exercise) {
     keyInput.setLayout(layoutFor(exercise.events.flatMap((e) => e.notes.map((n) => n.midi))));
@@ -1945,6 +1955,7 @@ const pressCourse = () => {
   el('inst-piano').setAttribute('aria-pressed', String(instrument === 'piano'));
   el('inst-guitar').setAttribute('aria-pressed', String(pieceCourse()));
   el('inst-accompany').setAttribute('aria-pressed', String(instrument === 'guitar' && !pieceCourse()));
+  paintSettings();
 };
 const chooseCourse = (next: 'piano' | 'piece' | 'accompany') => {
   if (active() || isFoundations()) return;

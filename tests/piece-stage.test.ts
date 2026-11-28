@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { keyAllowed, laneHeight, overlayOpen, statusChip, stepFinished, todayChip } from '../src/piece/stage';
-import { contrastRatio, pieceMarkup, VERDICT } from '../src/piece/view';
+import { contrastRatio, pieceMarkup, settingVisible, VERDICT } from '../src/piece/view';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -32,6 +32,12 @@ function drawerBlock(markup: string, id: string): string {
     if (depth === 0) return markup.slice(start, m.index + m[0].length);
   }
   return '';
+}
+
+/** The opening tag of the label row that holds one settings control. */
+function settingRow(markup: string, id: string): string {
+  const at = markup.indexOf(`id="${id}"`);
+  return markup.slice(markup.lastIndexOf('<label', at), at);
 }
 
 describe('status chip', () => {
@@ -211,6 +217,64 @@ describe('five-group menu drawer', () => {
       /function openSection\(id: string\): void \{[\s\S]*?node instanceof HTMLDetailsElement[\s\S]*?\.open = true/,
     );
     expect(source('src/piece/main.ts')).toContain('if (section) openSection(section);');
+  });
+});
+
+describe('sound & timing by instrument', () => {
+  const page = pieceMarkup();
+
+  it.each([
+    [undefined, 'piano', true],
+    [undefined, 'guitar', true],
+    ['piano', 'piano', true],
+    ['piano', 'guitar', false],
+    ['guitar', 'guitar', true],
+    ['guitar', 'piano', false],
+  ] as const)('settingVisible(%s, %s) -> %s', (inst, instrument, visible) =>
+    expect(settingVisible(inst, instrument)).toBe(visible),
+  );
+
+  it('marks the piano-only and guitar-only rows', () => {
+    for (const id of ['piece-piano', 'piece-effects', 'piece-midi-sound', 'piece-check-pitch'])
+      expect(settingRow(page, id), id).toContain('data-inst="piano"');
+    expect(page.match(/<div id="piece-tuner"[^>]*>/)?.[0] ?? '').toContain('data-inst="guitar"');
+  });
+
+  it('leaves shared rows and the visible calibrate button without an instrument', () => {
+    for (const id of ['piece-goal', 'piece-volume', 'piece-click', 'piece-first-demo'])
+      expect(settingRow(page, id), id).not.toContain('data-inst');
+    const calibration = page.slice(page.indexOf('class="calibration"'), page.indexOf('id="piece-settings-advanced"'));
+    expect(calibration).toContain('id="piece-calibrate"');
+    expect(calibration).not.toContain('data-inst');
+  });
+
+  it('tucks input processing, timing leniency, manual offset and the honesty prose into a closed disclosure', () => {
+    const advanced = drawerBlock(page, 'piece-settings-advanced');
+    expect(advanced).toBeTruthy();
+    expect(page.match(/<details id="piece-settings-advanced"[^>]*>/)?.[0] ?? '').not.toContain('open');
+    for (const id of ['piece-offset', 'piece-use-offset', 'piece-output', 'piece-leniency'])
+      expect(advanced, id).toContain(`id="${id}"`);
+    expect(advanced).toContain('class="honesty"');
+    const plain = drawerBlock(page, 'piece-settings').replace(advanced, '');
+    for (const id of ['piece-offset', 'piece-use-offset', 'piece-output', 'piece-leniency'])
+      expect(plain, id).not.toContain(`id="${id}"`);
+  });
+
+  it('repaints the split in both applyInput and pressCourse', () => {
+    const main = source('src/piece/main.ts');
+    expect(main).toContain("querySelectorAll<HTMLElement>('#piece-settings [data-inst]')");
+    expect(main).toMatch(/function applyInput\(\): void \{[\s\S]*?paintSettings\(\);/);
+    expect(main).toMatch(/const pressCourse = \(\) => \{[\s\S]*?paintSettings\(\);/);
+  });
+
+  it('stacks settings rows with 44 px controls at phone widths', () => {
+    const css = source('src/piece/styles.css');
+    expect(css).toMatch(
+      /@media \(max-width: 430px\)[\s\S]*?main\.piece #piece-settings > label[\s\S]*?\{[^}]*flex-direction:\s*column/,
+    );
+    expect(css).toMatch(
+      /@media \(max-width: 430px\)[\s\S]*?main\.piece #piece-settings button\s*\{[^}]*min-height:\s*44px/,
+    );
   });
 });
 
