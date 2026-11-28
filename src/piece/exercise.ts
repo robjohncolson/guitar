@@ -9,6 +9,10 @@ export interface XNote {
   /** Guitar position for the lane and chord boxes. */
   string?: number;
   fret?: number;
+  /** Foundations guitar notes: stop the note at the end of its written length. */
+  damp?: boolean;
+  /** Foundations guitar notes: give this attack a gentle accent. */
+  accent?: boolean;
   /** A second layer this pluck also serves: a folded melody that is already a chord tone. */
   also?: Hand;
 }
@@ -33,6 +37,10 @@ export interface Exercise {
   /** Guitar arrangements: capo and the shapes in this take. */
   capo?: number;
   shapes?: { beat: number; name: string; frets: string; fingers: string }[];
+  /** Foundations: cues hide during a take because the lesson is learned by ear. */
+  byEar?: boolean;
+  /** Foundations lesson id (from `src/trainer/curriculum.ts`), which also selects that course's grading. */
+  lessonId?: string;
 }
 
 /** Group simultaneous notes into events; a chord is one attack. */
