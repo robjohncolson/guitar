@@ -3,11 +3,13 @@ import {
   backupFilename,
   backupText,
   BACKUP_KEYS,
+  BACKUP_NUDGE_MS,
   createBackup,
   importBackup,
   NEVER_BACKUP_KEYS,
   readBackup,
   restoreBackup,
+  shouldNudgeBackup,
   summaryOf,
   summaryText,
   type BackupStore,
@@ -474,5 +476,50 @@ describe('offline JSON backup', () => {
     const keep = snapshot(broken);
     expect(importBackup(invalid, 'merge', broken).ok).toBe(false);
     expect(snapshot(broken)).toEqual(keep);
+  });
+});
+
+describe('weekly backup nudge', () => {
+  const now = Date.parse('2026-11-28T12:00:00.000Z'),
+    day = 24 * 60 * 60 * 1000;
+
+  it('remembers a whole week, never a day more often', () => {
+    expect(BACKUP_NUDGE_MS).toBe(7 * day);
+  });
+
+  it('stays quiet for a fresh browser with nothing saved', () => {
+    expect(shouldNudgeBackup({ now, hasProgress: false })).toBe(false);
+  });
+
+  it('asks once when there is saved progress and no earlier export', () => {
+    expect(shouldNudgeBackup({ now, hasProgress: true })).toBe(true);
+  });
+
+  it('waits a week after an export', () => {
+    expect(shouldNudgeBackup({ now, hasProgress: true, lastExportAt: now - 3 * day })).toBe(false);
+    expect(shouldNudgeBackup({ now, hasProgress: true, lastExportAt: now - 8 * day })).toBe(true);
+  });
+
+  it('waits a week after "Not now"', () => {
+    expect(shouldNudgeBackup({ now, hasProgress: true, lastDismissAt: now - 6 * day })).toBe(false);
+    expect(shouldNudgeBackup({ now, hasProgress: true, lastDismissAt: now - 8 * day })).toBe(true);
+  });
+
+  it('keeps the later of an export and a dismissal', () => {
+    expect(
+      shouldNudgeBackup({ now, hasProgress: true, lastExportAt: now - 9 * day, lastDismissAt: now - 2 * day }),
+    ).toBe(false);
+    expect(
+      shouldNudgeBackup({ now, hasProgress: true, lastExportAt: now - 2 * day, lastDismissAt: now - 9 * day }),
+    ).toBe(false);
+  });
+
+  it('carries the reminder timestamps in input settings', () => {
+    const source = filled();
+    source.setItem('piece.input.v1', JSON.stringify({ ...input, lastBackupExportAt: 1000, lastBackupNudgeAt: 2000 }));
+    expect(createBackup(source).backup.data['piece.input.v1']).toMatchObject({
+      lastBackupExportAt: 1000,
+      lastBackupNudgeAt: 2000,
+    });
   });
 });

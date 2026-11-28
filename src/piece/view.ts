@@ -149,7 +149,7 @@ export function pieceMarkup(): string {
       </div>
     </section>
     <dialog id="piece-drawer" class="drawer" aria-labelledby="piece-drawer-title"><div class="drawer-inner">
-      <div class="drawer-head"><h2 id="piece-drawer-title">Menu</h2><button id="piece-drawer-close" type="button">Close</button></div><p id="piece-drawer-status" class="drawer-status" role="status" aria-atomic="true"></p><div id="piece-drawer-tools" class="drawer-tools">${siteNav()}</div>
+      <div class="drawer-head"><h2 id="piece-drawer-title">Menu</h2><button id="piece-drawer-close" type="button">Close</button></div><p id="piece-drawer-status" class="drawer-status" role="status" aria-atomic="true"></p><div id="piece-backup-nudge" class="backup-nudge muted" hidden><span>Progress stays in this browser. Save a backup file?</span> <button id="piece-nudge-export" type="button">Export backup</button> <button id="piece-nudge-later" type="button" class="text-button">Not now</button></div><div id="piece-drawer-tools" class="drawer-tools">${siteNav()}</div>
       <div class="drawer-body trainer-secondary">
       <details id="piece-today"><summary>Today's practice <span id="today-count" class="muted"></span></summary>
         <div class="today-rhythm"><div class="today-aim"><span id="today-clean"></span><span id="today-meter" class="today-meter" aria-hidden="true"><i></i></span><label class="inline-check">Daily aim <select id="piece-daily-goal"><option>3</option><option>6</option><option>10</option><option>15</option><option>20</option><option>30</option></select> clean takes</label></div><div id="today-week" class="today-week"></div></div>

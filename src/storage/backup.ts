@@ -18,6 +18,22 @@ export interface BackupStore extends StorageLike {
 
 export const BACKUP_FORMAT = 'clean-take-backup';
 export const BACKUP_VERSION = 1;
+/** One week between calm in-app backup reminders: never a notification, never a loss warning. */
+export const BACKUP_NUDGE_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Whether the quiet in-app reminder to save a backup is due. Only a browser with saved progress is asked, and at most
+ * once a week after the last export or the last "Not now". Pure, so the cadence is tested without a page.
+ */
+export function shouldNudgeBackup(input: {
+  now: number;
+  hasProgress: boolean;
+  lastExportAt?: number;
+  lastDismissAt?: number;
+}): boolean {
+  if (!input.hasProgress) return false;
+  const due = (at?: number): boolean => !at || input.now - at >= BACKUP_NUDGE_MS;
+  return due(input.lastExportAt) && due(input.lastDismissAt);
+}
 /** The parts a backup may contain, in the order they are written. */
 export const BACKUP_KEYS = ['guitar.trainer.v1', 'piece.trainer.v1', 'piece.imported.v1', 'piece.input.v1'] as const;
 export type BackupKey = (typeof BACKUP_KEYS)[number];
@@ -143,6 +159,8 @@ function readInput(value: unknown): InputPreferences | undefined {
   if (value.guitar !== undefined && value.guitar !== 'piece' && value.guitar !== 'accompany') return undefined;
   if (value.leniency !== undefined && !LENIENCIES.includes(value.leniency as (typeof LENIENCIES)[number]))
     return undefined;
+  for (const key of ['lastBackupExportAt', 'lastBackupNudgeAt'] as const)
+    if (value[key] !== undefined && typeof value[key] !== 'number') return undefined;
   return { ...value };
 }
 

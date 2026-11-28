@@ -152,6 +152,7 @@ import {
   createBackup,
   readBackup,
   restoreBackup,
+  shouldNudgeBackup,
   summaryOf,
   summaryText,
   type Backup,
@@ -359,6 +360,8 @@ const inputPrefs = (() => {
       piece: typeof v.piece === 'string' ? v.piece : '',
       syllable: SYLLABLE_MODES.includes(v.syllable) ? (v.syllable as SyllableMode) : undefined,
       syllableCourse: typeof v.syllableCourse === 'string' ? v.syllableCourse : '',
+      lastBackupExportAt: typeof v.lastBackupExportAt === 'number' ? v.lastBackupExportAt : undefined,
+      lastBackupNudgeAt: typeof v.lastBackupNudgeAt === 'number' ? v.lastBackupNudgeAt : undefined,
     };
   } catch {
     return {
@@ -373,6 +376,8 @@ const inputPrefs = (() => {
       piece: '',
       syllable: undefined as SyllableMode | undefined,
       syllableCourse: '',
+      lastBackupExportAt: undefined as number | undefined,
+      lastBackupNudgeAt: undefined as number | undefined,
     };
   }
 })();
@@ -1413,6 +1418,7 @@ function otherPart(): XEvent[] {
 async function start(kind: 'practice' | 'demo' | 'creative', place?: number): Promise<void> {
   clearRepeat();
   cancelVoiceCheck();
+  hideBackupNudge();
   if (
     place !== undefined &&
     (kind !== 'practice' || wait || spot || unit.kind === 'listen' || !canPlace(unit, current(), place))
@@ -3108,10 +3114,15 @@ el('piece-reset').onclick = () => {
  */
 let pendingBackup: Backup | undefined;
 const backupStatus = el('piece-backup-status'),
-  backupPreview = el('piece-backup-preview');
+  backupPreview = el('piece-backup-preview'),
+  backupNudge = el('piece-backup-nudge');
 const backupSay = (text: string) => (backupStatus.textContent = text);
 const backupImportFile = el<HTMLInputElement>('piece-import-file');
-el('piece-export').onclick = () => {
+/** The reminder is a quiet strip in the menu, and it never sits in front of a take. */
+function hideBackupNudge(): void {
+  backupNudge.hidden = true;
+}
+const exportBackup = () => {
   const { backup, skipped } = createBackup();
   if (!Object.keys(backup.data).length) {
     backupSay('There is no saved progress to export yet.');
@@ -3130,6 +3141,39 @@ el('piece-export').onclick = () => {
       skipped.length ? ' One saved part could not be read and was left out.' : ''
     }`,
   );
+  // A backup file exists now, so the weekly reminder starts again.
+  inputPrefs.lastBackupExportAt = Date.now();
+  saveInput();
+  hideBackupNudge();
+};
+el('piece-export').onclick = exportBackup;
+el('piece-nudge-export').onclick = exportBackup;
+el('piece-nudge-later').onclick = () => {
+  inputPrefs.lastBackupNudgeAt = Date.now();
+  saveInput();
+  hideBackupNudge();
+};
+/** Any saved work worth a backup copy: a pieces step or take, a guitar or vocal lesson, or an added piece. */
+const hasSavedProgress = (): boolean => {
+  if (progress.history.length || Object.keys(progress.units).length || progress.log.length) return true;
+  if (readMine().length) return true;
+  try {
+    const guitar = JSON.parse(localStorage.getItem('guitar.trainer.v1') ?? '{}');
+    return Object.keys(guitar.skills ?? {}).length > 0 || (Array.isArray(guitar.history) && guitar.history.length > 0);
+  } catch {
+    return false;
+  }
+};
+/** One calm look on boot: at most one reminder a week, in the app only, never while something is playing. */
+const maybeNudgeBackup = () => {
+  backupNudge.hidden =
+    active() ||
+    !shouldNudgeBackup({
+      now: Date.now(),
+      hasProgress: hasSavedProgress(),
+      lastExportAt: inputPrefs.lastBackupExportAt,
+      lastDismissAt: inputPrefs.lastBackupNudgeAt,
+    });
 };
 el('piece-import').onclick = () => backupImportFile.click();
 backupImportFile.onchange = async () => {
@@ -3991,6 +4035,7 @@ if (pieceLoad.warning) {
 }
 pressCourse();
 paint();
+maybeNudgeBackup();
 // The opening step's pitch ear, if it needs one, loads once the page has painted and gone idle, and not while
 // something plays (the model's warm-up can hold the main thread for a moment). Steps opened after the first paint
 // load it at once (prepareEar).
