@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHandler } from '../../server/http';
+import { setScryptCostForTests } from '../../server/core';
 import { AccountService } from '../../server/service';
 import { MemoryStore } from '../../server/store';
 import { routeOf } from '../../api/router';
@@ -9,12 +10,16 @@ import { routeOf } from '../../api/router';
 let server: Server,
   base = '';
 beforeAll(async () => {
+  setScryptCostForTests(1024);
   const handle = createHandler(new AccountService(new MemoryStore(), { signupOpen: true, maxUsers: 100 }));
   server = createServer((req, res) => void handle(req, res, routeOf(req.url ?? '/')));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-afterAll(() => new Promise<void>((r) => server.close(() => r())));
+afterAll(async () => {
+  await new Promise<void>((r) => server.close(() => r()));
+  setScryptCostForTests(null);
+});
 
 const call = async (
   path: string,

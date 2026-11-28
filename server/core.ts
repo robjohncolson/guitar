@@ -53,29 +53,58 @@ export function validatePassword(value: unknown): string {
   return value;
 }
 
-const PREFIX = 'scrypt$32768$8$1$';
-const FORMAT = /^scrypt\$32768\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{43})$/;
-const derive = (password: string, salt: Buffer): Promise<Buffer> =>
+export const DEFAULT_SCRYPT_N = 32768;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+/** Cost used by this process. Production always runs at DEFAULT_SCRYPT_N; tests may lower it. */
+let scryptN = DEFAULT_SCRYPT_N;
+
+const prefixFor = (n: number) => `scrypt$${n}$${SCRYPT_R}$${SCRYPT_P}$`;
+const STORED_FORMAT = /^scrypt\$(\d+)\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{43})$/;
+const dummyHash = (n: number) =>
+  `${prefixFor(n)}${Buffer.alloc(16).toString('base64url')}$${Buffer.alloc(32).toString('base64url')}`;
+
+/**
+ * Test-only: lowers the scrypt cost so the server suites stay fast under full parallel load.
+ * Honoured only inside Vitest, and `null` restores the production cost. Production hashing always
+ * uses DEFAULT_SCRYPT_N; nothing in the app calls this.
+ */
+export function setScryptCostForTests(n: number | null): void {
+  if (!process.env.VITEST) throw new Error('setScryptCostForTests is only available under Vitest.');
+  if (n === null) {
+    scryptN = DEFAULT_SCRYPT_N;
+    return;
+  }
+  if (!Number.isInteger(n) || n < 2 || (n & (n - 1)) !== 0)
+    throw new Error('The test scrypt cost must be a power of two of at least 2.');
+  scryptN = n;
+}
+
+const derive = (password: string, salt: Buffer, n = scryptN): Promise<Buffer> =>
   new Promise((resolve, reject) => {
-    scrypt(password, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (error, key) => {
+    scrypt(password, salt, 32, { N: n, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM }, (error, key) => {
       if (error) reject(error);
       else resolve(key);
     });
   });
-// Unknown usernames still pay one full scrypt so response time does not reveal which accounts exist.
-const DUMMY_HASH = `${PREFIX}${Buffer.alloc(16).toString('base64url')}$${Buffer.alloc(32).toString('base64url')}`;
 
 export async function hashPassword(password: string): Promise<string> {
   validatePassword(password);
   const salt = randomBytes(16);
-  return `${PREFIX}${salt.toString('base64url')}$${(await derive(password, salt)).toString('base64url')}`;
+  return `${prefixFor(scryptN)}${salt.toString('base64url')}$${(await derive(password, salt)).toString('base64url')}`;
 }
 
 export async function verifyPassword(password: string, stored?: string | null): Promise<boolean> {
-  const real = typeof stored === 'string' ? stored.match(FORMAT) : null;
-  const parts = real ?? DUMMY_HASH.match(FORMAT)!;
-  const actual = await derive(password, Buffer.from(parts[1], 'base64url'));
-  return timingSafeEqual(actual, Buffer.from(parts[2], 'base64url')) && Boolean(real);
+  const real = typeof stored === 'string' ? stored.match(STORED_FORMAT) : null;
+  // Accept only the production cost and the current in-process cost, so a stored string can never
+  // ask for an enormous N. Unknown usernames still pay one full scrypt so response time does not
+  // reveal which accounts exist.
+  const storedN = real ? Number(real[1]) : null;
+  const usable = real && storedN !== null && (storedN === DEFAULT_SCRYPT_N || storedN === scryptN);
+  const parts = (usable ? real : dummyHash(scryptN).match(STORED_FORMAT))!;
+  const actual = await derive(password, Buffer.from(parts[2], 'base64url'), usable ? storedN! : scryptN);
+  return timingSafeEqual(actual, Buffer.from(parts[3], 'base64url')) && Boolean(usable);
 }
 
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;

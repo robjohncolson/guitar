@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ApiError,
   LIMITS,
@@ -8,6 +8,7 @@ import {
   normalizeUsername,
   readSessionCookie,
   sessionCookie,
+  setScryptCostForTests,
   validatePassword,
   validatePieceId,
   verifyPassword,
@@ -84,6 +85,8 @@ describe('session cookies', () => {
 });
 
 describe('accounts', () => {
+  beforeAll(() => setScryptCostForTests(1024));
+  afterAll(() => setScryptCostForTests(null));
   it('signs up, signs in, signs out and expires sessions after 30 days', async () => {
     const { svc, now, store } = make();
     const up = await svc.signUp({ username: 'Alice', password: pw }, '1.1.1.1');
@@ -178,6 +181,8 @@ describe('accounts', () => {
 });
 
 describe('progress and pieces', () => {
+  beforeAll(() => setScryptCostForTests(1024));
+  afterAll(() => setScryptCostForTests(null));
   it('uses versions to detect conflicting writes', async () => {
     const { svc } = make();
     const who = (await svc.identity((await svc.signUp({ username: 'ivy', password: pw }, '1.1.1.9')).token))!;
