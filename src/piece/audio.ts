@@ -541,7 +541,12 @@ export class PieceAudio {
     }
     if (event.kind === 'note') {
       const level = event.level ?? 0.7;
-      if (event.timbre !== 'guitar' && this.grand() && this.sampler!.play(event.midi!, at, event.length, level)) return;
+      if (
+        (event.timbre === undefined || event.timbre === 'piano') &&
+        this.grand() &&
+        this.sampler!.play(event.midi!, at, event.length, level)
+      )
+        return;
       this.voice!.play(event.midi!, at, event.length, level, event.timbre);
       return;
     }

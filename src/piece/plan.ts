@@ -1,4 +1,5 @@
 import type { Exercise, XEvent } from './exercise';
+import type { Timbre } from './voice';
 
 /** Every sound of an attempt on the audio clock: demonstration, count-in, then the scored window. */
 export type PieceKind = 'practice' | 'demo' | 'calibration' | 'creative';
@@ -9,7 +10,7 @@ export interface Sound {
   length: number;
   accent?: boolean;
   level?: number;
-  timbre?: 'piano' | 'guitar';
+  timbre?: Timbre;
 }
 export interface PiecePlan {
   kind: PieceKind;

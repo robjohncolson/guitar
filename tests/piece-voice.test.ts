@@ -53,12 +53,15 @@ class FakeOscillator {
   onended: (() => void) | undefined;
   started: number[] = [];
   stopCalls: (number | undefined)[] = [];
+  waves: unknown[] = [];
   disconnected = 0;
   private ended = false;
   connect(node: unknown): unknown {
     return node;
   }
-  setPeriodicWave(): void {}
+  setPeriodicWave(wave: unknown): void {
+    this.waves.push(wave);
+  }
   start(at: number): void {
     this.started.push(at);
   }
@@ -79,6 +82,7 @@ class FakeContext {
   gains: FakeGain[] = [];
   filters: FakeFilter[] = [];
   waves = 0;
+  created: { real: number[]; imag: number[] }[] = [];
   createGain() {
     const gain = new FakeGain();
     this.gains.push(gain);
@@ -94,8 +98,9 @@ class FakeContext {
     this.filters.push(filter);
     return filter;
   }
-  createPeriodicWave() {
+  createPeriodicWave(real: Float32Array, imag: Float32Array) {
     this.waves++;
+    this.created.push({ real: Array.from(real), imag: Array.from(imag) });
     return {};
   }
 }
@@ -165,4 +170,39 @@ it('builds each timbre once and clamps the demo volume', () => {
   expect(param(context.gains[0].gain, 'setTargetAtTime').at(-1)!.args[0]).toBe(1);
   piece.volume = -1;
   expect(param(context.gains[0].gain, 'setTargetAtTime').at(-1)!.args[0]).toBe(0);
+});
+
+it('keeps the piano and guitar harmonic series exactly as they were', () => {
+  const { context, piece } = voice();
+  piece.play(60, 10, 1, 0.7, 'piano');
+  piece.play(60, 10, 1, 0.7, 'guitar');
+  expect(context.created.map((wave) => wave.real.map((value) => Number(value.toFixed(6))))).toEqual([
+    [0, 1, 0.45, 0.28, 0.16, 0.1, 0.06, 0.04, 0.025],
+    [0, 1, 0.6, 0.45, 0.3, 0.22, 0.12, 0.08],
+  ]);
+  expect(context.created.every((wave) => wave.imag.every((value) => value === 0))).toBe(true);
+});
+
+it('sings on an additive formant wave, a swell instead of a pluck', () => {
+  const { context, piece } = voice();
+  piece.play(60, 10, 1, 0.7, 'choir');
+  const [oscillator] = context.oscillators,
+    gain = context.gains[2];
+  // The choir builds its wave per note, so each vowel and pitch gets its own formant weighting.
+  expect(context.created).toHaveLength(1);
+  const harmonics = context.created[0].real;
+  expect(harmonics).toHaveLength(25);
+  expect(harmonics[0]).toBe(0);
+  expect(Math.max(...harmonics)).toBeCloseTo(1, 9);
+  expect(oscillator.waves).toHaveLength(1);
+  expect(param(gain.gain, 'linearRampToValueAtTime').at(-1)!.args[1]).toBeCloseTo(10.045, 9);
+  // A sung note keeps its tail a little longer than a plucked one.
+  expect(oscillator.stopCalls).toEqual([11.6]);
+
+  piece.play(60, 10, 1, 0.7, 'choir');
+  piece.play(60, 10, 1, 0.7, 'choir-ooh');
+  // The same semitone reuses its wave; the round vowel is a different spectrum at the same pitch.
+  expect(context.created).toHaveLength(2);
+  expect(context.created[1].real).not.toEqual(context.created[0].real);
+  expect(context.oscillators[1].waves[0]).toBe(context.oscillators[0].waves[0]);
 });
