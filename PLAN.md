@@ -1,479 +1,429 @@
-# PLAN.md — Clean Take Consolidation, UI Cleanup & Optimization Plan
+# PLAN.md — Clean Take Consolidation Review, Interface Declutter & Singing Modality
 
 ## Summary
 
-Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for the 13-lesson acoustic guitar course, and `/piece.html` via `src/piece/` for piece-based piano and guitar practice) with two separate `localStorage` progress schemas (`guitar.trainer.v1` and `piece.trainer.v1`). This plan consolidates the standalone guitar course into Pieces as a built-in **Foundations** course under one page and one progress system, fixes microphone auto-start violations in weak-spot and repeat controls, cleans up UI/accessibility/mobile rough edges, and trims bundle size, dead code, duplicate logic, and hot-path overhead. Every step is scoped to 1–5 files so DeepSeek V4.1 Flash can execute one step at a time (`"Read PLAN.md, implement step N only, run the tests, stop"`) while keeping the app working and all 743+ tests passing after every diff.
+Commit `b1003e9` consolidated Clean Take into a single page at `/` (`src/piece/`) with Guitar Foundations built in, `/piece.html` redirecting to `./`, a `v1 -> v2` progress migration, and 807 passing tests. A forensic review of the consolidation diff (`7d9a90d..b1003e9`) found several real bugs and rough edges—most notably an orphaned-progress bug when restoring legacy `guitar.trainer.v1` backups into a `v2` browser, an ignored `?course=…#step` URL contract, an empty `<nav>` landmark, stale `index.html` metadata and `/favicon.svg` path, stale `/piece.html` URLs in five verification scripts, and six unreachable source modules kept only for legacy tests. This plan fixes those consolidation issues first, then declutters the stage and 11-section menu drawer for 360–430px mobile widths, and finally adds a **Singing** modality (CREPE pitch/onset/hold grading, voice range presets + quick range check + transposition, live pitch trace, optional user-added lyrics, warm-up, and Foundations-style vocal lessons) on the same tempo ladder and `localStorage` progress system.
 
 ---
 
-## Findings
+## Review findings
 
-### 1. Folding the Standalone Guitar Course into Pieces ("Foundations")
+### Bugs & Regressions from Steps 1–17
 
-- **Two entry points and duplicated shell/runtime**: `index.html` (`src/entries/trainer.ts` -> `src/trainer/main.ts`, 706 lines) and `piece.html` (`src/entries/piece.ts` -> `src/piece/main.ts`, 3,050 lines) both mount `siteNav()` (`src/ui/nav.ts`), duplicate backup/import UI wiring (`src/trainer/main.ts:461-529` vs `src/piece/main.ts`), and duplicate `pagehide`/`pageshow` tick-timer recovery (`src/trainer/main.ts:566-586` vs `src/piece/main.ts`).
-- **Shared CSS coupling**: `src/piece/main.ts:2` directly imports `../trainer/styles.css` (448 lines). Removing `src/trainer/styles.css` prematurely would break Pieces layout, buttons, metrics, and calibration styles.
-- **Shared audio/analysis modules**: `src/piece/audio.ts` already imports `calibrate`/`pipOnsets` from `src/trainer/calibration.ts` (`src/piece/audio.ts:6`) and `analyzeTake` from `src/trainer/analyze.ts` (`src/piece/audio.ts:8`), and already supports `playTake(take, loop)` (`src/piece/audio.ts:749`).
-- **Features unique to `src/trainer/` that must reach parity in Pieces before removing the old page**:
-  1. **13 lessons across 6 stages** (`src/trainer/curriculum.ts:24-242`): `pulse`, `quarters`, `two-notes`, `crossing`, `rests`, `phrase`, `minor`, `major`, `offbeats`, `strum`, `fingerpick`, `ear`, `transfer`, each with `theory`, `technique`, `create` prompt, `startBpm`, `maxBpm`, `beats`, and `Cue[]`.
-  2. **Articulation/release grading for `rests`** (`cue.damp` in `src/trainer/curriculum.ts:111-116`, graded in `src/trainer/grader.ts:106-117` and displayed as a `releases` chip in `src/trainer/result.ts:60`). `src/piece/grade.ts` (`gradeAttacks`) does not yet grade `damp` releases.
-  3. **`byEar` lesson behavior** (`src/trainer/curriculum.ts:223`, `src/trainer/main.ts:133-135, 662-663`): auto-demonstrates before count-in and hides moving note cues while playing even at `support === 0`.
-  4. **"Make it yours" creative take** (`kind: 'creative'` in `src/trainer/session.ts:2`, `src/trainer/main.ts:136-142, 191-195`): records an unscored creative answer with count-in and click, then exposes playback, looping (`playTake(take, true)`), previous/latest comparison, WAV download, and JSON trace download. `src/piece/plan.ts:4` currently only defines `PieceKind = 'practice' | 'demo' | 'calibration'`.
-  5. **Fretboard position guide & open-string tuning tones**: `fretGuide(lesson)` SVG (`src/trainer/view.ts:45-48`), phrase note preview (`src/trainer/main.ts:108-112`), and six open-string reference buttons (`src/trainer/main.ts:422-434`).
-  6. **Tap tempo with `Space` while stopped** (`src/audio/tap-tempo.ts`, `src/trainer/main.ts:540-556`), **"Bring back the cues"** (`src/trainer/main.ts:323-332`), and **Starting-point check** (`src/trainer/main.ts:239-255, 340-350`).
-  7. **CREPE fallback parity**: `src/piece/audio.ts:318-319` throws `'CREPE is not ready'` whenever `!this.model.startsWith('CREPE ready')`, blocking the explicitly labeled `FALLBACK: YIN` path documented in `AGENTS.md` when CREPE fails to load.
-- **Progress schema alignment**: `src/piece/progress.ts` (`UnitProgress`) already has `rung`, `clean`, `hard`, `support: 0 | 1 | 2`, `best`, `certified`, `attempts`, `last`, `due`, `interval`, `days`, `learned`, and `PieceProgress` already has `offset`, `calibrated`, `calibrationKey`, `latency`, and `parsePieceProgress(..., fallbackCalibration)`. Existing `src/storage/migrate.ts` (`loadVersioned`, `quarantineRaw`, `.backup.v<N>`) and `src/storage/backup.ts` (`BACKUP_KEYS`, `restoreBackup`) are ready to host a versioned `v1 -> v2` migration.
-- **Existing unit test coupling**: All 6 `tests/trainer-*.test.ts` files import pure modules in `src/trainer/` (`analyze.ts`, `audio.ts`, `calibration.ts`, `curriculum.ts`, `evidence.ts`, `grader.ts`, `progress.ts`, `result.ts`, `session.ts`); none import `src/trainer/main.ts` or `src/entries/trainer.ts`. Keeping the tested modules intact (or re-exporting them) while removing the standalone page entry keeps all 743 existing tests green.
+1. **Legacy backup restore orphans `guitar.trainer.v1` in a `v2` browser (`src/storage/backup.ts:407-445`, `src/piece/progress.ts:296-322`)**: When a user imports a legacy backup containing `guitar.trainer.v1` into a browser that already has `piece.trainer.v1` at `version: 2`, `restoreBackup()` writes `guitar.trainer.v1` and keeps `piece.trainer.v1` at `version: 2`. On reload, `readPieceProgress()` sees `version === 2` so neither the `1 -> 2` migration nor the `status === 'missing'` fallback runs—leaving the restored guitar lessons orphaned and invisible in Foundations.
+2. **Deep-link `?course=…#step` promised by redirect but never read (`public/piece.html:49-50`, `src/piece/main.ts:3424`)**: `public/piece.html` preserves `location.search + location.hash` with the comment `Keep the old address working with its query and hash (?course=…#step)`, but `src/piece/main.ts:3424` only calls `loadPack(progress.selected.piece || FOUNDATIONS_ID)` and never inspects `location.search` or `location.hash`.
+3. **Session summary shows raw `'foundations'` ID (`src/piece/main.ts:2607`)**: `piece-finish` resolves display names with `titleIn(packs(), id)`. Because `packs()` only returns `.piece.txt` packs and excludes `FOUNDATIONS_ID`, finishing a Foundations session renders lowercase `foundations` instead of `Guitar Foundations`.
+4. **Foundations goal tempo input stays editable & unguarded (`src/piece/main.ts:675, 2918`, `src/piece/view.ts:105`)**: `#piece-goal` remains enabled in Foundations even though `#piece-goal-help` states `"Each lesson keeps its own goal tempo"`, and `#piece-foundations` (`src/piece/view.ts:99`) is missing from the `disable(id, running)` list at `src/piece/main.ts:2905-2934`.
+5. **Wrong-pitch timing mark flattened in Foundations adapter (`src/piece/grade.ts:445-447`)**: `gradeFoundationsLesson()` hardcodes `mark = 'good'` whenever `note.mark === 'wrong'`, hiding early/late timing errors on wrong-pitch notes in the timing strip even when `note.offset` is outside the timing window.
+6. **Subpath favicon and stale HTML metadata (`index.html:2`)**: `index.html` uses an absolute `href="/favicon.svg"` (breaks on GitHub Pages `/guitar/` subpath, unlike `public/piece.html:9` which uses relative `favicon.svg`) and still has the old guitar-only `<title>` and `<meta name="description">`.
+7. **Corrupt `guitar.trainer.v1` skipped silently during `v1 -> v2` migration (`src/piece/progress.ts:302, 317`)**: `readPieceProgress()` passes `trainerRaw(s)` directly to `parseProgress()` instead of `readProgress(s)`, bypassing quarantine if `guitar.trainer.v1` is corrupt JSON.
+8. **Stale `/piece.html` URLs in verification scripts**: `scripts/piano-realtime-check.mjs:76,192`, `scripts/piano-voice-check.mjs:253,262,329`, `scripts/piece-sound-check.mjs:83`, `scripts/reader-smoke.mjs:182`, and `scripts/accounts-smoke.mjs:51,106,139` still navigate to `${origin}/piece.html` (which now triggers an extra redirect hop).
 
-### 2. Guardrail Violations & UI / Accessibility / Mobile Issues
+### Accessibility & Semantic Issues
 
-- **Microphone auto-start violations in weak-spot and repeat controls (`src/piece/main.ts`)**:
-  - `src/piece/main.ts:1903-1914`: Clicking a `data-weak` row in `#today-list` calls `enterSpot(...)` and immediately calls `void start('practice')`, starting a microphone take without a Start press (ordinary `#today-list` rows only select the step).
-  - `src/piece/main.ts:1205, 1554-1562`: `autoRepeat` (`#piece-loop-repeat`) calls `scheduleRepeat()`, which fires `window.setTimeout(..., 1000)` to auto-start `void start('practice')` — starting a microphone take with no user action.
-  - `src/piece/main.ts:1629-1634`: Clicking `#piece-spot-back` ("Back to the step") leaves the spot and immediately calls `void start('practice')` instead of returning to idle on the parent step.
-  - `src/piece/main.ts:1696-1706`: Clicking `#piece-loop-start` ("Loop") enters the bar range and immediately calls `void start('practice')`; relabeling or separating "Set bar loop" from "Start practice" makes microphone start explicit.
-- **Navigation & header (`src/ui/nav.ts`, `src/piece/stage.css:6-38, 41-85`)**:
-  - `src/piece/stage.css:6-25` sets `.app-nav` to `height: 28px` while `.app-nav a` has `min-height: 44px; margin: -8px 0;`, causing link hit targets to overlap `.topbar` below.
-  - `src/piece/stage.css:41-76` clamps `.welcome-card` to `max-height: 80px; overflow: hidden;` and `-webkit-line-clamp: 1` on `<ol>`, truncating onboarding text on narrow screens.
-- **Inconsistent responsive breakpoints & mobile widths**:
-  - Breakpoints vary across files: `760px` (`src/styles.css:124`), `700px` (`src/styles.css:163`, `src/piece/styles.css:173`, `src/piece/add-panel.css:270`, `src/piece/reader.css:162`), `701px` (`src/piece/hud.css:516`, `src/piece/stage.css:995, 1085`), `420px` (`src/piece/hud.css:590, 664`), `399px` (`src/piece/hud.css:524`), and `383px` (`src/piece/hud.css:529`).
-  - `src/piece/stage.css:1039-1040` uses a nested `@media not all and (min-width: 701px) { @media (max-height: 700px) { ... } }` block that can be flattened into a single `@media (max-width: 700px) and (max-height: 700px)` rule.
-- **Empty and error states (`src/piece/view.ts`, `src/piece/main.ts`)**:
-  - `#piece-last` has `#piece-last-empty` (`src/piece/view.ts:98`), but `#piece-journal-list`, `#today-list`, and `#map-body` lack consistent empty-state messages when no takes have been recorded yet, and `#piece-notice` (`src/piece/view.ts:58`) lacks `role="alert"` for blocking errors (e.g., mic permission denied, corrupt storage read-only warning, failed piece compile).
-- **Accessibility — focus, labels, semantics, contrast**:
-  - **Missing focus rings**: `src/styles.css:33-38` styles `:focus-visible` on `button`, `input`, `select`, `summary`, but omits `a:focus-visible` and `textarea:focus-visible`. `src/piece/add-panel.css:174` (`.add-report:focus`) and `src/piece/reader.css:156` (`.add-reader-card:focus`) remove `outline: none` without a `:focus-visible` ring.
-  - **Contrast below WCAG AA (4.5:1)**:
-    - `#6f7d72` (`src/piece/view.ts:119-120`, `cannot-check`/`unchecked` verdicts): **3.43:1** on `#202a22`, **3.89:1** on `#171f1b`.
-    - `#7f8f78` (`src/piece/styles.css:359, 420`): **4.31:1** on `#202a22`.
-    - `#80927f` (`src/styles.css:160`, `.app-nav span`): **4.48:1** on `#202a22`.
-  - **Button types & ARIA**: `src/piece/view.ts:42` (`#piece-menu`, `#piece-today-chip`, `#piece-status-chip`) lack `aria-expanded` and `aria-controls="piece-drawer"`; buttons at `src/piece/view.ts:59, 62, 64, 74, 79, 93, 96, 99, 100` omit `type="button"`.
+9. **Empty `<nav>` landmark (`src/ui/nav.ts:8`)**: `siteNav()` emits `<nav class="app-nav" aria-label="Site">` containing only a `<strong>` and `<span>` with zero links or controls—an invalid navigation landmark for screen readers.
+10. **All three drawer triggers marked `aria-expanded="true"` together (`src/piece/main.ts:2267`)**: Opening the menu drawer sets `aria-expanded="true"` on `#piece-menu`, `#piece-today-chip`, and `#piece-status-chip` simultaneously rather than only on the trigger that opened it.
 
-### 3. Other Optimizations (Dead Code, Duplication, Bundle Size, Slow Paths, Test Gaps)
+### Leftover Dead Code & Inconsistencies
 
-- **Eagerly bundled secondary features in `src/piece/main.ts`**:
-  - `src/piece/add-panel.ts` (543 lines) + `import.ts` (630 lines) + `compare.ts` (256 lines) + `import-guide.ts` (274 lines) (~1,700 lines) are statically imported in `src/piece/main.ts:125` even when the user never opens "Add your own piece". Expected benefit: smaller initial JS parse/eval on first load.
-  - `src/piece/journey.ts` (558 lines) + `journey-view.ts` (374 lines) (~930 lines) are statically imported even though the Course drawer is closed at boot. Expected benefit: ~930 fewer lines parsed before first paint.
-  - `src/piece/add-panel.ts:28` statically imports `mountPieceAccount` from `src/account/pieces.ts` (pulling in `src/account/api.ts`) even though `accountsEnabled` is `false`. Expected benefit: eliminates dead account/API code from the production bundle.
-- **CREPE / TensorFlow.js bundle & chunking (`src/audio/crepe.ts:1`, `vite.config.ts`)**:
-  - `src/piece/audio.ts:202` already lazy-loads `import('../audio/ear')` only for pitch-checked guitar steps, so piano users do not execute it — but `vite.config.ts` has no explicit `manualChunks` isolation to guarantee `@tensorflow/tfjs` never leaks into shared vendor chunks, and `src/audio/crepe.ts:1` imports the full `@tensorflow/tfjs` umbrella package (including unused `tfjs-converter` and `tfjs-data`). Expected benefit: guaranteed zero TFJS bytes on piano boot; further ~30–40% TFJS chunk reduction if switched to modular subpackages (decision needed).
-- **Dead code & redundant runtime writes**:
-  - `src/piece/main.ts:113` calls `saveTracked()` (`src/account/changes.ts`), which reads/writes `guitar.sync.v1` and dispatches `guitar:progress-changed` on every save even though sync is permanently off. Expected benefit: removes unnecessary `localStorage` churn per take.
-  - `src/piece/midi.ts` (91 lines) has zero imports in `src/` (only imported by `tests/piece-notation.test.ts`).
-  - `src/audio/synth.ts` (104 lines) and `src/audio/grabber.worklet.ts` (22 lines) are only used by `src/trainer/audio.ts`; once the standalone trainer page is removed, they are not shipped in `dist/`.
-- **Duplicate logic**:
-  - `bounded()` and `REVIEW_DAYS` are duplicated in `src/piece/progress.ts` and `src/trainer/progress.ts`.
-  - Open-string MIDI constants are duplicated in `src/piece/guitar.ts:7` (`OPEN`) and `src/trainer/curriculum.ts:32` (`openStrings`, reversed order).
-  - JSON backup export/import DOM wiring is duplicated across `src/trainer/main.ts:461-529` and `src/piece/main.ts` (eliminated automatically when `src/trainer/main.ts` is removed).
-- **Slow paths**:
-  - `src/piece/main.ts:2519-2590`: `paint()` runs on every `requestAnimationFrame` (60 fps) even when completely idle, calling `disable(id, running)` across 26 element IDs (`document.getElementById` lookup each frame) and recomputing `statusChip(...)` every frame. Caching DOM refs and gating idle frames on dirty flags cuts idle CPU/battery usage to near zero.
-- **Test gaps**:
-  - Zero direct unit tests for `src/piece/add-panel.ts`, `src/piece/voice.ts`, `src/piece/view.ts` (pure helpers), `src/piece/pct.ts`, and `src/piece/main.ts` boot/repeat/weak-spot state guards.
+11. **Six source modules unreachable from `src/entries/piece.ts`**:
+    - `src/audio/synth.ts` (104 lines), `src/trainer/audio.ts` (505 lines), `src/trainer/evidence.ts` (54 lines), `src/trainer/result.ts` (82 lines), `src/trainer/session.ts` (70 lines): unused in production; kept solely so legacy `tests/trainer-{audio,result,session}.test.ts` keep passing.
+    - `src/piece/midi.ts` (93 lines): unused in production; imported only by `tests/piece-notation.test.ts` as a cross-check fixture reader (already documented in its header comment).
+12. **Duplicated constant in `src/storage/backup.ts:245`**: `const FOUNDATIONS_PREFIX = 'foundations|'` duplicates `FOUNDATIONS_ID` from `src/piece/foundations-migrate.ts:7`.
+
+### Interface Clutter Audit (Desktop & 360–430px Mobile)
+
+13. **Redundant header bar (`src/ui/nav.ts:8`, `src/piece/view.ts:62`)**: `.app-nav` sits above `.topbar` with no interactive links, consuming ~28–36px of vertical space on 360–430px screens.
+14. **Crowded stage dock (`src/piece/view.ts:72-88`)**: Up to four stacked status/banner strips (`#piece-last-take`, `#piece-notice`, `#piece-spot-banner`, `#piece-next-take`) plus `#piece-loop-bars` and up to six action buttons (`#piece-start`, `#piece-demo`, `#piece-create`, `#piece-wait`, `#piece-next-stage`, `#piece-place`) plus desktop `.act-keys` hint compete for attention.
+15. **11 flat `<details>` panels in the menu drawer (`src/piece/view.ts:91-126`)**:
+    - `#piece-today` ("Today's practice") and `#piece-journal` ("Your practice today") split daily progress across two near-identical titles.
+    - `#piece-setup` (`src/piece/view.ts:99`) shows both `<select id="piece-select">` (which already lists `Guitar Foundations (13 lessons)`) and a redundant `#piece-foundations` button.
+    - `#piece-settings` (`src/piece/view.ts:101-116`) displays all 11 settings regardless of active instrument (showing Piano sound, MIDI sound, and Piano note checks even in Guitar/Singing) and exposes advanced calibration/honesty prose at top level.
 
 ---
 
 ## Guardrails
 
-- The microphone listening thresholds are frozen by AGENTS.md. Do not change them or any code that tunes them.
-- Existing localStorage progress must survive. Keep the current keys, or add a versioned migration that uses the existing loader, backup, and quarantine path, with tests that cover an old-format fixture.
-- Accounts and sync stay off. Don't add a backend, a paid API, or a new hosted service.
-- "Linus and Lucy" is private. It must never appear in a public build, route, manifest, or test fixture that ships.
-- Weak-spot and repeat controls must not start a microphone take without a clear user action.
-- All 743 existing tests must keep passing at every step.
-- Reviewer additions (Dev, before execution):
-  - Follow every product contract in AGENTS.md. CREPE stays the default pitch ear; YIN may only appear as the explicitly labeled `FALLBACK: YIN` path, never as a default.
-  - Never run `npm ci`. Do not add, remove or upgrade dependencies (`package.json` / `package-lock.json`) unless the step says so and the owner approved it (see Step 15).
-  - Bumping a stored schema version (Step 2) is one-way for older builds: an older deploy reads a newer `version` as read-only. Every version bump must write `.backup.v<N>` first and must not delete or rewrite `guitar.trainer.v1`.
-  - When a step changes a behavior that AGENTS.md or README.md describes (for example Step 1 changes when spot practice and the loop start a take), update that sentence in the same step.
-  - Touch only the files the step lists, plus tests and the docs rule above. Do not commit; the reviewer commits each step.
-
----
-
-## Owner Decisions (Robert, 2026-11-28)
-
-These replace every DECISION NEEDED block below. Do not ask again; follow them.
-
-1. **Step 4: Option A.** Foundations uses the Pieces tempo ladder (`LADDER` rungs scaled to each lesson's `maxBpm` as the unit's goal tempo, 80% clean bar, the normal support fade and mastery rules). No separate Trainer progression mode.
-2. **Step 2 / Step 9: converter now, copy later.** Step 2 builds only the pure converter from `guitar.trainer.v1` to Foundations unit progress, with fixture tests. Nothing reads or writes storage with it, and `PieceProgress.version` stays `1` in Steps 2 and 3. The one-time copy runs in **Step 9a**, just before the old page retires, through `loadVersioned` (v1 -> v2, `.backup.v1` written first, `guitar.trainer.v1` never modified or deleted).
-3. **Step 6: Option A.** Foundations is the top built-in item in the course selector (`#piece-select`), locked to Guitar while active.
-4. **Step 9: Option A.** `/` (`index.html`) becomes the single unified app; `/piece.html` becomes a static redirect to `./` that keeps the query and hash.
-5. **Step 15: Option A.** No dependency changes: keep `@tensorflow/tfjs`, use `manualChunks` only.
-
-Shared ids for Steps 2, 4, 6 and 9a: `FOUNDATIONS_ID = 'foundations'`, unit progress ids are `progressId('foundations', lesson.id)` (for example `foundations|pulse`), each Foundations unit's goal tempo is `lesson.maxBpm`, and its rungs are the standard `LADDER`.
+- The microphone listening thresholds are frozen by AGENTS.md. Don't change them. Singing needs its own settings without touching the existing thresholds or the code that tunes them.
+- CREPE stays required for recorded pitch grading. YIN stays a labeled, load-failure-only fallback, as AGENTS.md says.
+- No mic take starts without a clear user action.
+- Existing localStorage progress (the v2 Pieces save, the guitar.trainer.v1 backup, and piece.trainer.v1.backup.v1) must survive. Any schema change goes through the versioned loader, backup, and quarantine path with old-format fixture tests.
+- Accounts and sync stay off. No backend, paid API, or new hosted service. No dependency changes unless a step is marked DECISION NEEDED with the reason.
+- "Linus and Lucy" is private and must never appear in a public build, route, manifest, or shipped fixture.
+- All existing tests (807 passing) keep passing after every step. npm run verify passes after every step.
 
 ---
 
 ## Steps
 
-### Phase 1 — Data Safety, Guardrails & Storage Migration
+### Phase 1 — Consolidation Review Fixes
 
-#### Step 1: Stop weak-spot and repeat controls from auto-starting microphone takes
-- **Goal**: Enforce the guardrail that weak-spot and repeat controls never start a microphone take without an explicit user Start action.
-- **Files**:
-  - `src/piece/main.ts`
-  - `src/piece/view.ts`
-  - `tests/piece-spot.test.ts` (or new `tests/piece-controls.test.ts`)
-- **Exact changes**:
-  - In `src/piece/main.ts:1903-1914` (`el('today-list').onclick`), when a `data-weak` row is clicked, call `enterSpot(...)` to load the bar range and show a clear status notice (e.g., `"Weak spot loaded (bars X–Y). Press Start practice when ready."`), and **remove** the automatic `void start('practice')` call.
-  - In `src/piece/main.ts:1205, 1554-1562`, restrict `scheduleRepeat()` so it NEVER calls `start('practice')` when microphone input is active (`!usingKeys()`). When on microphone input, hide or disable `#piece-loop-repeat` with an explanatory label (or make it keyboard/MIDI-only), so a timer can never open the microphone.
-  - In `src/piece/main.ts:1629-1634` (`choose('back')`), leave the spot (`leaveSpot()`) without calling `void start('practice')`.
-  - In `src/piece/main.ts:1696-1706` (`el('piece-loop-start').onclick`) and `src/piece/view.ts:60`, have the button set/arm the bar loop (`"Set loop"` / `"Loop these bars"`) without opening the microphone; the user presses **Start practice** (`#piece-start`) to begin the take.
-  - Export a small pure helper (e.g., `canAutoRepeat(usingKeys: boolean)`) so unit tests can assert the invariant directly.
-- **Tests to add or update**:
-  - Add unit tests verifying `canAutoRepeat(false) === false` (microphone) and `canAutoRepeat(true) === true` (Keyboard/MIDI), and verifying that selecting a weak spot / setting a bar loop / clicking "Back to the step" does not trigger `start('practice')`.
-- **Done when**:
-  - Run `npm test && npm run typecheck`.
-  - Expected: All 743+ tests pass, zero TypeScript errors.
-- **Risk or rollback**: Low. Purely removes unintended auto-starts; revert the 4 handler changes in `src/piece/main.ts` if any smoke script expects auto-start (and update `scripts/piece-smoke.mjs` in Step 8 if it clicks `#piece-loop-start` expecting playback).
-
-#### Step 2: Pure converter from `guitar.trainer.v1` to Foundations unit progress (no storage changes)
-- **Goal**: Build and test the one-time conversion of saved guitar-course progress into Foundations unit progress under the Pieces ladder (Owner Decision 1). It is NOT wired into loading or saving yet; Step 9a does that.
-- **Files**:
-  - `src/piece/foundations-migrate.ts` (new, pure module, no `localStorage` access)
-  - `tests/piece-foundations-migrate.test.ts` (new)
-- **Exact changes**:
-  - Export `FOUNDATIONS_ID = 'foundations'` from `src/piece/foundations-migrate.ts` (Step 4 will re-export or import it from here; do not define it twice).
-  - Export `importTrainerProgress(piece: PieceProgress, trainer: Progress): PieceProgress` (types from `src/piece/progress.ts` and `src/trainer/progress.ts`; parse inputs with the existing `parsePieceProgress` / `parseProgress`). It returns a NEW object and never mutates its inputs. For each lesson in `lessons` (`src/trainer/curriculum.ts`) with a saved `Skill`:
-    - Unit id `progressId(FOUNDATIONS_ID, lesson.id)`. If that unit already exists in `piece.units`, keep the existing one (it is newer); otherwise create it from `initialUnit()` and fill:
-    - `rung`: the highest index `i` of `LADDER` (from `src/piece/curriculum.ts` or wherever it is exported) with `Math.round(LADDER[i] * lesson.maxBpm) <= skill.bpm`, or `0` if none. If `skill.mastered`, use the top rung.
-    - `learned: skill.mastered`; `certified: []` (no certificate is invented); `clean: 0` (a fresh count at the mapped rung); `support: skill.support`; `hard: skill.hard`; `attempts`, `last`, `due`, `interval` copied; `days: []`.
-    - `best`: copy only if `UnitProgress.best` has the same meaning as `Skill.best` (a BPM); read the code to check, and otherwise leave `0`. State which you chose in a code comment.
-  - History: append each `trainer.history` entry as a `PieceTake` `{ date, piece: FOUNDATIONS_ID, unit: lesson, bpm, score, trusted }` (no `clean` field), skip exact duplicates (same date, unit and bpm), keep date order, and cap to the same history length `parsePieceProgress` keeps.
-  - Calibration: if `piece.calibrated` is false and `trainer.calibrated` is true, copy `offset`, `calibrated`, `calibrationKey`; otherwise keep the Pieces values.
-  - Lessons without a saved `Skill`, and an empty or unreadable trainer record, add nothing.
-- **Tests to add or update** (`tests/piece-foundations-migrate.test.ts`), using an old-format `guitar.trainer.v1` JSON fixture with one partial lesson, one mastered lesson, calibration and history:
-  - every saved lesson maps to the expected `rung`, `learned`, `support`, `attempts`, `due`, `interval`;
-  - existing Foundations units in the Pieces record are not overwritten; other pieces' units, bests, log and weak spots are unchanged;
-  - calibration is copied only when Pieces is uncalibrated;
-  - inputs are not mutated; running it twice gives the same result as once (idempotent history);
-  - an empty / corrupt trainer string adds nothing.
-- **Done when**: `npm run verify` passes (format, all tests, build).
-- **Risk or rollback**: Low. Additive pure module; nothing calls it yet.
-
-#### Step 3: Backup export/import stays safe for the coming v2 record and legacy backups
-- **Goal**: `src/storage/backup.ts` keeps exporting and restoring `guitar.trainer.v1` and `piece.trainer.v1` exactly as today, also accepts a `piece.trainer.v1` with `version: 2` (written after Step 9a), and keeps excluding `piece.reader.v1` and `guitar.sync.v1`. No folding at restore time: after Step 9a the normal load migration folds a restored v1 record automatically.
+#### Step 1: Fix legacy `guitar.trainer.v1` backup restore into a `v2` browser & quarantine corrupt trainer saves
+- **Goal**: Guarantee that restoring an old backup containing `guitar.trainer.v1` into a browser already on `piece.trainer.v1` v2 merges those guitar lessons into Foundations instead of orphaning them, and quarantine corrupt `guitar.trainer.v1` during migration.
 - **Files**:
   - `src/storage/backup.ts`
-  - `tests/storage-backup.test.ts`
-- **Exact changes**:
-  - Update the piece validator (`readPiece()` around `src/storage/backup.ts:89-98`) to accept `version` 1 or 2 and reject anything else, as today.
-  - Keep `BACKUP_KEYS` and `NEVER_BACKUP_KEYS` unchanged; `guitar.trainer.v1` stays in backups.
-  - Update `summaryOf()` to also count Foundations units (`foundations|*` ids) inside `piece.trainer.v1` (none exist yet; the count is zero until Step 9a).
-- **Tests to add or update** in `tests/storage-backup.test.ts`: (a) a legacy backup fixture with v1 `piece.trainer.v1` + `guitar.trainer.v1` restores both keys unchanged (Merge and Replace); (b) a backup carrying a v2 `piece.trainer.v1` validates and restores; (c) a v3 one is refused; (d) `piece.reader.v1` and `guitar.sync.v1` are never exported.
-- **Done when**: `npm run verify` passes.
-- **Risk or rollback**: Low.
-
----
-
-### Phase 2 — Fold Standalone Guitar Course into Pieces as "Foundations"
-
-#### Step 4: Build the Foundations course module (`src/piece/foundations.ts`)
-- **DECIDED (see Owner Decisions; Option A)** — *Progression rules for Foundations inside Pieces*:
-  - **Option A (Unified ladder — recommended)**: Use Pieces' standard `LADDER` (`[0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 1]` scaled to each lesson's `maxBpm`, 80% clean bar, 2 clean takes per rung, 3-step support fade at `certify: [0.8, 1]`, 2-day mastery). Simplest, 100% single progress engine.
-  - **Option B (Preserve original Trainer thresholds)**: Add an optional `foundations?: { startBpm: number; maxBpm: number }` mode to `Unit` / `advanceUnit` that keeps the original 90% clean bar, 3 clean takes per support fade (`0 -> 1 -> 2`), and `+2 / -4 BPM` step size while storing state in `piece.trainer.v1`.
-- **Goal**: Represent all 13 guitar lessons and 6 stages from `src/trainer/curriculum.ts` as a first-class Pieces `Curriculum`, `Unit[]`, and `Exercise` builder without duplicating lesson content.
-- **Files**:
-  - `src/piece/foundations.ts` (new)
-  - `src/piece/exercise.ts` (optional `damp?: boolean`, `accent?: boolean`, `byEar?: boolean`, `lessonId?: string` metadata fields on `XNote`/`Exercise`)
-  - `src/piece/curriculum.ts` (add `'foundations'` or reuse `Unit` metadata for `theory`, `technique`, `create`, `lessonId`)
-  - `tests/piece-foundations.test.ts` (new)
-- **Exact changes**:
-  - Create `src/piece/foundations.ts` importing `lessons`, `stages`, `cueMidi`, `openStrings` from `../trainer/curriculum`.
-  - Export `FOUNDATIONS_ID = 'foundations'`, `FOUNDATIONS_STAGES = stages`, `buildFoundationsCurriculum(): Curriculum`, and `foundationsExercise(unit: Unit): Exercise`.
-  - Map every `Lesson` (`pulse` through `transfer`) to a `Unit` carrying `id: lesson.id`, `stage: lesson.stage`, `title: lesson.title`, `goal: lesson.goal`, `why: lesson.theory`, plus Foundations metadata (`technique: lesson.technique`, `create: lesson.create`, `byEar: lesson.byEar`, `rhythmOnly: lesson.rhythmOnly`).
-  - Map `lesson.notes` (`Cue[]`) to `XEvent[]` with `instrument: 'guitar'`, `beatsPerBar: 4`, `beats: lesson.beats`, `grade: lesson.rhythmOnly ? 'onset' : 'pitch'`, preserving `string`, `fret`, `dur`, `damp`, and `accent`.
-- **Tests to add or update**:
-  - Add `tests/piece-foundations.test.ts` asserting all 13 lessons and 6 stages build valid `Unit` and `Exercise` objects, `strum` has `grade: 'onset'` on all events, `rests` preserves `damp: true`, `ear` preserves `byEar: true`, and every note's MIDI matches `cueMidi(cue)`.
-- **Done when**:
-  - Run `npm test && npm run typecheck`.
-  - Expected: All 743+ tests pass plus new Foundations curriculum tests.
-- **Risk or rollback**: Low. Pure additive module; nothing in the UI or audio path changes yet.
-
-#### Step 5: Add Foundations grading parity (releases, `FALLBACK: YIN`) and creative take planning
-- **Goal**: Support Foundations' `damp` release grading (reusing frozen `src/trainer/grader.ts` without modifying any thresholds), `'creative'` unscored takes in `src/piece/plan.ts` and `src/piece/audio.ts`, and `FALLBACK: YIN` parity when CREPE fails to load.
-- **Files**:
-  - `src/piece/plan.ts`
-  - `src/piece/grade.ts` (thin adapter only — **do not alter any threshold**)
-  - `src/piece/audio.ts`
-  - `tests/piece-foundations.test.ts`
-- **Exact changes**:
-  - In `src/piece/plan.ts`: extend `PieceKind` to `'practice' | 'demo' | 'calibration' | 'creative'`. For `'creative'`, plan count-in + full metronome (`support = 0`, no backing notes, no demo) matching `src/trainer/session.ts`.
-  - In `src/piece/grade.ts`: add optional `articulation?: number | null` on `PieceGrade` and a thin pure adapter `gradeFoundationsLesson(lesson, bpm, attacks, take, offset): PieceGrade` that delegates directly to `grade()` in `src/trainer/grader.ts` (keeping all frozen microphone thresholds untouched!) and maps its `Grade` onto `PieceGrade`.
-  - In `src/piece/audio.ts`:
-    - When `kind === 'creative'`, record the take through `looper.worklet.ts` and deliver `take` with `result: undefined` (no correctness score, playable and loopable via `playTake(take, true)`).
-    - When `exercise.lessonId` is set on a `'practice'` take, pass `attacks` through `gradeFoundationsLesson(...)` so `rests` (`damp: true`) and all 13 lessons match `src/trainer/grader.ts` exactly.
-    - At `src/piece/audio.ts:318-319`, allow `this.model.startsWith('FALLBACK: YIN')` (showing the explicit fallback badge) instead of throwing `'CREPE is not ready'`, matching `AGENTS.md` and `src/trainer/audio.ts`.
-- **Tests to add or update**:
-  - Add tests in `tests/piece-foundations.test.ts` for: `planExercise(..., 'creative')`, `gradeFoundationsLesson()` on `rests` (checking `articulation` score for good/short/long mute), `strum` (rhythm-only, `pitch === null`), and `not-scored` / untrusted handling.
-- **Done when**:
-  - Run `npm test && npm run typecheck`.
-  - Expected: All 743+ tests pass.
-- **Risk or rollback**: Medium (touches `src/piece/audio.ts`). Guardrail check: confirm `git diff` shows zero edits to any threshold constant in `listen.ts`, `grade.ts`, `grader.ts`, `analyze.ts`, `attack.ts`, `onset.ts`, or `calibration.ts`.
-
-#### Step 6: Mount Foundations course, 6-stage view, fret guide, fading cues, and `byEar` in Pieces
-- **DECIDED (see Owner Decisions; Option A)** — *How the user selects Foundations in Pieces*:
-  - **Option A (Course picker entry — recommended)**: Add **"Guitar Foundations (13 lessons)"** as a built-in top entry in `#piece-select` (and a quick-switch pill in the top bar/drawer) that locks the instrument to Guitar, hides Piano/Accompany toggles while active, and shows the 6 Foundations stages in Journey & List views.
-  - **Option B (4th Instrument toggle)**: Add a **Foundations** button next to `Piano | Guitar | Accompany` in `#piece-setup`.
-- **Goal**: Make all 13 Foundations lessons playable end-to-end inside Pieces with full visual parity: 6-string timing lane, fret guide SVG, phrase preview, theory/technique/creative prompt, fading cues (`support: 0 | 1 | 2`), "Bring back moving cues" button, and `byEar` auto-demo + hidden cues.
-- **Files**:
-  - `src/piece/main.ts`
-  - `src/piece/view.ts`
-  - `src/piece/hud.ts`
-  - `src/piece/styles.css`
-- **Exact changes**:
-  - Wire `FOUNDATIONS_ID` into `loadPack()` / course selection in `src/piece/main.ts` so selecting Foundations builds `buildFoundationsCurriculum()`, uses `FOUNDATIONS_STAGES`, and calls `foundationsExercise(unit)` without requiring a `.piece.txt` file.
-  - In `src/piece/view.ts` and `src/piece/main.ts`:
-    - Render `fretGuide(lesson)` (imported from `../trainer/view` or moved to a shared pure helper) in `#unit-shapes` when in Foundations, plus the phrase note preview and `technique` text in `#piece-about-step`.
-    - Respect `exercise.byEar`: auto-demonstrate before count-in and hide moving notes during playback even at `support === 0` (and hide phrase preview during playback when `support > 0 || byEar`).
-    - Add a **"Bring back the cues"** button (`#piece-guided`, shown when `current().support > 0`) that resets `support = 0, clean = 0, hard = 0` without losing certified tempo.
-    - Render the `releases` metric chip in `metricsHtml()` (`src/piece/hud.ts`) whenever `result.articulation !== null`.
-    - Ensure `clearPieceProgress(progress, FOUNDATIONS_ID)` resets Foundations progress cleanly without touching other pieces or calibration.
-- **Tests to add or update**:
-  - Add tests in `tests/piece-hud.test.ts` for the `releases` metric chip, and in `tests/piece-progress-persist.test.ts` for `clearPieceProgress(progress, 'foundations')`.
-- **Done when**:
-  - Run `npm test && npm run typecheck && npm run build`.
-  - Expected: All 743+ tests pass, production build succeeds, and Foundations is selectable and playable on `/piece.html`.
-- **Risk or rollback**: Medium (`src/piece/main.ts` is large). Keep Foundations branching isolated behind `const isFoundations = () => packId === FOUNDATIONS_ID;` so existing Piano/Guitar/Accompany paths are untouched.
-
-#### Step 7: Add "Make it yours" creative take, open-string tuner tones, tap tempo, and starting-point check
-- **Goal**: Bring the remaining interactive features of the standalone guitar course into Pieces so Foundations reaches 100% feature parity.
-- **Files**:
-  - `src/piece/main.ts`
-  - `src/piece/view.ts`
-  - `src/piece/audio.ts`
-  - `tests/piece-foundations.test.ts`
-- **Exact changes**:
-  - **"Make it yours" creative take**: Add `#piece-create` button (visible in Foundations) and display the lesson's `create` prompt in `#piece-about-step` / notice. Clicking `#piece-create` calls `start('creative')`; when the take finishes with `result === undefined`, show the take review panel (audio player, **Loop latest · play along**, previous/latest take buttons, WAV & JSON trace downloads) with the encouraging creative feedback and no score/comfort prompt.
-  - **Open-string reference tones**: Add a compact 6-string tuner row (`6 E · 5 A · 4 D · 3 G · 2 B · 1 E`) inside Sound & timing (`#piece-settings`, visible whenever `instrument === 'guitar'`) that plays a 1-second reference guitar note via `audio` without opening the mic.
-  - **Tap tempo**: Wire `TapTempo` (`src/audio/tap-tempo.ts`) to a **"Tap tempo"** button in `#piece-free` (and optionally `T` shortcut while stopped so `Space` keeps its Pieces "Start practice" contract without conflict).
-  - **First-take auto-demo toggle & Starting-point check**: Expose the "Demonstrate a new lesson before my first take" checkbox in `#piece-settings` (or honor Pieces' existing first-take demo behavior) and wire Foundations' placement/starting-point check (`#piece-place` already exists in Pieces!).
-- **Tests to add or update**:
-  - Add unit tests in `tests/piece-foundations.test.ts` covering creative-take completion (no progress mutation, no score shown) and Foundations placement eligibility.
-- **Done when**:
-  - Run `npm test && npm run typecheck && npm run build`.
-  - Expected: All 743+ tests pass and build succeeds.
-- **Risk or rollback**: Low. All new UI controls are hidden when not in Foundations (except the guitar reference tuner, which also benefits Guitar/Accompany users).
-
-#### Step 8: Verify Foundations parity with real Chrome smoke tests
-- **Goal**: Confirm Foundations in Pieces passes real-Chrome CREPE, calibration, fading cues, `rests` articulation, `strum` rhythm-only, `byEar`, and creative take checks before retiring the old page.
-- **Files**:
-  - `scripts/piece-smoke.mjs`
-  - `scripts/trainer-smoke.mjs`
-- **Exact changes**:
-  - Add a Foundations verification section to `scripts/piece-smoke.mjs` (or update `scripts/trainer-smoke.mjs` to target Foundations in Pieces) that exercises: selecting Foundations, calibration, a CREPE-graded single-note lesson, `rests`, `strum`, `ear`, "Make it yours" creative take + WAV download, and verifying localStorage migration from a pre-seeded `guitar.trainer.v1` key.
-  - Confirm `dist/` contains zero references to private packs (checked automatically by `keep-private-packs-out` in `vite.config.ts:43-56`).
-- **Tests to add or update**:
-  - Run `npm run verify` and, with `npm run preview` running, run `node scripts/piece-smoke.mjs` and `node scripts/import-smoke.mjs`.
-- **Done when**:
-  - `npm run verify` passes cleanly and Chrome smoke tests pass on Foundations.
-- **Risk or rollback**: Zero app risk (test scripts only). Do NOT proceed to Step 9 until Step 8 passes.
-- **Reviewer notes for Step 8**:
-  - Run each smoke script with `npm run build` first, then `node scripts/smoke-preview.mjs scripts/piece-smoke.mjs` (it starts `vite preview` in-process, sets `SMOKE_ORIGIN`, runs the script and closes the server). Do not start `npm run preview` yourself and do not kill any process.
-  - Since Step 6, a fresh browser lands on Foundations instead of the first piece. Update the existing piano and guitar sections of `scripts/piece-smoke.mjs` to select their piece explicitly through `#piece-select` first, without weakening any existing check.
-  - The pre-seeded `guitar.trainer.v1` migration check belongs to Step 9a (the one-time copy does not exist yet). Do not add it here.
-  - If real Chrome or CREPE cannot run on this machine, say so and keep the script changes; do not fake a pass.
-
-#### Step 9a: One-time copy of guitar-course progress into Pieces (v1 -> v2)
-- **Goal**: Run the Step 2 converter once, through the versioned loader, before the old page retires (Owner Decision 2).
-- **Files**:
   - `src/piece/progress.ts`
-  - `src/storage/backup.ts` (only if the version constant needs sharing)
-  - `tests/storage-migrate.test.ts` and/or `tests/piece-progress-persist.test.ts`
+  - `tests/storage-backup.test.ts`
+  - `tests/storage-migrate.test.ts`
 - **Exact changes**:
-  - Set `PieceProgress['version']` to `2`; make `parsePieceProgress` accept version 2 (and still read version 1 values the same way).
-  - In `readPieceProgress()`, call `loadVersioned` with `currentVersion: 2` and `migrations: { 1: (v1) => importTrainerProgress(v1, parseProgress(store.getItem('guitar.trainer.v1'))) }`, reading `guitar.trainer.v1` from the same store. Never write, move or delete `guitar.trainer.v1`.
-  - `loadVersioned` must write `piece.trainer.v1.backup.v1` before the upgrade, quarantine unreadable JSON, and leave `version > 2` read-only.
-- **Smoke**: add the pre-seeded `guitar.trainer.v1` migration check to `scripts/piece-smoke.mjs` (seed both keys, load, check the Foundations lesson shows its migrated progress) and run it with `node scripts/smoke-preview.mjs scripts/piece-smoke.mjs`.
-- **Tests**: old-format fixture (v1 `piece.trainer.v1` + v1 `guitar.trainer.v1`): after load, the record is version 2, `.backup.v1` holds the original string, Foundations units and history are present, `guitar.trainer.v1` is byte-for-byte unchanged, a second load does not import again, corrupt JSON is quarantined, `version: 99` stays read-only, and a missing `guitar.trainer.v1` still migrates cleanly.
-- **Done when**: `npm run verify` passes.
-- **Risk or rollback**: Medium. One-way for older builds (they read v2 as read-only); `.backup.v1` keeps the original.
-
-#### Step 9: Remove the standalone Trainer page and redirect its route (after Step 9a; Owner Decision 4 = Option A)
-- **DECIDED (see Owner Decisions; Option A)** — *Canonical single-page URL and redirect direction*:
-  - **Option A (Promote unified app to `/` — recommended)**: Make `index.html` load `src/entries/piece.ts` (the unified Pieces + Foundations app), replace `piece.html` with a static redirect in `public/piece.html` forwarding to `./` (preserving query/hash), and remove the second Rollup entry from `vite.config.ts`. Visitors to `/` land directly in Clean Take with no redirect hop.
-  - **Option B (Keep `/piece.html`, redirect `/`)**: Keep `piece.html` as the unified app, replace `index.html` with a lightweight static redirect to `./piece.html?course=foundations` (following `public/play.html`), and remove `trainer` from `vite.config.ts` Rollup inputs.
-- **Goal**: End with one app page, redirect the retired route cleanly on both Vercel and GitHub Pages (`base: './'`), and keep all 743+ tests passing.
-- **Files**:
-  - `src/styles.css` & `src/piece/styles.css` (absorb needed rules from `src/trainer/styles.css` first)
-  - `src/piece/main.ts` (remove `import '../trainer/styles.css'`)
-  - `vite.config.ts` (single HTML entry point)
-  - `index.html` / `public/piece.html` (per Decision A or B) & `public/play.html` (update link text to single page)
-  - Remove `src/entries/trainer.ts` and `src/trainer/main.ts` (keep `src/trainer/{curriculum,analyze,calibration,grader,progress,result,session,evidence,audio}.ts` only as needed by Foundations and the 6 existing `tests/trainer-*.test.ts` files so all 743 tests stay green and zero trainer-page bytes ship in `dist/`).
-- **Exact changes**:
-  - Move the shared base selectors still used by `main.piece` from `src/trainer/styles.css` into `src/piece/styles.css` (or `src/styles.css`), remove `import '../trainer/styles.css'` from `src/piece/main.ts:2`, and delete `src/trainer/styles.css`.
-  - Update `vite.config.ts:12` to build a single HTML entry point; add the static redirect HTML (with `<meta http-equiv="refresh" content="0; url=...">` + tiny inline `location.replace` preserving query/hash + fallback `<a>` link) for the retired route.
-  - Delete `src/entries/trainer.ts` and `src/trainer/main.ts`.
-  - Update `README.md` / `AGENTS.md` references only if requested (note: do not edit docs unless included in the step).
+  - In `src/storage/backup.ts`: import `FOUNDATIONS_ID` and `importTrainerProgress` from `../piece/foundations-migrate` (replacing the duplicated `FOUNDATIONS_PREFIX` string at line 245). In `restoreBackup()` (`src/storage/backup.ts:398-438`), whenever the incoming backup includes `guitar.trainer.v1`, fold its skills/history/calibration into the target `piece.trainer.v1` payload via `importTrainerProgress(...)` before validating and writing (both `merge` and `replace` when `piece.trainer.v1` is absent or already v2).
+  - In `src/piece/progress.ts:296-322`: use `readProgress(s)` (which invokes `loadVersioned` and quarantines corrupt JSON to `guitar.trainer.v1.quarantine`) instead of raw `parseProgress(trainerRaw(s))` during the `1 -> 2` migration and `missing` fallback.
 - **Tests to add or update**:
-  - Add a build-output check or test verifying the redirect HTML exists in `dist/` and uses relative `./` URLs (safe on GitHub Pages `/guitar/` subpath and Vercel root).
+  - Add a test in `tests/storage-backup.test.ts` importing a legacy v1 backup with `guitar.trainer.v1` into a store that already has a `v2` `piece.trainer.v1`, verifying Foundations units appear immediately after restore and `piece.trainer.v1.backup.v1` / `guitar.trainer.v1` remain safe.
+  - Add a test in `tests/storage-migrate.test.ts` verifying corrupt `guitar.trainer.v1` is quarantined to `guitar.trainer.v1.quarantine` during `v1 -> v2` migration without blocking `piece.trainer.v1`.
 - **Done when**:
   - Run `npm run verify`.
-  - Expected: All 743+ tests pass, `vite build` emits one app bundle + static redirect page, and `keep-private-packs-out` passes.
-- **Risk or rollback**: Medium (routing change on Vercel & GitHub Pages). Rollback by reverting this single commit; relative `./` redirect works identically on `/` and `/guitar/`.
+  - Expected: All 807+ tests pass, Prettier and `vite build` pass.
+- **Risk or rollback**: Low. Purely additive safety in restore/migration; revert the two files if needed.
+
+#### Step 2: Fix Foundations runtime bugs (deep links, summary title, goal input, wrong-pitch timing mark)
+- **Goal**: Fix the four functional regressions found in the Foundations consolidation.
+- **Files**:
+  - `src/piece/main.ts`
+  - `src/piece/grade.ts`
+  - `tests/piece-foundations.test.ts`
+  - `tests/piece-summary.test.ts`
+- **Exact changes**:
+  - **Deep links (`src/piece/main.ts:3424`)**: Parse `new URLSearchParams(location.search).get('course')` (and optional `#step` hash) at boot so `?course=foundations` opens `FOUNDATIONS_ID` (and selects the hashed unit if valid), fulfilling `public/piece.html:49-50`.
+  - **Summary title (`src/piece/main.ts:2607`)**: Resolve `id === FOUNDATIONS_ID ? FOUNDATIONS_TITLE : titleIn(packs(), id)` in `piece-finish`.
+  - **Foundations controls (`src/piece/main.ts:675, 2905-2935`)**: Hide `#piece-goal`'s label container (or disable `#piece-goal`) while `isFoundations()` is true, and add `'piece-foundations'` to the `disable(id, running)` list at lines 2905–2934.
+  - **Wrong-pitch timing mark (`src/piece/grade.ts:445-447`)**: In `gradeFoundationsLesson()` (without touching `src/trainer/grader.ts` or any threshold!), when `note.mark === 'wrong'` and `note.offset !== undefined`, derive `'early' | 'late' | 'good'` using `Math.abs(note.offset) <= Math.min(0.13, (60 / bpm) * 0.16)` (matching `grader.ts`'s read-only window) so the timing strip accurately shows early/late wrong notes.
+- **Tests to add or update**:
+  - Add unit tests in `tests/piece-foundations.test.ts` for early/late wrong-pitch events in `gradeFoundationsLesson()` and for `resolveBootCourse(search, hash, saved)` deep-link resolution.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass, clean build.
+- **Risk or rollback**: Low. All changes are small, isolated UI/adapter fixes; zero threshold changes.
+
+#### Step 3: Fix `index.html` subpath favicon & metadata, `<nav>` landmark, drawer `aria-expanded`, and stale script URLs
+- **Goal**: Fix the GitHub Pages subpath favicon bug, update page metadata for the unified app, fix the two accessibility regressions, and point verification scripts at `/`.
+- **Files**:
+  - `index.html`
+  - `src/ui/nav.ts`
+  - `src/piece/main.ts`
+  - `scripts/piano-realtime-check.mjs`, `scripts/piano-voice-check.mjs`, `scripts/piece-sound-check.mjs`, `scripts/reader-smoke.mjs`
+  - `tests/piece-single-page.test.ts`
+- **Exact changes**:
+  - In `index.html:2`: change `href="/favicon.svg"` to relative `href="favicon.svg"` and update `<title>`, `meta[name=description]`, and OG/Twitter tags to describe Clean Take's unified guitar & piano trainer.
+  - In `src/ui/nav.ts:8`: replace `<nav class="app-nav" aria-label="Site">` with `<div class="app-nav" role="banner">` (or a plain `<div class="app-nav">`) since it contains no links.
+  - In `src/piece/main.ts:2267`: track `activeDrawerOpener` and set `aria-expanded="true"` only on the opener button that triggered `openDrawer()`, resetting all openers to `"false"` on close.
+  - Update `${origin}/piece.html` to `${origin}/` in `scripts/piano-realtime-check.mjs`, `scripts/piano-voice-check.mjs`, `scripts/piece-sound-check.mjs`, and `scripts/reader-smoke.mjs`.
+- **Tests to add or update**:
+  - Add assertions in `tests/piece-single-page.test.ts` that `index.html` uses relative `favicon.svg` (never `/favicon.svg`) and `siteNav()` does not emit an empty `<nav>` without links.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass, clean build.
+- **Risk or rollback**: Low. Reverts cleanly in one diff.
+
+#### Step 4: Audit & document or retire unreachable legacy `src/trainer/` files and `src/piece/midi.ts`
+- **DECISION NEEDED** — *How to handle unreachable legacy modules (`src/trainer/{audio,evidence,result,session}.ts`, `src/audio/synth.ts`, `src/piece/midi.ts`)*:
+  - **Option A (Keep all 807 tests intact — recommended under current guardrail)**: Keep `src/piece/midi.ts` (it is actively used by `tests/piece-notation.test.ts` to verify `gymnopedie-1.piece.txt` against `tests/fixtures/gymnopedie-1.mid`), and keep the 5 unreachable trainer modules (`src/trainer/{audio,evidence,result,session}.ts`, `src/audio/synth.ts`) clearly marked as test-only/historical with a build-check test confirming **zero bytes** from them ever enter `dist/`, preserving all 807 tests.
+  - **Option B (Delete dead runtime code & retire legacy trainer tests — requires relaxing the 807-test guardrail)**: Delete `src/trainer/{audio,evidence,session}.ts` and `src/audio/synth.ts` along with `tests/trainer-audio.test.ts` and `tests/trainer-session.test.ts` (keeping `curriculum.ts`, `analyze.ts`, `calibration.ts`, `grader.ts`, `progress.ts`, and `src/piece/midi.ts`).
+  - **Recommendation**: **Option A** now (honors the 807-test guardrail with zero bundle cost), with Option B deferred to a dedicated test-retirement PR if desired.
+- **Goal**: Make the production bundle boundary explicit and tested so dead legacy modules can never accidentally re-enter `dist/`.
+- **Files**:
+  - `tests/piece-single-page.test.ts`
+  - `src/audio/synth.ts` (header comment only if Option A)
+  - `src/trainer/audio.ts` (header comment only if Option A)
+- **Exact changes**:
+  - Under Option A: add a bundle/import-graph unit test in `tests/piece-single-page.test.ts` verifying `src/entries/piece.ts` does not transitively import `src/audio/synth.ts`, `src/trainer/audio.ts`, `src/trainer/session.ts`, `src/trainer/evidence.ts`, or `src/piece/midi.ts`.
+- **Tests to add or update**:
+  - Import-graph guard test in `tests/piece-single-page.test.ts`.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass, clean build.
+- **Risk or rollback**: Zero runtime risk under Option A.
 
 ---
 
-### Phase 3 — UI Cleanup (Navigation, Layout/Mobile, Empty/Error States, Accessibility)
+### Phase 2 — Interface Clutter Cleanup (One Primary Action, Progressive Disclosure, 360–430px Mobile)
 
-#### Step 10: Clean up single-page navigation, top bar, and welcome card
-- **Goal**: Simplify `siteNav()` for a single-page app, eliminate the `-8px` overlapping hit targets in `.app-nav`, and stop `.welcome-card` from truncating onboarding steps.
+#### Step 5: Streamline the top bar and stage dock to one primary action per view
+- **Goal**: Reclaim vertical space on 360–430px phones and reduce visual competition on the main practice stage.
 - **Files**:
   - `src/ui/nav.ts`
   - `src/piece/view.ts`
   - `src/piece/stage.css`
-  - `src/styles.css`
+  - `src/piece/main.ts`
+  - `tests/piece-stage.test.ts`
 - **Exact changes**:
-  - Simplify `src/ui/nav.ts` so it renders the brand name, a quick **Foundations / Pieces** switcher (or compact brand bar) with no broken link to a removed page, and clean `min-height: 44px` flex items without negative vertical margins (`src/piece/stage.css:6-25`).
-  - Fix `main.piece .welcome-card` (`src/piece/stage.css:41-76`): remove `max-height: 80px`, `overflow: hidden`, and `-webkit-line-clamp: 1` so first-visit instructions are fully readable at every viewport width.
+  - Remove the separate `.app-nav` strip above `.topbar` on mobile (`<= 700px`, where it currently moves into the drawer anyway) and fold the brand mark cleanly into `.topbar` / drawer header so the stage starts immediately at the top of the viewport.
+  - Consolidate the stage dock (`src/piece/view.ts:72-88`):
+    - Keep **Start practice** (swapping to **Stop · Esc** when running) as the single visually prominent `.primary` button.
+    - Move `#piece-loop-bars` ("Loop bars") out of the main stage dock into a compact **"Practice tools"** disclosure (or show only `#piece-spot-banner` on stage when a bar loop is active).
+    - Merge `#piece-last-take` into `#piece-next-take` when idle so there is at most **one** concise coaching strip above the primary button (instead of stacked Last take + Next take + Notice boxes).
+    - Hide `.act-keys` (`Space start practice · Esc stop everything`) on touch/mobile widths (`@media (max-width: 700px)` and `@media (hover: none)`).
 - **Tests to add or update**:
-  - Update any snapshot/DOM assertions in `tests/piece-boot.test.ts` or `tests/piece-stage.test.ts` if nav markup changes.
+  - Update `tests/piece-stage.test.ts` to verify stage markup and `laneHeight()` calculations with the slimmer header/dock at `360x640`, `390x844`, and `430x932`.
 - **Done when**:
   - Run `npm run verify`.
-  - Expected: All tests pass, zero overlap between nav and `.topbar` on desktop and 390px mobile.
-- **Risk or rollback**: Low. Isolated to nav & welcome card markup/CSS.
+  - Expected: All 807+ tests pass, clean build, and `SMOKE_SIZE=390x844` has one clear primary CTA with no vertical crowding.
+- **Risk or rollback**: Low. All existing element IDs remain intact so smoke scripts and event handlers keep working.
 
-#### Step 11: Standardize responsive breakpoints, layout spacing, and mobile widths (360px–430px)
-- **Goal**: Consolidate inconsistent breakpoints across stylesheets, fix nested `@media` syntax, and prevent cramped or overflowing controls at 360px–390px mobile widths.
-- **Files**:
-  - `src/piece/stage.css`
-  - `src/piece/hud.css`
-  - `src/piece/styles.css`
-  - `src/styles.css`
-- **Exact changes**:
-  - Standardize breakpoints to two clear thresholds: `700px` (mobile/desktop split, replacing `760px` in `src/styles.css:124`) and `420px` (compact phone, unifying `420px`/`399px`/`383px` in `src/piece/hud.css:524, 529, 590, 664`).
-  - Flatten the nested `@media not all and (min-width: 701px) { @media (max-height: 700px) { ... } }` block at `src/piece/stage.css:1039-1040` into `@media (max-width: 700px) and (max-height: 700px)`.
-  - Ensure `.topbar`, `.hud`, `.loop-form`, `.comfort-actions`, and `.review-actions` wrap cleanly with consistent spacing tokens (`gap`, `padding`) and no horizontal scrollbar at `360px` width.
-- **Tests to add or update**:
-  - Run `npm run verify` and manual/smoke check at `SMOKE_SIZE=390x844` (`node scripts/import-smoke.mjs`).
-- **Done when**:
-  - Run `npm run verify`.
-  - Expected: All tests pass, clean build, zero horizontal overflow at 360px–390px.
-- **Risk or rollback**: Low. CSS-only change; easy to revert.
-
-#### Step 12: Clarify empty states and error states across Pieces & Foundations
-- **Goal**: Give every list/panel a helpful empty state and make blocking errors (mic denied, storage read-only, invalid piece, CREPE load error) visually and programmatically distinct.
+#### Step 6: Consolidate the 11-panel menu drawer into 5 focused groups
+- **Goal**: Eliminate duplicate drawer sections and redundant controls inside `<dialog id="piece-drawer">`.
 - **Files**:
   - `src/piece/view.ts`
   - `src/piece/main.ts`
-  - `src/piece/notice.ts`
   - `src/piece/styles.css`
-  - `tests/piece-notice.test.ts`
+  - `tests/piece-stage.test.ts`
 - **Exact changes**:
-  - Add clear empty states in `src/piece/main.ts` for `#piece-journal-list` (`"Completed takes from this browser will appear here."`), `#today-list` (when all items are done or none exist), and `#map-body` (when a course has zero practiced steps yet, explain how cells fill in).
-  - In `src/piece/notice.ts` and `src/piece/main.ts`, distinguish `tone: 'error'` notices (mic permission denied, corrupt/future storage read-only warning, failed piece compilation) with `role="alert"` on `#piece-notice-live` and a high-contrast error border/icon style in `src/piece/styles.css`.
-  - Ensure `#piece-loop-from` / `#piece-loop-to` bar selectors show a clear inline message if the selected unit has fewer than 2 bars (rather than a confusing loop form).
+  - **Merge Today & Practice Log**: Fold `#piece-journal-list`, `#piece-finish`, and `#piece-session` into `#piece-today` (under a sub-disclosure `"Session history & finish"`) and move `#piece-reset` into Backup & Data, removing the confusingly named duplicate `#piece-journal` ("Your practice today" vs "Today's practice").
+  - **Remove redundant Foundations button**: In `#piece-setup` (`src/piece/view.ts:99`), remove `#piece-foundations` since `Guitar Foundations (13 lessons)` is already the first option in `#piece-select` (keep the option clearly labeled and add a 1-click quick-switch pill only if helpful inside `#piece-course`).
+  - **Group secondary panels**: Combine `#piece-about` + `#piece-map` into the piece overview area (or keep 5 clear top-level sections: **1. Today**, **2. Course & Map**, **3. Piece & Instrument**, **4. Sound & Timing**, **5. Add Piece & Backup**), with Keyboard shortcuts tucked inside Sound & Timing or drawer footer.
 - **Tests to add or update**:
-  - Add unit tests in `tests/piece-notice.test.ts` for error-tone notices (`mic-denied`, `storage-readonly`, `pack-refused`).
-- **Done when**:
-  - Run `npm test && npm run typecheck`.
-  - Expected: All 743+ tests pass.
-- **Risk or rollback**: Low. Purely additive UI clarity and ARIA live-region semantics.
-
-#### Step 13: Accessibility pass — focus rings, ARIA attributes, button types, and WCAG AA contrast
-- **Goal**: Fix all identified WCAG AA contrast failures, missing focus rings, missing button `type="button"` attributes, and missing drawer/popover ARIA bindings.
-- **Files**:
-  - `src/styles.css`
-  - `src/piece/styles.css`
-  - `src/piece/add-panel.css`
-  - `src/piece/reader.css`
-  - `src/piece/view.ts`
-- **Exact changes**:
-  - **Focus rings**: Add `a:focus-visible, textarea:focus-visible` to `src/styles.css:33-38`. Replace `outline: none` on `.add-report:focus` (`src/piece/add-panel.css:174`) and `.add-reader-card:focus` (`src/piece/reader.css:156`) with `:focus:not(:focus-visible) { outline: none; }` and a visible `2px solid #bdcf91` ring on `:focus-visible`.
-  - **Contrast (>= 4.5:1 on `#202a22` / `#171f1b`)**:
-    - Raise `#6f7d72` (`src/piece/view.ts:119-120`) to `#8fa093` (>= 5.2:1 on `#171f1b`, >= 4.7:1 on `#202a22`).
-    - Raise `#7f8f78` (`src/piece/styles.css:359, 420`) to `#92a38b` (>= 5.3:1 on `#202a22`).
-    - Raise `#80927f` (`src/styles.css:160`) to `#94a693` (>= 5.5:1 on `#202a22`).
-  - **Semantics & ARIA**: Add `type="button"` to all non-submit buttons in `src/piece/view.ts:59, 62, 64, 74, 79, 93, 96, 99, 100`. Add `aria-controls="piece-drawer"` and keep `aria-expanded` synced in `src/piece/main.ts` on `#piece-menu`, `#piece-today-chip`, and `#piece-status-chip`. Ensure `<dialog id="piece-drawer">` restores focus to the triggering button when closed.
-- **Tests to add or update**:
-  - Add a unit test in `tests/piece-honest-texts.test.ts` (or `tests/piece-stage.test.ts`) verifying contrast helper / button `type` / `aria-controls` invariants on `pieceShell()`.
+  - Verify `pieceMarkup()` tests in `tests/piece-stage.test.ts` and ensure `scripts/import-smoke.mjs` still finds `#piece-add` cleanly.
 - **Done when**:
   - Run `npm run verify`.
-  - Expected: All tests pass, clean build.
-- **Risk or rollback**: Low. Pure CSS & HTML attribute improvements.
+  - Expected: All 807+ tests pass, clean build.
+- **Risk or rollback**: Low. Preserve existing element IDs (`#piece-add`, `#piece-backup`, `#piece-reset`, `#piece-finish`) so no listener or smoke test breaks.
+
+#### Step 7: Apply progressive disclosure to Sound & Timing settings by active instrument
+- **Goal**: Show only settings relevant to the active instrument and tuck advanced audio/calibration prose behind a disclosure so `#piece-settings` is scannable on 360px phones.
+- **Files**:
+  - `src/piece/view.ts`
+  - `src/piece/main.ts`
+  - `src/piece/styles.css`
+- **Exact changes**:
+  - Add `data-inst="piano"` to Piano-only controls (`#piece-piano`, `#piece-midi-sound`, `#piece-check-pitch`, `#piece-effects`), `data-inst="guitar"` to `#piece-tuner`, and toggle their `.hidden` state inside `applyInput()` / `pressCourse()` whenever `instrument` changes. (This also prepares the exact slot for `data-inst="voice"` settings in Phase 3!)
+  - Group **Manual input offset**, **Input processing**, **Timing leniency**, and the **What the microphone can and cannot tell** prose inside a collapsed `<details id="piece-settings-advanced"><summary>Advanced audio &amp; calibration</summary>…</details>` while keeping **Calibrate with 8 clicks**, **Volume**, **Metronome**, and the active instrument's primary setting immediately visible.
+  - Ensure all form rows in `#piece-settings` stack cleanly at `360px–430px` with `min-height: 44px` controls and zero horizontal overflow.
+- **Tests to add or update**:
+  - Add a unit test checking instrument-scoped setting visibility helper (piano hides guitar tuner; guitar hides piano-only controls).
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass, clean build.
+- **Risk or rollback**: Low. All controls stay in the DOM and keep their exact IDs and persistence behavior.
 
 ---
 
-### Phase 4 — Bundle Size, Dead Code, Performance & Test Gaps
+### Phase 3 — Singing Data Model, Voice Range & Versioned Migration
 
-#### Step 14: Lazy-load secondary Pieces panels (Add Piece & Journey Map) and detach dead account import
-- **Goal**: Keep ~2,600 lines of secondary UI (`add-panel.ts`, `import.ts`, `compare.ts`, `import-guide.ts`, `journey.ts`, `journey-view.ts`) and dead `src/account/pieces.ts` out of the initial page bundle until the user opens those panels.
+#### Step 8: Add Singing types, voice range presets, transposition, and `v2 -> v3` storage migration
+- **DECISION NEEDED** — *Where to persist voice range (`preset`, `lowMidi`, `highMidi`) and vocal tolerance (`voiceToleranceCents`)*:
+  - **Option A (Store in `piece.trainer.v1` with a `v2 -> v3` versioned migration — recommended)**: Adds `voice?: VoiceSettings` (`preset`, `lowMidi`, `highMidi`, `toleranceCents`) and extends `selected.instrument` to `'piano' | 'guitar' | 'voice'` inside `piece.trainer.v1`. Automatically carries the user's vocal range across browsers in `clean-take-backup-*.json` and goes cleanly through `loadVersioned` (`piece.trainer.v1.backup.v2` created before upgrade).
+  - **Option B (Store voice settings in `piece.input.v1`, keep `piece.trainer.v1` at v2)**: Avoids a v2->v3 schema bump for voice settings, though `selected.instrument: 'voice'` still requires `parsePieceProgress` to accept `'voice'`. Device-scoped merge rules in `backup.ts:419` would then skip merging voice range on a second browser.
+  - **Recommendation**: **Option A** — voice range is a property of the singer, not the laptop, so it belongs in versioned progress (`v3`) and should merge across backups.
+- **Goal**: Create the pure voice range & transposition module (`src/piece/voice-range.ts`) and migrate `piece.trainer.v1` safely from `v2` to `v3` without losing any existing `v1`/`v2` or `guitar.trainer.v1` data.
 - **Files**:
-  - `src/piece/main.ts`
-  - `src/piece/add-panel.ts`
-  - `src/piece/view.ts`
-- **Exact changes**:
-  - Replace the static `import { mountAddPanel } from './add-panel'` in `src/piece/main.ts:125` with a dynamic `import('./add-panel')` triggered on the first `toggle` (open) event of `<details id="piece-add">` (and move `addPanelMarkup()` inside the lazy mount, leaving a lightweight placeholder in `pieceShell()`).
-  - Replace static `journey.ts` / `journey-view.ts` imports with a dynamic `import('./journey-view')` triggered when `<details id="piece-course">` opens.
-  - In `src/piece/add-panel.ts:28`, remove the static `import { mountPieceAccount } from '../account/pieces'` (since `accountsEnabled` is permanently `false` per guardrails, `mountPieceAccount` is unreachable dead code).
-- **Tests to add or update**:
-  - Run `npm test` and verify `node scripts/import-smoke.mjs` still opens `#piece-add` and passes all checks.
-- **Done when**:
-  - Run `npm run verify`.
-  - Expected: All 743+ tests pass; `vite build` output shows separate async chunks for `add-panel` and `journey-view` and a smaller main chunk.
-- **Risk or rollback**: Low. Dynamic `import()` returns the exact same mount functions; guard against double-mounting if `<details>` toggles rapidly.
-
-#### Step 15: Isolate CREPE / TensorFlow.js chunking and verify zero TFJS load on Piano
-- **DECIDED (see Owner Decisions; Option A)** — *TensorFlow.js dependency scope*:
-  - **Option A (Zero dependency changes — recommended first)**: Keep `@tensorflow/tfjs` in `package.json`, add explicit `manualChunks` in `vite.config.ts` so `@tensorflow/tfjs` + `src/audio/crepe.ts` + `src/audio/ear.ts` always emit into a dedicated async `crepe-ear` chunk, and verify `prefetchEar()` (`src/piece/main.ts:3031`) never fetches it when `instrument === 'piano'`.
-  - **Option B (Modular TFJS packages — requires owner approval + `npm install`)**: Replace `@tensorflow/tfjs` with `@tensorflow/tfjs-core`, `@tensorflow/tfjs-layers`, `@tensorflow/tfjs-backend-webgl`, and `@tensorflow/tfjs-backend-cpu` in `package.json` and update `src/audio/crepe.ts:1` imports, dropping unused `tfjs-converter` and `tfjs-data` (~30–40% smaller CREPE chunk).
-- **Goal**: Guarantee that CREPE and TensorFlow.js are strictly lazy-loaded only for pitch-checked guitar steps (including Foundations) and never downloaded or parsed during Piano sessions.
-- **Files**:
-  - `vite.config.ts`
-  - `src/piece/audio.ts`
-  - `src/audio/crepe.ts` (only if Option B is chosen)
-- **Exact changes**:
-  - Configure `build.rolldownOptions.output.manualChunks` in `vite.config.ts` to isolate `@tensorflow/tfjs` into its own async chunk (and `pdfjs-dist` into its own async chunk).
-  - Verify `src/piece/audio.ts:226-229` (`prepareFor`) only invokes `loadEar()` when `exercise?.instrument === 'guitar' && exercise.events.some((e) => e.grade === 'pitch')` (so `strum` rhythm-only lessons and all Piano steps skip loading TFJS).
-- **Tests to add or update**:
-  - Add a unit test verifying `PieceAudio.prepareFor()` does NOT trigger `import('../audio/ear')` for Piano exercises or rhythm-only (`grade: 'onset'`) guitar exercises.
-- **Done when**:
-  - Run `npm run verify`.
-  - Expected: All 743+ tests pass; `dist/assets/` has a dedicated async TFJS chunk not referenced by the main entry's static `<script>` / modulepreload tags.
-- **Risk or rollback**: Low for Option A; medium for Option B (requires real Chrome CREPE smoke check + `third-party-licenses.md` check).
-
-#### Step 16: Remove redundant sync writes and consolidate duplicated helpers
-- **Goal**: Stop writing unused `guitar.sync.v1` metadata on every save in Pieces, and deduplicate small shared constants/helpers without breaking any existing tests.
-- **Files**:
-  - `src/piece/main.ts`
+  - `src/piece/voice-range.ts` (new)
   - `src/piece/progress.ts`
-  - `src/trainer/progress.ts`
-  - `src/piece/guitar.ts`
-  - `src/storage/migrate.ts` (or a small shared `src/music/tuning.ts` / `src/storage/bounds.ts`)
+  - `src/storage/backup.ts`
+  - `tests/piece-voice-range.test.ts` (new)
+  - `tests/storage-migrate.test.ts`
 - **Exact changes**:
-  - In `src/piece/main.ts`, replace `saveTracked(pieceProgressKey, ...)` with direct `localStorage.setItem(pieceProgressKey, ...)` (leaving `src/account/changes.ts` intact so `tests/account-sync.test.ts` keeps passing).
-  - Extract shared `bounded()` and `REVIEW_DAYS` to a single helper imported by both `src/piece/progress.ts` and `src/trainer/progress.ts`.
-  - Document or remove unused exports in `src/piece/midi.ts` (keep `src/piece/midi.ts` intact as long as `tests/piece-notation.test.ts` imports it).
+  - Create `src/piece/voice-range.ts` exporting:
+    - `VOICE_PRESETS`: `bass` (40–64 / E2–E4), `baritone` (45–65 / A2–F4), `tenor` (48–69 / C3–A4), `alto` (53–74 / F3–D5), `mezzo` (57–77 / A3–F5), `soprano` (60–81 / C4–A5), and `custom`.
+    - `VOICE_TOLERANCES`: `'relaxed'` (50¢), `'standard'` (35¢), `'strict'` (20¢) — completely separate from frozen piano/guitar thresholds.
+    - `transposeSemitones(midis: number[], range: { lowMidi: number; highMidi: number }): number` computing the minimal semitone shift (preferring octave shifts when they fit, otherwise centering within `[lowMidi, highMidi]`) and `transposeExercise(ex: Exercise, semitones: number): Exercise`.
+  - In `src/piece/progress.ts`:
+    - Bump `PieceProgress['version']` to `3`, extend `selected.instrument` to `'piano' | 'guitar' | 'voice'`, add `courseKeys` entry `${piece}#voice`, and add optional `voice: VoiceSettings` (defaulting to `baritone` / `standard` 35¢).
+    - Register migration `2: (v) => ({ ...v, version: 3 })` in `readPieceProgress()` via `loadVersioned` so `piece.trainer.v1.backup.v2` is saved before upgrading, while preserving `1 -> 2 -> 3` chaining and `piece.trainer.v1.backup.v1` / `guitar.trainer.v1`.
+  - In `src/storage/backup.ts`: accept `version: 1 | 2 | 3` in `readPiece()` and merge `voice` settings cleanly in `mergePiece()`.
 - **Tests to add or update**:
-  - Add a test in `tests/piece-progress-persist.test.ts` confirming saving piece progress does not write `guitar.sync.v1`.
+  - `tests/piece-voice-range.test.ts`: test all 6 presets, custom range clamping, transposition accuracy, and boundary handling when a melody's span exceeds the voice range.
+  - `tests/storage-migrate.test.ts` & `tests/storage-backup.test.ts`: add old-format `v1` and `v2` fixture tests verifying `1 -> 2 -> 3` and `2 -> 3` upgrades create `.backup.v1` / `.backup.v2`, preserve all existing units/bests/weakSpots/calibration, quarantine corrupt JSON, and refuse `version: 99`.
 - **Done when**:
   - Run `npm run verify`.
-  - Expected: All 743+ tests pass (including `tests/account-sync.test.ts`).
-- **Risk or rollback**: Low. Pure internal refactor.
+  - Expected: All 807+ tests pass plus new migration and voice-range tests.
+- **Risk or rollback**: Medium (schema version bump). Safe rollback because `loadVersioned` writes `piece.trainer.v1.backup.v2` before mutating and `version: 3` is treated as read-only by older builds.
 
-#### Step 17: Optimize `paint()` idle loop and close unit-test gaps
-- **Goal**: Stop `src/piece/main.ts:2519-2590` from doing 26+ DOM lookups and `statusChip` recomputations at 60 fps while idle, and add unit tests for untested `src/piece/` modules.
+#### Step 9: Add optional user-supplied lyrics support to `notation.ts`, `score.ts`, and `exercise.ts`
+- **Goal**: Allow users who add their own pieces to attach optional lyrics to melody notes, without affecting any existing bundled piece or `import-guide.ts` contract.
+- **Files**:
+  - `src/piece/score.ts`
+  - `src/piece/notation.ts`
+  - `src/piece/exercise.ts`
+  - `src/piece/import-guide.ts`
+  - `tests/piece-notation.test.ts`
+- **Exact changes**:
+  - Add optional `lyric?: string` on `ScoreNote` (`src/piece/score.ts`) and `XNote` / `XEvent` (`src/piece/exercise.ts`).
+  - In `src/piece/notation.ts`: parse an optional `W:` (words/lyrics) line inside a bar block, aligning whitespace-separated syllables (with `_` for melisma/hold and `-` for syllable breaks) onto the right-hand / melody note onsets in that bar. Pieces without `W:` lines compile identically to before.
+  - Document the optional `W:` line briefly in `src/piece/import-guide.ts` (note: only for user-added pieces; never ship copyrighted lyrics in committed packs).
+- **Tests to add or update**:
+  - Add tests in `tests/piece-notation.test.ts` verifying `W:` lyric parsing, melisma `_`, excess/missing syllable warnings, and zero change to `gymnopedie-1.piece.txt` compilation.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass (`tests/piece-import-guide.test.ts` and `tests/piece-notation.test.ts` green).
+- **Risk or rollback**: Low. Purely additive optional syntax; existing pieces are unaffected.
+
+#### Step 10: Build vocal melody extraction & singing course builder (`src/piece/singing.ts`)
+- **Goal**: Build a deterministic singing course for any piece (extracting the melody line, transposing it into the singer's voice range, and building phrase/section/full-piece units on the standard Pieces tempo ladder).
+- **Files**:
+  - `src/piece/singing.ts` (new)
+  - `src/piece/exercise.ts` (allow `instrument: 'piano' | 'guitar' | 'voice'` and optional `transposedSemitones?: number`)
+  - `tests/piece-singing.test.ts` (new)
+- **Exact changes**:
+  - Create `src/piece/singing.ts` exporting:
+    - `SINGING_STAGES = ['Hear the melody', 'Phrases', 'Joins', 'Sections and the whole piece']`.
+    - `melodyFromScore(score: Score, bars: number[])`: extracts the top monophonic line from right-hand (`R`) notes (preserving optional `lyric` and `dur`).
+    - `singingUnits(score: Score, goalBpm?: number): Unit[]`: builds listen, phrase, join, section, and full-piece units on `LADDER` (`certify: [0.8, 1]`).
+    - `singingExercise(score: Score, unit: Unit, range: VoiceRange): Exercise`: extracts the melody for `unit.bars`, transposes it into `range` via `transposeExercise`, and sets `instrument: 'voice'`, `grade: 'pitch'` on every note.
+    - `singingBacking(score: Score, bars: number[], semitones: number): XEvent[]`: optional transposed accompaniment backing (left hand) for the singer to hear while singing.
+- **Tests to add or update**:
+  - `tests/piece-singing.test.ts`: test melody extraction on `gymnopedie-1.piece.txt`, transposition into Bass vs Soprano ranges, monophonic guarantee (1 note per vocal event), and unit ladder structure.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass.
+- **Risk or rollback**: Low. Additive pure module.
+
+---
+
+### Phase 4 — Singing Grading (CREPE), Live Pitch Trace & UI
+
+#### Step 11: Implement CREPE-based vocal pitch, onset, and hold grader (`src/piece/voice-grade.ts`)
+- **Goal**: Score singing takes in cents (pitch accuracy), note onset timing, and note hold (sustain) using CREPE frame contours and vocal-only tolerance settings—leaving all guitar and piano thresholds completely untouched.
+- **Files**:
+  - `src/piece/voice-grade.ts` (new)
+  - `src/piece/grade.ts` (add optional `centsError?: number`, `hold?: number | null`, `contour?: { beat: number; midi: number; confidence: number }[]` fields on `PieceGrade` without touching any existing function or threshold)
+  - `tests/piece-voice-grade.test.ts` (new)
+- **Exact changes**:
+  - Create `src/piece/voice-grade.ts` with pure, vocal-only constants (clearly separated from `AGENTS.md`'s frozen piano/guitar thresholds):
+    - `extractVocalContour(samples, rate, playAt, duration, analyzeFrame, analyzeMany?)`: resamples overlapping 1024-sample 16 kHz frames every 30 ms across `[playAt, playAt + duration]` and runs CREPE (`analyzeMany` when batch-ready, otherwise `analyzeFrame`) to produce `{ t, midi, confidence }[]`.
+    - `gradeVoice(ex: Exercise, bpm: number, contour: VocalFrame[], take: Pick<TakeAudio, 'coverage' | 'clipped' | 'interrupted'>, offset: number, toleranceCents: number): PieceGrade`:
+      - For each expected vocal note (`[start, end]`):
+        - **Onset**: finds the first voiced frame (`confidence >= 0.55`) near `start` and checks timing against `timingWindow(period)` (in vocal grading only).
+        - **Pitch (cents)**: trims brief onset glide (first 80 ms, capped at 25% of note duration), computes median cents deviation `(frame.midi - expectedMidi) * 100`, and marks heard/sharp/flat against `±toleranceCents`.
+        - **Hold**: measures the fraction of the steady-state window where voiced pitch stays within `±toleranceCents` (catching early drops or pitch drift).
+      - Returns `trusted: false` ("Not scored") with clear reason on interrupted audio, coverage < 0.9, clipping, or excessive unvoiced/unclear frames—no stars or percentages on unscored takes.
+      - Computes overall `score`, `timing`, `pitch`, `hold`, median `centsError`, and per-note feedback (e.g., `"Bar 2, beat 1 was 28¢ flat"` or `"Hold the note in bar 3 through beat 3"`).
+- **Tests to add or update**:
+  - `tests/piece-voice-grade.test.ts`: test synthetic contours for in-tune singing, sharp/flat beyond `toleranceCents` (20¢ vs 35¢ vs 50¢), late onset, short hold (early cutoff), silent/unclear take (`trusted: false`), and verify zero edits to `listen.ts`/`gradeAttacks`/`src/trainer/grader.ts`.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass plus comprehensive vocal grading tests.
+- **Risk or rollback**: Low. Completely separate grading path; zero impact on piano or guitar.
+
+#### Step 12: Wire Singing audio recording, CREPE analysis, reference tone, and live pitch tap in `src/piece/audio.ts`
+- **DECISION NEEDED** — *Live pitch trace source during a Singing take*:
+  - **Option A (Lightweight `AnalyserNode` autocorrelation/YIN tap for live visual trace only, CREPE for recorded grading — recommended)**: During the take, a lightweight time-domain pitch tap on the existing mic `MediaStream` draws the smooth live pitch trace at ~30 fps with zero WebGL main-thread stutter; once the take finishes, **CREPE** grades the full recorded buffer in `complete()` (100% honoring `"CREPE stays required for recorded pitch grading. YIN stays a labeled, load-failure-only fallback"`).
+  - **Option B (Stream live 16 kHz frames through CREPE during the take)**: Uses CREPE for the live trace too, but requires running WebGL inference on the main thread during live audio scheduling (higher risk of audio glitches on slower laptops/phones).
+  - **Recommendation**: **Option A** — keeps audio timing rock-solid on mobile while guaranteeing CREPE does all scored pitch grading (and explicitly label the live trace as a visual pitch guide, never a grade).
+- **Goal**: Support `instrument === 'voice'` in `PieceAudio` (loading CREPE, optional reference tone before count-in, live pitch readout for the visual trace, and CREPE contour grading in `complete()`), plus a one-button quick range-check helper.
+- **Files**:
+  - `src/piece/audio.ts`
+  - `src/piece/plan.ts`
+  - `tests/piece-audio.test.ts`
+- **Exact changes**:
+  - In `src/piece/audio.ts`:
+    - Update `prepareFor()` (`src/piece/audio.ts:226`) and `needsPitch` (`src/piece/audio.ts:314`) to include `exercise.instrument === 'voice'`, keeping CREPE required for recorded vocal grading (refusing or clearly labeling fallback only on load failure, matching guitar).
+    - In `complete()` (`src/piece/audio.ts:690`), branch `else if (current.exercise.instrument === 'voice')` to run `extractVocalContour` with CREPE + `gradeVoice(..., this.voiceToleranceCents)`.
+    - Add a live pitch sampler (`liveMidi`, `liveConfidence`) active ONLY while a vocal take or user-initiated range check is running (cleaned up unconditionally in `stop()`).
+    - Add `playReference(midi)` (using piano or warm sine voice) and optional pre-count-in starting-pitch cue in `planExercise()` (`src/piece/plan.ts`) when `referenceTone` is enabled.
+- **Tests to add or update**:
+  - Add tests in `tests/piece-audio.test.ts` verifying `prepareFor()` triggers CREPE load for `voice` exercises, does NOT trigger for `piano`, and `stop()` clears live pitch state and releases the mic.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass.
+- **Risk or rollback**: Medium (touches `src/piece/audio.ts`). Guardrail check: confirm `looper.worklet.ts` recording boundaries and piano/guitar paths are untouched.
+
+#### Step 13: Build the vocal pitch-contour lane & live pitch trace renderer (`src/piece/voice-lane.ts` + `src/piece/view.ts`)
+- **Goal**: Draw a clear horizontal pitch lane for Singing showing target note bars (height = MIDI pitch, note name, optional lyric syllable), scrolling playhead, and a live pitch trace line against the target line—respecting `support >= 1` cue fading and reduced motion.
+- **Files**:
+  - `src/piece/voice-lane.ts` (new)
+  - `src/piece/view.ts`
+  - `src/piece/hud.ts`
+  - `tests/piece-view-helpers.test.ts`
+  - `tests/piece-hud.test.ts`
+- **Exact changes**:
+  - Create `src/piece/voice-lane.ts` exporting `drawVoiceLane(canvas, ex, plan, now, support, liveTrace, result, reduced)`:
+    - Y-axis spans `[minMidi - 3, maxMidi + 3]` of the transposed exercise with subtle semitone/note-name grid lines.
+    - Draws target note bars with optional `lyric` text centered below each bar (hiding target bars during playback when `support >= 1 || ex.byEar`, matching guitar/piano fade behavior).
+    - During a live take, plots the singer's real-time pitch trace (`liveTrace`) as a smooth continuous line against the target pitch height (no live pass/fail judgment badges).
+    - After a scored take (`result?.trusted`), overlays the recorded CREPE contour and cents deviation markers.
+  - In `src/piece/hud.ts`: render **cents accuracy** (e.g., `±14¢`) and **hold %** chips in `metricsHtml()` when `result.hold !== undefined`.
+- **Tests to add or update**:
+  - Unit tests in `tests/piece-view-helpers.test.ts` for vocal lane Y-axis mapping and `tests/piece-hud.test.ts` for cents/hold metric chips.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass.
+- **Risk or rollback**: Low. Isolated renderer module; piano and guitar canvases untouched.
+
+#### Step 14: Wire Singing instrument, voice range picker, quick range check, and tolerance settings into Pieces UI
+- **Goal**: Let users switch to **Singing** on any piece, pick a voice range preset or run a quick interactive range check, toggle the starting reference tone, and adjust vocal pitch tolerance—without ever auto-starting the mic.
+- **Files**:
+  - `src/piece/view.ts`
+  - `src/piece/main.ts`
+  - `src/piece/styles.css`
+  - `tests/piece-controls.test.ts`
+- **Exact changes**:
+  - Add `<button id="inst-voice" type="button" aria-pressed="false">Singing</button>` to the Instrument toggle in `src/piece/view.ts:99` (`#piece-setup`).
+  - Add a `data-inst="voice"` settings group inside `#piece-settings`:
+    - Voice range `<select id="voice-range">` (`bass`, `baritone`, `tenor`, `alto`, `mezzo`, `soprano`, `custom`) + readout showing current note range (e.g., `A2–F4`) and active piece transposition (e.g., `Transposed −3 semitones`).
+    - **"Quick range check"** button (`#voice-range-check`): opens a 2-step explicit flow ("Press Start to sing your lowest comfortable note" -> "Press Start to sing your highest comfortable note" -> saves custom `[lowMidi, highMidi]`). Mic NEVER starts until the user presses the explicit Start button on each step.
+    - **Voice pitch tolerance** `<select id="voice-tolerance">` (`Relaxed · ±50¢`, `Standard · ±35¢`, `Strict · ±20¢`), clearly labeled as singing-only.
+    - **Starting reference tone** `<input type="checkbox" id="voice-ref-tone" checked>` ("Play starting pitch before count-in").
+  - Wire `instrument === 'voice'` in `src/piece/main.ts`: `chooseCourse('voice')`, `stepExercise()`, `drawVoiceLane()`, `paint()`, and `clearPieceProgress()`.
+- **Tests to add or update**:
+  - Add tests in `tests/piece-controls.test.ts` verifying switching to Singing or opening Quick range check never starts the mic automatically, and that changing vocal tolerance does not alter guitar/piano `LENIENCY`.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass, clean build.
+- **Risk or rollback**: Medium (`src/piece/main.ts`). Keep all Singing UI gated behind `instrument === 'voice'`.
+
+---
+
+### Phase 5 — Vocal Warm-Up, Foundations-Style Vocal Lessons & Final Verification
+
+#### Step 15: Author Vocal Foundations course & short warm-up (`src/piece/vocal-foundations.ts`)
+- **Goal**: Create a built-in **Vocal Foundations** course (warm-up + sustained notes, intervals, scales, and matching by ear) that automatically transposes to the singer's chosen range and runs on the exact same tempo ladder and `piece.trainer.v1` progress system.
+- **Files**:
+  - `src/piece/vocal-foundations.ts` (new)
+  - `src/piece/curriculum.ts` (add `'vocal-foundations'` or `'warmup'` unit kind if needed)
+  - `tests/piece-vocal-foundations.test.ts` (new)
+- **Exact changes**:
+  - Create `src/piece/vocal-foundations.ts` exporting `VOCAL_FOUNDATIONS_ID = 'vocal-foundations'`, `VOCAL_FOUNDATIONS_TITLE = 'Vocal Foundations'`, `VOCAL_STAGES = ['Warm-up', 'Steady pitch & hold', 'Intervals', 'Scales & arpeggios', 'Match by ear']`, `buildVocalFoundationsCurriculum()`, and `vocalFoundationsExercise(unit, range)`:
+    - **Stage 0 — Short Warm-up (2 unscored/gentle steps)**: 5-note gentle hum/glide and sustained center-note breath hold (using `kind: 'creative'` or unscored warm-up mode so warming up never penalizes the ladder).
+    - **Stage 1 — Steady pitch & hold (3 lessons)**: Center note long holds (4 beats), two-note breath & release, steady pulse on root & 5th.
+    - **Stage 2 — Intervals (3 lessons)**: Major/minor 2nds & 3rds, 4ths & 5ths, octave leap & return.
+    - **Stage 3 — Scales & arpeggios (3 lessons)**: 5-note major scale, full major/minor scale step-by-step, major & minor triad arpeggios.
+    - **Stage 4 — Match by ear (2 lessons, `byEar: true`)**: Short 4-note melodic call-and-response and interval ear-matching with hidden target bars during the take.
+  - Express every lesson relative to the singer's comfortable center pitch (`Math.round((lowMidi + highMidi) / 2)`), clamped safely inside `[lowMidi, highMidi]`.
+- **Tests to add or update**:
+  - `tests/piece-vocal-foundations.test.ts`: verify every lesson across all 6 voice presets stays strictly within `[lowMidi, highMidi]`, `byEar` flags are set on Stage 4, and all lessons produce valid `Exercise` objects with `instrument: 'voice'`.
+- **Done when**:
+  - Run `npm run verify`.
+  - Expected: All 807+ tests pass plus new vocal curriculum tests.
+- **Risk or rollback**: Low. Pure additive curriculum module.
+
+#### Step 16: Mount Vocal Foundations in the course picker, Today's Plan, Journey map, and Backup summary
+- **Goal**: Make **Vocal Foundations** selectable alongside **Guitar Foundations** and Pieces, with full Today's Plan, Journey map, session summary, and JSON backup support.
 - **Files**:
   - `src/piece/main.ts`
-  - `tests/piece-voice.test.ts` (new)
-  - `tests/piece-view-helpers.test.ts` (new)
+  - `src/storage/backup.ts`
+  - `tests/storage-backup.test.ts`
+  - `tests/piece-vocal-foundations.test.ts`
 - **Exact changes**:
-  - In `src/piece/main.ts`:
-    - Cache `el(id)` references in a `Map<string, HTMLElement>` (invalidated only if disconnected) instead of calling `document.getElementById` 30+ times per frame.
-    - Track `lastRunning` and only run the 26-element `disable(id, running)` loop when `running` changes (or on explicit UI state change), rather than every animation frame.
-    - Memoize `statusChip(...)` inputs so DOM text/class updates only run when `keys`, `midi`, `tooLoud`, or `calibrated` actually change.
-  - Add focused unit tests for `src/piece/voice.ts` (Web Audio node scheduling & cleanup on `stop()`) and pure helper exports in `src/piece/view.ts` (`chordBox`, `handColour`, `setLaneHeight`/`laneResized`).
+  - Add `Vocal Foundations` to `#piece-select` (`paintPicker()` in `src/piece/main.ts:683`), locking `instrument = 'voice'` while open (mirroring `loadFoundations()`), and resolving `?course=vocal-foundations` at boot.
+  - Resolve `VOCAL_FOUNDATIONS_ID` to `VOCAL_FOUNDATIONS_TITLE` in `piece-finish` (`src/piece/main.ts:2607`) and `clearPieceProgress(progress, VOCAL_FOUNDATIONS_ID)`.
+  - Update `summaryOf()` in `src/storage/backup.ts` so Vocal Foundations steps are counted cleanly in backup previews.
 - **Tests to add or update**:
-  - New `tests/piece-voice.test.ts` and `tests/piece-view-helpers.test.ts`.
+  - Add backup round-trip test for Vocal Foundations progress in `tests/storage-backup.test.ts` and `clearPieceProgress` test for `vocal-foundations`.
 - **Done when**:
   - Run `npm run verify`.
-  - Expected: All 743+ existing tests plus new tests pass, Prettier and `vite build` pass cleanly.
-- **Risk or rollback**: Low. If any button's disabled state lags after a non-`running` state change, call `syncDisabled()` from that event handler or revert the `lastRunning` guard.
+  - Expected: All 807+ tests pass, clean build.
+- **Risk or rollback**: Low. Mirrors the proven `FOUNDATIONS_ID` pattern in `src/piece/main.ts`.
+
+#### Step 17: Real Chrome smoke verification, mobile 360–430px check, and bundle/privacy audit
+- **Goal**: Verify Singing, Vocal Foundations, decluttered mobile UI, and all guardrails end-to-end in real Chrome before shipping.
+- **Files**:
+  - `scripts/piece-smoke.mjs`
+  - `tests/piece-single-page.test.ts`
+- **Exact changes**:
+  - Extend `scripts/piece-smoke.mjs` to exercise: switching to Singing on *Gymnopédie No. 1* (verifying transposition and CREPE load), opening Vocal Foundations, verifying quick range check does not auto-start the mic, verifying a recorded vocal pitch fixture grades cents + onset + hold via real CREPE, and checking layout at `SMOKE_SIZE=390x844` and `360x740` for zero horizontal overflow.
+  - Confirm `dist/` contains zero references to private packs (`keep-private-packs-out` plugin), zero TFJS bytes loaded during Piano boot, and all 807+ unit tests pass.
+- **Tests to add or update**:
+  - Run `npm run verify`, then against `npm run preview` run `node scripts/piece-smoke.mjs` and `node scripts/import-smoke.mjs` (both desktop and `SMOKE_SIZE=390x844`).
+- **Done when**:
+  - `npm run verify` passes with zero warnings/errors and real Chrome smoke scripts pass.
+- **Risk or rollback**: Zero app risk (verification only).
 
 ---
 
 ## Open Questions
 
-1. **Canonical URL after merge (Step 9)**: Should `/` (`index.html`) become the single unified Clean Take app with `/piece.html` redirecting to `./`, or should `/piece.html` remain the app with `/` redirecting to `./piece.html?course=foundations`?
-2. **Foundations progression rules (Step 4)**: Should Foundations adopt Pieces' unified tempo ladder (80% clean bar, `LADDER` rungs, 2-day mastery) or preserve the standalone course's original 90% clean bar, 3-take support fade, and `+2 / -4 BPM` progression inside `piece.trainer.v1`?
-3. **Foundations placement in Pieces UI (Step 6)**: Should Foundations appear as a top built-in item in the Piece/Course selector (`#piece-select`, locking instrument to Guitar) or as a 4th button in the Instrument toggle (`Piano | Guitar | Accompany | Foundations`)?
-4. **Retiring legacy `src/trainer/` test modules**: Keeping all 743 existing tests passing requires keeping the pure `src/trainer/*.ts` modules that `tests/trainer-*.test.ts` import (even though none of them ship in `dist/` after Step 9 except `curriculum.ts`, `analyze.ts`, `calibration.ts`, `grader.ts`, and `progress.ts` for migration). Once Foundations parity is verified, do you want to keep all 6 `tests/trainer-*.test.ts` files permanently, or retire `tests/trainer-audio.test.ts` and `tests/trainer-session.test.ts` in a follow-up cleanup?
-5. **Modular TensorFlow.js packages (Step 15)**: Do you want to stick with `@tensorflow/tfjs` + `manualChunks` (zero `package.json` changes), or approve replacing `@tensorflow/tfjs` with `@tensorflow/tfjs-core` + `@tensorflow/tfjs-layers` + `@tensorflow/tfjs-backend-webgl` + `@tensorflow/tfjs-backend-cpu` in a separate dependency PR?
-6. **Historical `src/account/`, `api/`, `server/`, `db/`, and `pg` dependency**: `AGENTS.md` notes these remain in the repo for reference (and `tests/server/*.test.ts` plus `tests/account-sync.test.ts` are part of the 743 tests). Confirm they should stay untouched in this plan.
+1. **Legacy dead-code & test retirement (Step 4)**: Do you prefer **Option A** (keep all 807 tests passing by retaining test-only `src/trainer/{audio,evidence,result,session}.ts` and `src/audio/synth.ts` with a build-graph guard confirming zero shipped bytes), or **Option B** (delete those dead modules and retire `tests/trainer-audio.test.ts` / `tests/trainer-session.test.ts`)?
+2. **Voice settings storage location (Step 8)**: Confirm **Option A** — bump `piece.trainer.v1` from `v2` to `v3` via `loadVersioned` so voice range and vocal tolerance travel with JSON backups across browsers (creating `piece.trainer.v1.backup.v2` safely).
+3. **Live pitch trace engine (Step 12)**: Confirm **Option A** — use a lightweight time-domain pitch tap for the smooth 30 fps live visual trace during a vocal take, while **CREPE** performs all recorded vocal pitch grading after the take (keeping audio scheduling glitch-free on phones and preserving CREPE as the sole recorded grader).
+4. **Vocal pitch tolerance defaults (Steps 8 & 11)**: Are **Relaxed (±50¢)**, **Standard (±35¢)**, and **Strict (±20¢)** the right three presets for singing, or do you want a different default tolerance?
+5. **Default landing course for first-time visitors**: Currently `src/piece/main.ts:3424` opens `FOUNDATIONS_ID` (Guitar Foundations) when `progress.selected.piece` is empty. Once Singing and Vocal Foundations exist alongside Guitar and Piano, should first-time visitors still land on Guitar Foundations, or see a lightweight instrument choice on the welcome card?
