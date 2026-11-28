@@ -265,6 +265,11 @@ Shared ids for Steps 2, 4, 6 and 9a: `FOUNDATIONS_ID = 'foundations'`, unit prog
 - **Done when**:
   - `npm run verify` passes cleanly and Chrome smoke tests pass on Foundations.
 - **Risk or rollback**: Zero app risk (test scripts only). Do NOT proceed to Step 9 until Step 8 passes.
+- **Reviewer notes for Step 8**:
+  - Run each smoke script with `npm run build` first, then `node scripts/smoke-preview.mjs scripts/piece-smoke.mjs` (it starts `vite preview` in-process, sets `SMOKE_ORIGIN`, runs the script and closes the server). Do not start `npm run preview` yourself and do not kill any process.
+  - Since Step 6, a fresh browser lands on Foundations instead of the first piece. Update the existing piano and guitar sections of `scripts/piece-smoke.mjs` to select their piece explicitly through `#piece-select` first, without weakening any existing check.
+  - The pre-seeded `guitar.trainer.v1` migration check belongs to Step 9a (the one-time copy does not exist yet). Do not add it here.
+  - If real Chrome or CREPE cannot run on this machine, say so and keep the script changes; do not fake a pass.
 
 #### Step 9a: One-time copy of guitar-course progress into Pieces (v1 -> v2)
 - **Goal**: Run the Step 2 converter once, through the versioned loader, before the old page retires (Owner Decision 2).
@@ -276,6 +281,7 @@ Shared ids for Steps 2, 4, 6 and 9a: `FOUNDATIONS_ID = 'foundations'`, unit prog
   - Set `PieceProgress['version']` to `2`; make `parsePieceProgress` accept version 2 (and still read version 1 values the same way).
   - In `readPieceProgress()`, call `loadVersioned` with `currentVersion: 2` and `migrations: { 1: (v1) => importTrainerProgress(v1, parseProgress(store.getItem('guitar.trainer.v1'))) }`, reading `guitar.trainer.v1` from the same store. Never write, move or delete `guitar.trainer.v1`.
   - `loadVersioned` must write `piece.trainer.v1.backup.v1` before the upgrade, quarantine unreadable JSON, and leave `version > 2` read-only.
+- **Smoke**: add the pre-seeded `guitar.trainer.v1` migration check to `scripts/piece-smoke.mjs` (seed both keys, load, check the Foundations lesson shows its migrated progress) and run it with `node scripts/smoke-preview.mjs scripts/piece-smoke.mjs`.
 - **Tests**: old-format fixture (v1 `piece.trainer.v1` + v1 `guitar.trainer.v1`): after load, the record is version 2, `.backup.v1` holds the original string, Foundations units and history are present, `guitar.trainer.v1` is byte-for-byte unchanged, a second load does not import again, corrupt JSON is quarantined, `version: 99` stays read-only, and a missing `guitar.trainer.v1` still migrates cleanly.
 - **Done when**: `npm run verify` passes.
 - **Risk or rollback**: Medium. One-way for older builds (they read v2 as read-only); `.backup.v1` keeps the original.
