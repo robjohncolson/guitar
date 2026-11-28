@@ -21,6 +21,26 @@
   font-synthesis: none;
   color-scheme: dark;
 }
+/* The optional light theme uses the same token names: warm off-white surfaces, dark ink, and deepened accents that
+   still pass WCAG AA as text. The pastel tints the components need come from color-mix() over these tokens. */
+[data-theme='light'] {
+  --bg: #f7f6fa;
+  --surface: #ffffff;
+  --raised: #eceaf2;
+  --line: #d7d4e2;
+  --outline: #6e6a80;
+  --text: #1a1922;
+  --muted: #565466;
+  --on-fill: #ffffff;
+  --accent-guitar: #8a4b2a;
+  --accent-piano: #4b57c7;
+  --accent-singing: #6e3fa3;
+  --accent: var(--accent-guitar);
+  --feedback-clean: #1f7a4d;
+  --feedback-close: #7a5a00;
+  --feedback-missed: #b23a48;
+  color-scheme: light;
+}
 * {
   box-sizing: border-box;
 }

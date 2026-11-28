@@ -344,6 +344,8 @@ let lastTake = '',
   nextAction: NextLine['action'];
 // Computer keyboard and MIDI input: a per-browser preference, kept apart from practice progress.
 const INPUT = 'piece.input.v1';
+const THEME_PREFS = ['dark', 'light', 'system'] as const;
+type ThemePref = (typeof THEME_PREFS)[number];
 const SYLLABLE_MODES: readonly SyllableMode[] = ['la', 'solfege', 'notes', 'lyrics'];
 const inputPrefs = (() => {
   try {
@@ -362,6 +364,7 @@ const inputPrefs = (() => {
       syllableCourse: typeof v.syllableCourse === 'string' ? v.syllableCourse : '',
       lastBackupExportAt: typeof v.lastBackupExportAt === 'number' ? v.lastBackupExportAt : undefined,
       lastBackupNudgeAt: typeof v.lastBackupNudgeAt === 'number' ? v.lastBackupNudgeAt : undefined,
+      theme: THEME_PREFS.includes(v.theme) ? (v.theme as ThemePref) : ('dark' as const),
     };
   } catch {
     return {
@@ -378,6 +381,7 @@ const inputPrefs = (() => {
       syllableCourse: '',
       lastBackupExportAt: undefined as number | undefined,
       lastBackupNudgeAt: undefined as number | undefined,
+      theme: 'dark' as ThemePref,
     };
   }
 })();
@@ -393,6 +397,40 @@ const saveInput = () => {
     /* preference lasts for this page */
   }
 };
+/**
+ * Theme: Dark by default, Light on request, or follow the device. It lives in piece.input.v1 with the other
+ * device-local preferences, so it is never part of practice progress and never enters a backup.
+ */
+const systemLight = matchMedia('(prefers-color-scheme: light)');
+function paintTheme(): void {
+  const pref = inputPrefs.theme;
+  document.documentElement.dataset.theme =
+    pref === 'light' || (pref === 'system' && systemLight.matches) ? 'light' : 'dark';
+  const select = document.getElementById('piece-theme') as HTMLSelectElement | null;
+  if (select) select.value = pref;
+}
+function mountThemePicker(): void {
+  const settings = el('piece-settings'),
+    summary = settings.querySelector('summary');
+  const row = document.createElement('label');
+  row.id = 'piece-theme-row';
+  row.innerHTML =
+    'Theme <select id="piece-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select>';
+  if (summary) summary.insertAdjacentElement('afterend', row);
+  else settings.prepend(row);
+  el<HTMLSelectElement>('piece-theme').onchange = () => {
+    const value = el<HTMLSelectElement>('piece-theme').value;
+    inputPrefs.theme = THEME_PREFS.includes(value as ThemePref) ? (value as ThemePref) : 'dark';
+    saveInput();
+    paintTheme();
+  };
+}
+// A device change only repaints while the learner is following the device.
+systemLight.addEventListener?.('change', () => {
+  if (inputPrefs.theme === 'system') paintTheme();
+});
+mountThemePicker();
+paintTheme();
 let labels = keyLabels({ lower: 48, upper: 60 });
 const keyInput = new KeyInput(
   {

@@ -1,54 +1,72 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
-import { accentFor, canvasPalette, DARK_THEME, type Instrument } from '../src/piece/theme';
+import {
+  accentFor,
+  canvasPalette,
+  DARK_THEME,
+  LIGHT_THEME,
+  THEMES,
+  type Instrument,
+  type Theme,
+  type ThemeName,
+} from '../src/piece/theme';
 import { contrastRatio, VERDICT } from '../src/piece/view';
 
 const AA = 4.5;
 const INSTRUMENTS: Instrument[] = ['guitar', 'piano', 'voice'];
-const SURFACES = [
-  ['bg', DARK_THEME.bg],
-  ['surface', DARK_THEME.surface],
-  ['raised', DARK_THEME.raised],
-] as const;
-const FILLS = [
-  ['accent guitar', DARK_THEME.accentGuitar],
-  ['accent piano', DARK_THEME.accentPiano],
-  ['accent singing', DARK_THEME.accentSinging],
-  ['clean', DARK_THEME.clean],
-  ['close', DARK_THEME.close],
-  ['missed', DARK_THEME.missed],
-] as const;
+const THEME_ENTRIES = Object.entries(THEMES) as [ThemeName, Theme][];
 
-describe('design token contrast', () => {
-  it.each(SURFACES)('keeps body text and muted text readable on %s', (name, background) => {
-    expect(contrastRatio(DARK_THEME.text, background), `text on ${name}`).toBeGreaterThanOrEqual(AA);
-    expect(contrastRatio(DARK_THEME.muted, background), `muted on ${name}`).toBeGreaterThanOrEqual(AA);
+const surfaces = (theme: Theme) =>
+  [
+    ['bg', theme.bg],
+    ['surface', theme.surface],
+    ['raised', theme.raised],
+  ] as const;
+
+const fills = (theme: Theme) =>
+  [
+    ['accent guitar', theme.accentGuitar],
+    ['accent piano', theme.accentPiano],
+    ['accent singing', theme.accentSinging],
+    ['clean', theme.clean],
+    ['close', theme.close],
+    ['missed', theme.missed],
+  ] as const;
+
+describe.each(THEME_ENTRIES)('%s theme contrast', (_name, theme) => {
+  it.each(surfaces(theme))('keeps body text and muted text readable on %s', (surface, background) => {
+    expect(contrastRatio(theme.text, background), `text on ${surface}`).toBeGreaterThanOrEqual(AA);
+    expect(contrastRatio(theme.muted, background), `muted on ${surface}`).toBeGreaterThanOrEqual(AA);
   });
 
-  it.each(INSTRUMENTS)('keeps the %s accent readable on both dark surfaces', (instrument) => {
-    const accent = accentFor(instrument);
-    expect(contrastRatio(accent, DARK_THEME.bg), `${instrument} on bg`).toBeGreaterThanOrEqual(AA);
-    expect(contrastRatio(accent, DARK_THEME.surface), `${instrument} on surface`).toBeGreaterThanOrEqual(AA);
+  it.each(INSTRUMENTS)('keeps the %s accent readable on both surfaces', (instrument) => {
+    const accent = accentFor(instrument, theme);
+    expect(contrastRatio(accent, theme.bg), `${instrument} on bg`).toBeGreaterThanOrEqual(AA);
+    expect(contrastRatio(accent, theme.surface), `${instrument} on surface`).toBeGreaterThanOrEqual(AA);
   });
 
   it.each(['clean', 'close', 'missed'] as const)('keeps the %s feedback colour readable', (key) => {
-    expect(contrastRatio(DARK_THEME[key], DARK_THEME.bg), `${key} on bg`).toBeGreaterThanOrEqual(AA);
-    expect(contrastRatio(DARK_THEME[key], DARK_THEME.surface), `${key} on surface`).toBeGreaterThanOrEqual(AA);
+    expect(contrastRatio(theme[key], theme.bg), `${key} on bg`).toBeGreaterThanOrEqual(AA);
+    expect(contrastRatio(theme[key], theme.surface), `${key} on surface`).toBeGreaterThanOrEqual(AA);
   });
 
-  it.each(FILLS)('puts dark ink on the %s pastel fill', (_name, fill) => {
-    expect(contrastRatio(DARK_THEME.onFill, fill), `onFill on ${fill}`).toBeGreaterThanOrEqual(AA);
+  it.each(fills(theme))('puts the theme ink on the %s fill', (_fill, fill) => {
+    expect(contrastRatio(theme.onFill, fill), `onFill on ${fill}`).toBeGreaterThanOrEqual(AA);
   });
+});
 
-  it.each(Object.entries(VERDICT))('keeps the %s verdict readable on both dark surfaces', (verdict, colour) => {
+describe('canvas verdicts', () => {
+  // The lane canvas keeps the dark palette in both page themes, so its verdict colours are checked against it.
+  it.each(Object.entries(VERDICT))('keeps the %s verdict readable on both canvas surfaces', (verdict, colour) => {
     expect(contrastRatio(colour, DARK_THEME.bg), `${verdict} on bg`).toBeGreaterThanOrEqual(AA);
     expect(contrastRatio(colour, DARK_THEME.surface), `${verdict} on surface`).toBeGreaterThanOrEqual(AA);
   });
 });
 
 describe('theme tokens', () => {
-  it('matches the exact tokens declared in src/styles.css', () => {
-    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8').toLowerCase();
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8').toLowerCase();
+
+  it('matches the exact dark tokens declared in :root', () => {
     const tokens = {
       bg: DARK_THEME.bg,
       surface: DARK_THEME.surface,
@@ -69,19 +87,58 @@ describe('theme tokens', () => {
       expect(css, `--${name}`).toContain(`--${name}: ${value.toLowerCase()}`);
   });
 
-  it('gives each instrument its own accent and keeps hands and feedback shared', () => {
-    expect(new Set(INSTRUMENTS.map(accentFor)).size).toBe(3);
-    for (const instrument of INSTRUMENTS) {
-      const palette = canvasPalette(instrument);
-      expect(palette.accent).toBe(accentFor(instrument));
-      expect(palette.handL).toBe(DARK_THEME.accentPiano);
-      expect(palette.handR).toBe(DARK_THEME.clean);
-      expect(palette.clean).toBe(DARK_THEME.clean);
-      expect(palette.onFill).toBe(DARK_THEME.onFill);
+  it('matches the exact light tokens declared under [data-theme="light"]', () => {
+    const tokens = {
+      bg: LIGHT_THEME.bg,
+      surface: LIGHT_THEME.surface,
+      raised: LIGHT_THEME.raised,
+      line: LIGHT_THEME.line,
+      outline: LIGHT_THEME.outline,
+      text: LIGHT_THEME.text,
+      muted: LIGHT_THEME.muted,
+      'accent-guitar': LIGHT_THEME.accentGuitar,
+      'accent-piano': LIGHT_THEME.accentPiano,
+      'accent-singing': LIGHT_THEME.accentSinging,
+      'feedback-clean': LIGHT_THEME.clean,
+      'feedback-close': LIGHT_THEME.close,
+      'feedback-missed': LIGHT_THEME.missed,
+      'on-fill': LIGHT_THEME.onFill,
+    };
+    expect(css).toContain("[data-theme='light']");
+    for (const [name, value] of Object.entries(tokens))
+      expect(css, `--${name}`).toContain(`--${name}: ${value.toLowerCase()}`);
+    expect(css).toContain('color-scheme: light');
+  });
+
+  it('gives both themes the same token names', () => {
+    expect(Object.keys(LIGHT_THEME).sort()).toEqual(Object.keys(DARK_THEME).sort());
+  });
+
+  it('gives each instrument its own accent in both themes', () => {
+    for (const [name, theme] of THEME_ENTRIES) {
+      expect(new Set(INSTRUMENTS.map((instrument) => accentFor(instrument, theme))).size, name).toBe(3);
+      expect(accentFor('guitar', theme)).toBe(theme.accentGuitar);
+      expect(accentFor('piano', theme)).toBe(theme.accentPiano);
+      expect(accentFor('voice', theme)).toBe(theme.accentSinging);
     }
     expect(accentFor('guitar')).toBe('#F4B393');
     expect(accentFor('piano')).toBe('#A5B4FC');
     expect(accentFor('voice')).toBe('#C4A7E7');
+    expect(accentFor('guitar', LIGHT_THEME)).toBe('#8A4B2A');
+  });
+
+  it('builds the canvas palette from whichever theme is asked for', () => {
+    for (const instrument of INSTRUMENTS) {
+      const palette = canvasPalette(instrument, LIGHT_THEME);
+      expect(palette.bg).toBe(LIGHT_THEME.bg);
+      expect(palette.surface).toBe(LIGHT_THEME.surface);
+      expect(palette.text).toBe(LIGHT_THEME.text);
+      expect(palette.accent).toBe(accentFor(instrument, LIGHT_THEME));
+      expect(palette.handL).toBe(LIGHT_THEME.accentPiano);
+      expect(palette.handR).toBe(LIGHT_THEME.clean);
+      expect(palette.onFill).toBe(LIGHT_THEME.onFill);
+    }
+    expect(canvasPalette('piano').bg).toBe(DARK_THEME.bg);
   });
 });
 

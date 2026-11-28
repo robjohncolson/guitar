@@ -33,6 +33,10 @@ main.piece[data-instrument='piano'] {
 main.piece[data-instrument='voice'] {
   --accent: var(--accent-singing);
 }
+/* The dimmed ladder fill is a light tint in the light theme so its dark ink stays readable. */
+[data-theme='light'] main.piece {
+  --dim-fill: #d9d6e2;
+}
 main.piece [hidden] {
   display: none !important;
 }
