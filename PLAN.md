@@ -87,6 +87,20 @@ Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for t
 
 ---
 
+## Owner Decisions (Robert, 2026-11-28)
+
+These replace every DECISION NEEDED block below. Do not ask again; follow them.
+
+1. **Step 4: Option A.** Foundations uses the Pieces tempo ladder (`LADDER` rungs scaled to each lesson's `maxBpm` as the unit's goal tempo, 80% clean bar, the normal support fade and mastery rules). No separate Trainer progression mode.
+2. **Step 2 / Step 9: converter now, copy later.** Step 2 builds only the pure converter from `guitar.trainer.v1` to Foundations unit progress, with fixture tests. Nothing reads or writes storage with it, and `PieceProgress.version` stays `1` in Steps 2 and 3. The one-time copy runs in **Step 9a**, just before the old page retires, through `loadVersioned` (v1 -> v2, `.backup.v1` written first, `guitar.trainer.v1` never modified or deleted).
+3. **Step 6: Option A.** Foundations is the top built-in item in the course selector (`#piece-select`), locked to Guitar while active.
+4. **Step 9: Option A.** `/` (`index.html`) becomes the single unified app; `/piece.html` becomes a static redirect to `./` that keeps the query and hash.
+5. **Step 15: Option A.** No dependency changes: keep `@tensorflow/tfjs`, use `manualChunks` only.
+
+Shared ids for Steps 2, 4, 6 and 9a: `FOUNDATIONS_ID = 'foundations'`, unit progress ids are `progressId('foundations', lesson.id)` (for example `foundations|pulse`), each Foundations unit's goal tempo is `lesson.maxBpm`, and its rungs are the standard `LADDER`.
+
+---
+
 ## Steps
 
 ### Phase 1 — Data Safety, Guardrails & Storage Migration
@@ -110,52 +124,49 @@ Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for t
   - Expected: All 743+ tests pass, zero TypeScript errors.
 - **Risk or rollback**: Low. Purely removes unintended auto-starts; revert the 4 handler changes in `src/piece/main.ts` if any smoke script expects auto-start (and update `scripts/piece-smoke.mjs` in Step 8 if it clicks `#piece-loop-start` expecting playback).
 
-#### Step 2: Add versioned migration from `guitar.trainer.v1` into `piece.trainer.v1` (v1 -> v2)
-- **DEPENDS ON STEP 4 DECISION (reviewer note)**: how a saved Trainer `Skill` (`bpm`, `support`, `clean` out of 2, `mastered`) maps onto a Pieces unit (`rung` on `LADDER`, `certified`, `learned`) depends on whether Foundations uses the unified ladder (Option A) or keeps the Trainer's BPM progression (Option B). Do not run this step until that decision is made. Also decide whether the one-time import happens now or when the Trainer page is retired (Step 9): while both pages exist, the Trainer page keeps writing `guitar.trainer.v1`, so an early copy goes stale.
-- **Goal**: Migrate existing standalone guitar-course progress (`guitar.trainer.v1`) safely into `piece.trainer.v1` using `src/storage/migrate.ts` (`loadVersioned`, `.backup.v1`, `.quarantine`), preserving every lesson's progress, history, and calibration.
+#### Step 2: Pure converter from `guitar.trainer.v1` to Foundations unit progress (no storage changes)
+- **Goal**: Build and test the one-time conversion of saved guitar-course progress into Foundations unit progress under the Pieces ladder (Owner Decision 1). It is NOT wired into loading or saving yet; Step 9a does that.
 - **Files**:
-  - `src/piece/foundations-migrate.ts` (new, pure migration module)
-  - `src/piece/progress.ts`
-  - `tests/storage-migrate.test.ts`
-  - `tests/piece-progress-persist.test.ts`
+  - `src/piece/foundations-migrate.ts` (new, pure module, no `localStorage` access)
+  - `tests/piece-foundations-migrate.test.ts` (new)
 - **Exact changes**:
-  - Define a canonical course ID constant `FOUNDATIONS_ID = 'foundations'` (course key `'foundations#guitar'` or `'foundations'`, consistent with `courseKeys()` in `src/piece/progress.ts:79`).
-  - Bump `PieceProgress['version']` to `2` in `src/piece/progress.ts` and register a `migrations: { 1: migratePieceV1ToV2 }` map in `readPieceProgress()` (`src/piece/progress.ts:277-289`) using `loadVersioned` from `src/storage/migrate.ts`.
-  - In `src/piece/foundations-migrate.ts`, write `importTrainerProgress(pieceV1, trainerRaw)` that:
-    - Reads `guitar.trainer.v1` via `readProgress(store)` (without deleting or mutating `guitar.trainer.v1`, so rolling back still works).
-    - Maps each saved `Skill` in `trainer.skills[lessonId]` to `units[progressId(FOUNDATIONS_ID, lessonId)]` (preserving `support`, `clean`, `hard`, `attempts`, `last`, `due`, `interval`, `learned: skill.mastered`, mapped `rung`, `best`, `certified`, and `days`), preserving any existing `foundations` unit if already newer.
-    - Imports `trainer.history` entries into `piece.history` (deduplicated, capped to 200) and carries over `trainer.offset` / `calibrated` / `calibrationKey` if `piece.trainer.v1` was not yet calibrated.
-  - Ensure `loadVersioned` writes `piece.trainer.v1.backup.v1` before upgrading, quarantines corrupt JSON to `piece.trainer.v1.quarantine`, and refuses to overwrite `version > 2`.
-- **Tests to add or update**:
-  - Add an old-format fixture test in `tests/storage-migrate.test.ts` with a realistic `v1` `piece.trainer.v1` + `v1` `guitar.trainer.v1` (with partial & mastered lessons, calibration, and history): assert `piece.trainer.v1.backup.v1` is written, all 13 lessons' saved fields survive, `guitar.trainer.v1` is left untouched, corrupt JSON is quarantined without overwrite, and `version: 99` stays `readOnly: true`.
-- **Done when**:
-  - Run `npm test && npm run typecheck`.
-  - Expected: All 743+ tests pass, including new v1->v2 migration & quarantine fixture tests.
-- **Risk or rollback**: Medium (touches storage schema). Rollback is safe because `loadVersioned` writes `piece.trainer.v1.backup.v1` before mutating and leaves `guitar.trainer.v1` untouched.
+  - Export `FOUNDATIONS_ID = 'foundations'` from `src/piece/foundations-migrate.ts` (Step 4 will re-export or import it from here; do not define it twice).
+  - Export `importTrainerProgress(piece: PieceProgress, trainer: Progress): PieceProgress` (types from `src/piece/progress.ts` and `src/trainer/progress.ts`; parse inputs with the existing `parsePieceProgress` / `parseProgress`). It returns a NEW object and never mutates its inputs. For each lesson in `lessons` (`src/trainer/curriculum.ts`) with a saved `Skill`:
+    - Unit id `progressId(FOUNDATIONS_ID, lesson.id)`. If that unit already exists in `piece.units`, keep the existing one (it is newer); otherwise create it from `initialUnit()` and fill:
+    - `rung`: the highest index `i` of `LADDER` (from `src/piece/curriculum.ts` or wherever it is exported) with `Math.round(LADDER[i] * lesson.maxBpm) <= skill.bpm`, or `0` if none. If `skill.mastered`, use the top rung.
+    - `learned: skill.mastered`; `certified: []` (no certificate is invented); `clean: 0` (a fresh count at the mapped rung); `support: skill.support`; `hard: skill.hard`; `attempts`, `last`, `due`, `interval` copied; `days: []`.
+    - `best`: copy only if `UnitProgress.best` has the same meaning as `Skill.best` (a BPM); read the code to check, and otherwise leave `0`. State which you chose in a code comment.
+  - History: append each `trainer.history` entry as a `PieceTake` `{ date, piece: FOUNDATIONS_ID, unit: lesson, bpm, score, trusted }` (no `clean` field), skip exact duplicates (same date, unit and bpm), keep date order, and cap to the same history length `parsePieceProgress` keeps.
+  - Calibration: if `piece.calibrated` is false and `trainer.calibrated` is true, copy `offset`, `calibrated`, `calibrationKey`; otherwise keep the Pieces values.
+  - Lessons without a saved `Skill`, and an empty or unreadable trainer record, add nothing.
+- **Tests to add or update** (`tests/piece-foundations-migrate.test.ts`), using an old-format `guitar.trainer.v1` JSON fixture with one partial lesson, one mastered lesson, calibration and history:
+  - every saved lesson maps to the expected `rung`, `learned`, `support`, `attempts`, `due`, `interval`;
+  - existing Foundations units in the Pieces record are not overwritten; other pieces' units, bests, log and weak spots are unchanged;
+  - calibration is copied only when Pieces is uncalibrated;
+  - inputs are not mutated; running it twice gives the same result as once (idempotent history);
+  - an empty / corrupt trainer string adds nothing.
+- **Done when**: `npm run verify` passes (format, all tests, build).
+- **Risk or rollback**: Low. Additive pure module; nothing calls it yet.
 
-#### Step 3: Update JSON backup export/import for v2 unified progress & legacy v1 backups
-- **Goal**: Ensure `src/storage/backup.ts` exports v2 `piece.trainer.v1`, still accepts and migrates older v1 backups containing `guitar.trainer.v1` + v1 `piece.trainer.v1`, and continues to exclude `piece.reader.v1` and `guitar.sync.v1`.
+#### Step 3: Backup export/import stays safe for the coming v2 record and legacy backups
+- **Goal**: `src/storage/backup.ts` keeps exporting and restoring `guitar.trainer.v1` and `piece.trainer.v1` exactly as today, also accepts a `piece.trainer.v1` with `version: 2` (written after Step 9a), and keeps excluding `piece.reader.v1` and `guitar.sync.v1`. No folding at restore time: after Step 9a the normal load migration folds a restored v1 record automatically.
 - **Files**:
   - `src/storage/backup.ts`
   - `tests/storage-backup.test.ts`
 - **Exact changes**:
-  - Update `readPiece()` in `src/storage/backup.ts:89-98` to accept both `version: 1` (running the v1->v2 migrator via `loadVersioned`) and `version: 2`.
-  - When restoring a backup that contains `guitar.trainer.v1` alongside (or without) `piece.trainer.v1`, fold its Foundations skills into `piece.trainer.v1` via `importTrainerProgress` during merge/replace so users moving from an older browser backup never lose guitar-course progress.
-  - Keep `BACKUP_KEYS` backward-compatible and keep `NEVER_BACKUP_KEYS = ['piece.reader.v1', 'guitar.sync.v1']` strictly enforced.
-  - Update `summaryOf()` (`src/storage/backup.ts:224-235`) to count Foundations lessons stored inside `piece.trainer.v1` as well as legacy `guitar.trainer.v1`.
-- **Tests to add or update**:
-  - Add tests in `tests/storage-backup.test.ts` for: (a) round-trip v2 export/import, (b) importing a legacy v1 backup fixture containing `guitar.trainer.v1` into a clean browser, (c) Merge vs Replace with Foundations progress, and (d) verifying `piece.reader.v1` and `guitar.sync.v1` are never exported.
-- **Done when**:
-  - Run `npm test && npm run typecheck`.
-  - Expected: All 743+ tests pass.
-- **Risk or rollback**: Low. All validation runs before writing, and `restoreBackup` already rolls back all keys on write failure.
+  - Update the piece validator (`readPiece()` around `src/storage/backup.ts:89-98`) to accept `version` 1 or 2 and reject anything else, as today.
+  - Keep `BACKUP_KEYS` and `NEVER_BACKUP_KEYS` unchanged; `guitar.trainer.v1` stays in backups.
+  - Update `summaryOf()` to also count Foundations units (`foundations|*` ids) inside `piece.trainer.v1` (none exist yet; the count is zero until Step 9a).
+- **Tests to add or update** in `tests/storage-backup.test.ts`: (a) a legacy backup fixture with v1 `piece.trainer.v1` + `guitar.trainer.v1` restores both keys unchanged (Merge and Replace); (b) a backup carrying a v2 `piece.trainer.v1` validates and restores; (c) a v3 one is refused; (d) `piece.reader.v1` and `guitar.sync.v1` are never exported.
+- **Done when**: `npm run verify` passes.
+- **Risk or rollback**: Low.
 
 ---
 
 ### Phase 2 — Fold Standalone Guitar Course into Pieces as "Foundations"
 
 #### Step 4: Build the Foundations course module (`src/piece/foundations.ts`)
-- **DECISION NEEDED** — *Progression rules for Foundations inside Pieces*:
+- **DECIDED (see Owner Decisions; Option A)** — *Progression rules for Foundations inside Pieces*:
   - **Option A (Unified ladder — recommended)**: Use Pieces' standard `LADDER` (`[0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 1]` scaled to each lesson's `maxBpm`, 80% clean bar, 2 clean takes per rung, 3-step support fade at `certify: [0.8, 1]`, 2-day mastery). Simplest, 100% single progress engine.
   - **Option B (Preserve original Trainer thresholds)**: Add an optional `foundations?: { startBpm: number; maxBpm: number }` mode to `Unit` / `advanceUnit` that keeps the original 90% clean bar, 3 clean takes per support fade (`0 -> 1 -> 2`), and `+2 / -4 BPM` step size while storing state in `piece.trainer.v1`.
 - **Goal**: Represent all 13 guitar lessons and 6 stages from `src/trainer/curriculum.ts` as a first-class Pieces `Curriculum`, `Unit[]`, and `Exercise` builder without duplicating lesson content.
@@ -198,7 +209,7 @@ Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for t
 - **Risk or rollback**: Medium (touches `src/piece/audio.ts`). Guardrail check: confirm `git diff` shows zero edits to any threshold constant in `listen.ts`, `grade.ts`, `grader.ts`, `analyze.ts`, `attack.ts`, `onset.ts`, or `calibration.ts`.
 
 #### Step 6: Mount Foundations course, 6-stage view, fret guide, fading cues, and `byEar` in Pieces
-- **DECISION NEEDED** — *How the user selects Foundations in Pieces*:
+- **DECIDED (see Owner Decisions; Option A)** — *How the user selects Foundations in Pieces*:
   - **Option A (Course picker entry — recommended)**: Add **"Guitar Foundations (13 lessons)"** as a built-in top entry in `#piece-select` (and a quick-switch pill in the top bar/drawer) that locks the instrument to Guitar, hides Piano/Accompany toggles while active, and shows the 6 Foundations stages in Journey & List views.
   - **Option B (4th Instrument toggle)**: Add a **Foundations** button next to `Piano | Guitar | Accompany` in `#piece-setup`.
 - **Goal**: Make all 13 Foundations lessons playable end-to-end inside Pieces with full visual parity: 6-string timing lane, fret guide SVG, phrase preview, theory/technique/creative prompt, fading cues (`support: 0 | 1 | 2`), "Bring back moving cues" button, and `byEar` auto-demo + hidden cues.
@@ -255,8 +266,22 @@ Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for t
   - `npm run verify` passes cleanly and Chrome smoke tests pass on Foundations.
 - **Risk or rollback**: Zero app risk (test scripts only). Do NOT proceed to Step 9 until Step 8 passes.
 
-#### Step 9: Remove the standalone Trainer page and redirect its route
-- **DECISION NEEDED** — *Canonical single-page URL and redirect direction*:
+#### Step 9a: One-time copy of guitar-course progress into Pieces (v1 -> v2)
+- **Goal**: Run the Step 2 converter once, through the versioned loader, before the old page retires (Owner Decision 2).
+- **Files**:
+  - `src/piece/progress.ts`
+  - `src/storage/backup.ts` (only if the version constant needs sharing)
+  - `tests/storage-migrate.test.ts` and/or `tests/piece-progress-persist.test.ts`
+- **Exact changes**:
+  - Set `PieceProgress['version']` to `2`; make `parsePieceProgress` accept version 2 (and still read version 1 values the same way).
+  - In `readPieceProgress()`, call `loadVersioned` with `currentVersion: 2` and `migrations: { 1: (v1) => importTrainerProgress(v1, parseProgress(store.getItem('guitar.trainer.v1'))) }`, reading `guitar.trainer.v1` from the same store. Never write, move or delete `guitar.trainer.v1`.
+  - `loadVersioned` must write `piece.trainer.v1.backup.v1` before the upgrade, quarantine unreadable JSON, and leave `version > 2` read-only.
+- **Tests**: old-format fixture (v1 `piece.trainer.v1` + v1 `guitar.trainer.v1`): after load, the record is version 2, `.backup.v1` holds the original string, Foundations units and history are present, `guitar.trainer.v1` is byte-for-byte unchanged, a second load does not import again, corrupt JSON is quarantined, `version: 99` stays read-only, and a missing `guitar.trainer.v1` still migrates cleanly.
+- **Done when**: `npm run verify` passes.
+- **Risk or rollback**: Medium. One-way for older builds (they read v2 as read-only); `.backup.v1` keeps the original.
+
+#### Step 9: Remove the standalone Trainer page and redirect its route (after Step 9a; Owner Decision 4 = Option A)
+- **DECIDED (see Owner Decisions; Option A)** — *Canonical single-page URL and redirect direction*:
   - **Option A (Promote unified app to `/` — recommended)**: Make `index.html` load `src/entries/piece.ts` (the unified Pieces + Foundations app), replace `piece.html` with a static redirect in `public/piece.html` forwarding to `./` (preserving query/hash), and remove the second Rollup entry from `vite.config.ts`. Visitors to `/` land directly in Clean Take with no redirect hop.
   - **Option B (Keep `/piece.html`, redirect `/`)**: Keep `piece.html` as the unified app, replace `index.html` with a lightweight static redirect to `./piece.html?course=foundations` (following `public/play.html`), and remove `trainer` from `vite.config.ts` Rollup inputs.
 - **Goal**: End with one app page, redirect the retired route cleanly on both Vercel and GitHub Pages (`base: './'`), and keep all 743+ tests passing.
@@ -380,7 +405,7 @@ Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for t
 - **Risk or rollback**: Low. Dynamic `import()` returns the exact same mount functions; guard against double-mounting if `<details>` toggles rapidly.
 
 #### Step 15: Isolate CREPE / TensorFlow.js chunking and verify zero TFJS load on Piano
-- **DECISION NEEDED** — *TensorFlow.js dependency scope*:
+- **DECIDED (see Owner Decisions; Option A)** — *TensorFlow.js dependency scope*:
   - **Option A (Zero dependency changes — recommended first)**: Keep `@tensorflow/tfjs` in `package.json`, add explicit `manualChunks` in `vite.config.ts` so `@tensorflow/tfjs` + `src/audio/crepe.ts` + `src/audio/ear.ts` always emit into a dedicated async `crepe-ear` chunk, and verify `prefetchEar()` (`src/piece/main.ts:3031`) never fetches it when `instrument === 'piano'`.
   - **Option B (Modular TFJS packages — requires owner approval + `npm install`)**: Replace `@tensorflow/tfjs` with `@tensorflow/tfjs-core`, `@tensorflow/tfjs-layers`, `@tensorflow/tfjs-backend-webgl`, and `@tensorflow/tfjs-backend-cpu` in `package.json` and update `src/audio/crepe.ts:1` imports, dropping unused `tfjs-converter` and `tfjs-data` (~30–40% smaller CREPE chunk).
 - **Goal**: Guarantee that CREPE and TensorFlow.js are strictly lazy-loaded only for pitch-checked guitar steps (including Foundations) and never downloaded or parsed during Piano sessions.
