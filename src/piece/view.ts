@@ -36,6 +36,12 @@ const ICON_PEN =
 const ICON_RING =
   '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="#3a493c" stroke-width="3"/><circle id="piece-today-ring" cx="10" cy="10" r="7.5" fill="none" stroke="#c8d8a7" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 10 10)"/></svg>';
 
+/**
+ * Repeat takes may start the next take by itself only when input is Keyboard · MIDI. A microphone take is never opened
+ * by a timer: it always waits for the learner's own Start practice press.
+ */
+export const canAutoRepeat = (usingKeys: boolean): boolean => usingKeys;
+
 export function pieceShell(): void {
   document.querySelector('#app')!.innerHTML = `<main class="trainer piece">
     ${siteNav('piece')}
@@ -57,7 +63,7 @@ export function pieceShell(): void {
       <div class="dock">
         <div id="piece-notice" class="notice" hidden><span class="notice-dot" aria-hidden="true"></span><p id="piece-feedback" class="coach"></p><button id="piece-notice-action" type="button" hidden></button></div>
         <div id="piece-spot-banner" class="spot-banner" hidden><span id="piece-spot-text"></span> <button id="piece-spot-back" data-choice="back">Back to the step</button></div>
-        <div id="piece-loop-bars" class="loop-bars" hidden><button id="piece-loop-open" type="button" class="link-btn" aria-expanded="false" aria-controls="piece-loop-form">Loop bars</button><div id="piece-loop-form" class="loop-form" role="group" aria-label="Loop a bar range" hidden><label class="inline-check">From bar <select id="piece-loop-from"></select></label><label class="inline-check">to bar <select id="piece-loop-to"></select></label><label class="inline-check"><input id="piece-loop-repeat" type="checkbox"> Repeat takes</label><button id="piece-loop-start" type="button">Loop</button><button id="piece-loop-stop" type="button" class="loop-stop" hidden>Stop loop</button></div></div>
+        <div id="piece-loop-bars" class="loop-bars" hidden><button id="piece-loop-open" type="button" class="link-btn" aria-expanded="false" aria-controls="piece-loop-form">Loop bars</button><div id="piece-loop-form" class="loop-form" role="group" aria-label="Loop a bar range" hidden><label class="inline-check">From bar <select id="piece-loop-from"></select></label><label class="inline-check">to bar <select id="piece-loop-to"></select></label><label class="inline-check"><input id="piece-loop-repeat" type="checkbox"> <span id="piece-loop-repeat-text">Repeat takes</span></label><button id="piece-loop-start" type="button">Set loop</button><button id="piece-loop-stop" type="button" class="loop-stop" hidden>Stop loop</button></div></div>
         <div id="piece-next-take" class="next-take"><span class="loop-label">Next take</span><div class="next-body" role="status" aria-atomic="true"><p id="piece-next-text" class="next-text"></p><p id="piece-next-muted" class="next-muted"></p></div><button id="piece-next-action" type="button" class="next-action" hidden></button></div>
         <div class="trainer-actions"><button id="piece-start" class="primary">Start practice</button><button id="piece-stop" class="stop" hidden>Stop · Esc</button><div class="act-more"><button id="piece-demo">Hear it</button><button id="piece-wait" hidden title="The notes stop until you play them. Only the keys are checked, not timing.">Wait for me</button><button id="piece-next-stage" type="button" hidden>Next in today's plan</button><button id="piece-place" class="link-btn" hidden></button></div><p class="act-keys" aria-hidden="true">Space start practice · Esc stop everything</p></div>
         <div id="piece-result" class="result-card" hidden><div id="piece-score" class="take-score"></div><p id="piece-fix" class="take-fix"></p>

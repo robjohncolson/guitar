@@ -38,6 +38,7 @@ import { pieceMap } from './map';
 import { bestKey, compareTake, keyStats, pruneBests, tightness, timingSummary } from './bests';
 import { PieceAudio, type PieceTake } from './audio';
 import {
+  canAutoRepeat,
   celebrate,
   chordBox,
   clearMoment,
@@ -290,6 +291,11 @@ const say = (source: NoticeSource, detail?: NoticeDetail) => {
     noticeFrom = source;
   }
 };
+/** A one-sentence status that is not a take result (e.g. a weak spot that is loaded): Start practice or leaving the spot clears it. */
+const showStatus = (text: string) => {
+  notice = { text, warn: false };
+  noticeFrom = undefined;
+};
 /** Clears a NOTICE that only described something now stopped (a loop, a calibration, a Wait for me run). */
 const dropStale = () => {
   if (noticeFrom === 'loop' || noticeFrom === 'calibrating' || noticeFrom === 'wait-start') notice = undefined;
@@ -355,6 +361,12 @@ const usingKeys = () => inputPrefs.keys && instrument === 'piano';
 const timed = (take?: PieceTake) => Boolean(take?.presses) || progress.calibrated;
 function applyInput(): void {
   const keys = usingKeys();
+  // A timer must never open the microphone: leaving Keyboard · MIDI turns Repeat takes off.
+  if (!canAutoRepeat(keys) && autoRepeat) {
+    autoRepeat = false;
+    clearRepeat();
+    el<HTMLInputElement>('piece-loop-repeat').checked = false;
+  }
   audio.input = keys ? 'keys' : 'mic';
   keyInput.enabled = keys;
   if (!keys) {
@@ -1550,14 +1562,15 @@ function clearRepeat(): void {
     repeatTimer = undefined;
   }
 }
-/** Loop bars with Repeat takes: a spot pass leads straight into the next, stopping when two come out clean. */
+/** Loop bars with Repeat takes: a spot pass leads straight into the next, stopping when two come out clean. Keyboard · MIDI only: a timer never opens the microphone. */
 function scheduleRepeat(): void {
   clearRepeat();
   const id = spot?.id;
-  if (!autoRepeat || !id) return;
+  if (!autoRepeat || !id || !canAutoRepeat(usingKeys())) return;
   repeatTimer = window.setTimeout(() => {
     repeatTimer = undefined;
-    if (spot?.id === id && !active() && choice === 'pass') void start('practice');
+    if (autoRepeat && canAutoRepeat(usingKeys()) && spot?.id === id && !active() && choice === 'pass')
+      void start('practice');
   }, 1000);
 }
 /** The Loop bars control: any A–B range of the step, by play-order position, with an optional repeat. */
@@ -1589,12 +1602,14 @@ function paintRange(running: boolean): void {
   el<HTMLInputElement>('piece-loop-repeat').checked = autoRepeat;
   el('piece-loop-start').hidden = Boolean(spot);
   el('piece-loop-stop').hidden = !spot;
+  const repeats = canAutoRepeat(usingKeys());
+  text('piece-loop-repeat-text', repeats ? 'Repeat takes' : 'Repeat takes · Keyboard · MIDI only');
   disable('piece-loop-open', running);
   disable('piece-loop-from', running || Boolean(spot));
   disable('piece-loop-to', running || Boolean(spot));
   disable('piece-loop-start', running);
   disable('piece-loop-stop', running);
-  disable('piece-loop-repeat', running || Boolean(spot));
+  disable('piece-loop-repeat', running || Boolean(spot) || !repeats);
 }
 function enterSpot(pick: { from: number; to: number; lead: boolean }, hands: Hand[], bpm: number): void {
   const id = spotId(unit.id, pick.from, pick.to, hands);
@@ -1617,6 +1632,7 @@ function leaveSpot(): void {
   choice = undefined;
   offer = undefined;
   manualBpm = undefined;
+  notice = undefined;
   if (!pending) el('piece-result').hidden = true;
   exercise = stepExercise();
   el<HTMLInputElement>('piece-bpm').value = String(bpmNow());
@@ -1629,7 +1645,6 @@ function choose(what: string): void {
   if (what === 'back') {
     if (!spot) return;
     leaveSpot();
-    void start('practice');
     return;
   }
   if (what === 'next') {
@@ -1690,8 +1705,12 @@ el('piece-loop-open').onclick = () => {
   el('piece-loop-open').setAttribute('aria-expanded', String(rangeOpen));
 };
 el<HTMLInputElement>('piece-loop-repeat').onchange = () => {
-  autoRepeat = el<HTMLInputElement>('piece-loop-repeat').checked;
-  if (!autoRepeat) clearRepeat();
+  const box = el<HTMLInputElement>('piece-loop-repeat');
+  autoRepeat = box.checked && canAutoRepeat(usingKeys());
+  if (!autoRepeat) {
+    box.checked = false;
+    clearRepeat();
+  }
 };
 el('piece-loop-start').onclick = () => {
   if (!unit || active()) return;
@@ -1700,9 +1719,10 @@ el('piece-loop-start').onclick = () => {
     from = Math.min(a, b),
     to = Math.max(a, b);
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to >= unit.bars.length) return;
+  const bars = barsText(unit.bars.slice(from, to + 1).map((i) => score.bars[i].number));
   clearRepeat();
   enterSpot({ from, to, lead: false }, unit.hands, rungBpm(unit, current()));
-  void start('practice');
+  showStatus(`Loop set for ${bars}. Press Start practice when ready.`);
 };
 el('piece-loop-stop').onclick = () => {
   if (active()) return;
@@ -1907,8 +1927,9 @@ el('today-list').onclick = (event) => {
     selectUnit(b.dataset.unit!);
     const [from, to] = (b.dataset.weak ?? '').split('-').map(Number);
     if (Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from && to < unit.bars.length) {
+      const bars = barsText(unit.bars.slice(from, to + 1).map((i) => score.bars[i].number));
       enterSpot({ from, to, lead: false }, unit.hands, rungBpm(unit, current()));
-      void start('practice');
+      showStatus(`Weak spot loaded (${bars}). Press Start practice when ready.`);
     }
   }
 };
