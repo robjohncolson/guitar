@@ -12,6 +12,8 @@ export interface ScoreNote {
   voice: string;
   /** Printed or authored fingering, 1 (thumb) to 5. */
   finger?: number;
+  /** A syllable from a user-supplied `W:` lyric line, sung on this melody note's onset. */
+  lyric?: string;
 }
 export interface Harmony {
   tick: number;

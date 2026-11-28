@@ -141,6 +141,49 @@ it('unrolls a plain repeat, a pickup and D.C. al Fine', () => {
   expect(compile(dc).score!.playOrder).toEqual([0, 1, 2, 0, 1]);
 });
 
+it('attaches optional W: lyrics to right-hand melody onsets, holding with _ and breaking with -', () => {
+  const text = head('sounding', '0') + '== 1\nrh: c5:4 d5:4 e5:4 g5:4\nlh: R\nW: Hel- lo _ world\n';
+  const { score, diagnostics } = compile(text);
+  expect(diagnostics).toEqual([]);
+  const lyrics = (bar: number) =>
+    score!.notes.filter((n) => n.bar === bar && n.hand === 'R').map((n) => n.lyric ?? null);
+  expect(lyrics(0)).toEqual(['Hel-', 'lo', null, 'world']);
+  // The same syllables reach a practice take, on both the notes and their events.
+  const take = fromBars(score!, [0], ['R'], 'x', 'x');
+  expect(take.events.map((e) => e.lyric ?? null)).toEqual(['Hel-', 'lo', null, 'world']);
+  expect(take.events.map((e) => e.notes[0].lyric ?? null)).toEqual(['Hel-', 'lo', null, 'world']);
+});
+
+it('puts a lyric on the melody note of a chord and warns about syllable mismatches', () => {
+  const chord = compile(head('sounding', '0', '2/4') + '== 1\nrh: <c4 e4 g4>:2\nlh: R\nW: word\n').score!;
+  expect(
+    chord.notes.filter((n) => n.bar === 0 && n.hand === 'R').map((n) => [noteName(n.midi), n.lyric ?? null]),
+  ).toEqual([
+    ['C4', null],
+    ['E4', null],
+    ['G4', 'word'],
+  ]);
+  const excess = compile(head('sounding', '0', '2/4') + '== 1\nrh: c4:2\nlh: R\nW: one two\n');
+  expect(excess.diagnostics.map((d) => d.message)).toEqual([
+    'Lyrics in bar 1: more syllables (2) than right-hand melody onsets (1); the extra syllables were ignored.',
+  ]);
+  expect(excess.score!.notes.find((n) => n.hand === 'R')!.lyric).toBe('one');
+  const missing = compile(head('sounding', '0', '2/4') + '== 1\nrh: c4:4 d4:4\nlh: R\nW: one\n');
+  expect(missing.diagnostics.map((d) => d.message)).toEqual([
+    'Lyrics in bar 1: fewer syllables (1) than right-hand melody onsets (2); the later notes have no syllable.',
+  ]);
+  const leading = compile(head('sounding', '0', '2/4') + '== 1\nrh: c4:4 d4:4\nlh: R\nW: _ one\n');
+  expect(leading.diagnostics.map((d) => d.message)).toEqual(['A _ in bar 1 has no syllable before it to hold.']);
+  const outside = compile(head('sounding', '0') + 'W: words\n== 1\nrh: c4:1\nlh: R\n');
+  expect(outside.diagnostics[0].message).toContain('goes inside a bar');
+});
+
+it('leaves pieces without W: lines unchanged, including the Gymnopédie pack', () => {
+  const { score, diagnostics } = compile(gymnopedie);
+  expect(diagnostics).toEqual([]);
+  expect(score!.notes.every((n) => n.lyric === undefined)).toBe(true);
+});
+
 it('ships only packs that may be shared, each compiling cleanly', () => {
   const packs = import.meta.glob('../src/piece/packs/*.piece.txt', {
     query: '?raw',

@@ -15,6 +15,8 @@ export interface XNote {
   accent?: boolean;
   /** A second layer this pluck also serves: a folded melody that is already a chord tone. */
   also?: Hand;
+  /** A user-supplied lyric syllable sung on this melody note. */
+  lyric?: string;
 }
 export interface XEvent {
   beat: number;
@@ -23,6 +25,8 @@ export interface XEvent {
   grade: 'pitch' | 'onset' | 'none';
   strum?: 'D' | 'U';
   label?: string;
+  /** The syllable carried by the highest note of this event, when the piece has user-supplied lyrics. */
+  lyric?: string;
 }
 export interface Exercise {
   id: string;
@@ -43,6 +47,13 @@ export interface Exercise {
   lessonId?: string;
 }
 
+/** The syllable the highest-pitched note of an event carries, if the piece has user-supplied lyrics. */
+function lyricOf(notes: XNote[]): string | undefined {
+  let best: XNote | undefined;
+  for (const note of notes) if (note.lyric !== undefined && (!best || note.midi > best.midi)) best = note;
+  return best?.lyric;
+}
+
 /** Group simultaneous notes into events; a chord is one attack. */
 export function toEvents(notes: (XNote & { beat: number })[], grade: XEvent['grade'] = 'pitch'): XEvent[] {
   const map = new Map<number, XEvent>();
@@ -54,7 +65,11 @@ export function toEvents(notes: (XNote & { beat: number })[], grade: XEvent['gra
   }
   return [...map.values()]
     .sort((a, b) => a.beat - b.beat)
-    .map((e) => ({ ...e, notes: e.notes.sort((a, b) => a.midi - b.midi) }));
+    .map((e) => {
+      const notes = e.notes.sort((a, b) => a.midi - b.midi),
+        lyric = lyricOf(notes);
+      return lyric === undefined ? { ...e, notes } : { ...e, notes, lyric };
+    });
 }
 
 /** When a note sounds and for how long, in beats from the take's start: swung bars delay their off-beat eighths. */
@@ -76,7 +91,13 @@ export function fromBars(score: Score, bars: number[], hands: Hand[], id: string
     for (const h of bar.harmony) chords.push({ beat: offset + h.tick / score.ppq, symbol: h.symbol });
     for (const n of score.notes)
       if (n.bar === index && hands.includes(n.hand))
-        notes.push({ ...timing(score, n, offset), midi: n.midi, hand: n.hand, finger: n.finger });
+        notes.push({
+          ...timing(score, n, offset),
+          midi: n.midi,
+          hand: n.hand,
+          finger: n.finger,
+          ...(n.lyric === undefined ? {} : { lyric: n.lyric }),
+        });
     offset += bar.ticks / score.ppq;
   }
   for (const n of notes) n.dur = Math.min(n.dur, offset - n.beat);
@@ -137,6 +158,7 @@ export function chordExercise(score: Score, bars: number[], id: string, title: s
         midi: n.midi,
         hand: n.hand,
         finger: n.finger,
+        ...(n.lyric === undefined ? {} : { lyric: n.lyric }),
       });
     }
     offset += beatsPerBar;
@@ -186,7 +208,11 @@ export function sliceExercise(
     const notes = e.notes.filter(keep).map((n) => (hands.includes(n.hand) ? n : { ...n, hand: n.also!, also: n.hand }));
     if (!notes.length) return [];
     const grade: XEvent['grade'] = e.grade === 'none' ? 'none' : notes.length === 1 ? 'pitch' : 'onset';
-    return [{ ...e, beat: shift(e.beat), notes, grade: e.strum ? e.grade : grade }];
+    const sliced: XEvent = { ...e, beat: shift(e.beat), notes, grade: e.strum ? e.grade : grade },
+      lyric = lyricOf(notes);
+    if (lyric === undefined) delete sliced.lyric;
+    else sliced.lyric = lyric;
+    return [sliced];
   });
   const bars = ex.bars
     .filter((b) => b.beat >= start - 1e-6 && b.beat < end - 1e-6)

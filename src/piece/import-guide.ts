@@ -29,6 +29,7 @@ export const TOKENS = {
   barRest: 'R',
   finger: 'e4-2:4',
   fingerChord: '<c4-1 e4-3 g4-5>:2',
+  lyricLine: 'W: la- la _ la',
   tuplet: '3:2{ c5:8 d5:8 e5:8 }',
   grace: 'g{ d5:16 } c5:4',
   hand: 'lh[R]: c4:1',
@@ -191,7 +192,7 @@ export function importGuide(reading: Reading): string {
 - Long pieces: chat answers get cut off, so send a piece longer than about 40 bars in parts of at most about 40 bars. The first answer holds the header lines (with every section line) and the first bars; each later answer holds only the next bars, starting where the last one stopped. Each answer is one code block. End each part with one sentence naming the bars still to come; I will ask for the next part.
 - When you are unsure of something, still write your best reading and add a comment line just before that bar: ${code(t.unsure)}
 - ${code('%')} starts a comment to the end of the line. Do not use ${code('%')} anywhere else.
-- Leave out what the format has no place for: dynamics, slurs, articulation, pedal, lyrics, trills, fermatas and arpeggio signs (write the main notes).
+- Leave out what the format has no place for: dynamics, slurs, articulation, pedal, trills, fermatas and arpeggio signs (write the main notes).
 
 ## Header lines (first, one per line, before the first bar)
 
@@ -223,6 +224,7 @@ Each bar starts with a line ${code('== N')}, N being the printed bar number (cou
 - Chord: ${code(t.chord)}, one duration for all. Tie one note: ${code(t.chordTieOne)}; tie all: ${code(t.chordTieAll)}.
 - Rest ${code(t.rest)}; invisible space ${code(t.spacer)} (silent time with no printed rest); whole-bar rest ${code(t.barRest)}.
 - Fingering 1 to 5 after the octave (optional): ${code(t.finger)}, ${code(t.fingerChord)}.
+- Lyrics: ${code(t.lyricLine)}, a syllable per right-hand onset; _ holds.
 - Tuplet: ${code(t.tuplet)} (three eighths in the time of two). Any ratio works (5:4, 7:4, 9:8), nested too. Keep the spaces around the braces.
 - Grace notes: ${code(t.grace)} (they take no time and are not played; the duration inside is required but ignored).
 

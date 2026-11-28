@@ -138,7 +138,12 @@ export function compile(source: string): Compiled {
     order = 0,
     swing = false;
   let current:
-    | { bar: ScoreBar; partial: boolean; lines: { voice: string; hand?: string; text: string; line: number }[] }
+    | {
+        bar: ScoreBar;
+        partial: boolean;
+        lines: { voice: string; hand?: string; text: string; line: number }[];
+        words?: { text: string; line: number };
+      }
     | undefined;
 
   const finishBar = () => {
@@ -384,6 +389,40 @@ export function compile(source: string): Compiled {
         );
       open.set(item.voice, next);
     }
+    const words = current.words;
+    if (words) {
+      // One syllable per right-hand melody onset: at a simultaneous onset the highest right-hand note sings.
+      const melody = new Map<number, ScoreNote>();
+      for (const note of notes)
+        if (note.bar === bar.index && note.hand === 'R') {
+          const highest = melody.get(note.tick);
+          if (!highest || note.midi > highest.midi) melody.set(note.tick, note);
+        }
+      const onsets = [...melody.values()].sort((a, b) => a.tick - b.tick),
+        syllables = words.text.split(/\s+/).filter(Boolean);
+      if (!onsets.length) warn(words.line, `Lyrics in bar ${bar.number} have no right-hand melody notes to attach to.`);
+      else if (syllables.length > onsets.length)
+        warn(
+          words.line,
+          `Lyrics in bar ${bar.number}: more syllables (${syllables.length}) than right-hand melody onsets (${onsets.length}); the extra syllables were ignored.`,
+        );
+      else if (syllables.length < onsets.length)
+        warn(
+          words.line,
+          `Lyrics in bar ${bar.number}: fewer syllables (${syllables.length}) than right-hand melody onsets (${onsets.length}); the later notes have no syllable.`,
+        );
+      let previous: string | undefined;
+      for (let i = 0; i < Math.min(syllables.length, onsets.length); i++) {
+        const syllable = syllables[i];
+        // _ holds the syllable already being sung: the repeat note gets no new syllable of its own.
+        if (syllable === '_') {
+          if (previous === undefined) warn(words.line, `A _ in bar ${bar.number} has no syllable before it to hold.`);
+          continue;
+        }
+        previous = syllable;
+        onsets[i].lyric = syllable;
+      }
+    }
     current = undefined;
   };
 
@@ -472,7 +511,10 @@ export function compile(source: string): Compiled {
     }
     const [, name, handOverride, value] = field;
     if (current) {
-      if (name === 'harmony') {
+      if (name === 'W' && !voices.has('W')) {
+        if (current.words) warn(lineNumber, 'Only one W: lyric line is read per bar; this one was ignored.');
+        else current.words = { text: value, line: lineNumber };
+      } else if (name === 'harmony') {
         for (const part of value.split(/\s+/).filter(Boolean)) {
           const [symbol, at] = part.split('@');
           current.bar.harmony.push({ tick: Math.round((Number(at ?? 0) || 0) * PPQ), symbol } as Harmony);
@@ -480,6 +522,10 @@ export function compile(source: string): Compiled {
       } else if (name === 'mark')
         current.bar.marks = [...(current.bar.marks ?? []), ...value.split(/\s+/).filter(Boolean)];
       else current.lines.push({ voice: name, hand: handOverride?.toUpperCase(), text: value, line: lineNumber });
+      continue;
+    }
+    if (name === 'W' && !voices.has('W')) {
+      error(lineNumber, 'The W: lyric line goes inside a bar, after its "== N" line.');
       continue;
     }
     if (body) {
