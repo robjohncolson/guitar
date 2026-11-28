@@ -126,21 +126,22 @@ describe('one Clean Take page', () => {
     expect(nav).not.toContain('<a ');
   });
 
-  it('keeps the legacy test-only modules out of the shipped import graph', () => {
+  it('retires the legacy trainer modules and keeps the remaining test-only helper out of the shipped graph', () => {
     const shipped = reachableFrom(resolve(root, 'src/entries/piece.ts'));
     // Sanity check: the walk really reaches the app, so a broken resolver cannot pass by finding nothing.
     for (const file of ['src/piece/main.ts', 'src/piece/audio.ts', 'src/trainer/curriculum.ts'])
       expect(shipped.has(resolve(root, file)), file).toBe(true);
-    // These modules stay only for the legacy tests; none may enter `dist/`.
+    // The unshipped legacy trainer modules are gone for good.
     for (const file of [
       'src/audio/synth.ts',
       'src/trainer/audio.ts',
       'src/trainer/evidence.ts',
       'src/trainer/session.ts',
       'src/trainer/result.ts',
-      'src/piece/midi.ts',
     ])
-      expect(shipped.has(resolve(root, file)), file).toBe(false);
+      expect(exists(file), file).toBe(false);
+    // `src/piece/midi.ts` stays for the notation test but must never enter `dist/`.
+    expect(shipped.has(resolve(root, 'src/piece/midi.ts'))).toBe(false);
   });
 
   it('loads TensorFlow.js only when a take asks for the pitch ear, so a piano boot downloads none of it', () => {
