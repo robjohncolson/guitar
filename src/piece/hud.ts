@@ -114,16 +114,29 @@ export interface MetricsView {
   piano: boolean;
   /** Foundations `rests`: the share of damped releases held for their written length. Omitted or null: no chip. */
   articulation?: number | null;
+  /** Singing: the median distance from the target pitch in cents, positive sharp, negative flat. */
+  centsError?: number;
+  /**
+   * Singing: the share of the steady time sung in tune, 0–1, or null when no note could be held. Omitted for every
+   * non-singing take; its presence is what tells this line to show the singing chips.
+   */
+  hold?: number | null;
 }
 /**
  * The take details' metrics line: the on-time share (its number counts up during the reveal), the notes and, when the
- * lesson checks them, the releases. An unscored take shows no percentage at all, only that it was not scored.
+ * lesson checks them, the releases. A singing take adds its cents accuracy and, when a note could be held, its hold
+ * share. An unscored take shows no percentage at all, only that it was not scored.
  */
 export function metricsHtml(v: MetricsView): string {
   if (!v.trusted) return '<span>Not scored</span>';
   const final = floorPct(v.timing),
-    releases = v.articulation == null ? '' : `<span><strong>${floorPct(v.articulation)}%</strong> releases</span>`;
-  return `<span><strong id="piece-count" aria-hidden="true">${final}%</strong><span class="sr-only">${final}%</span> on time${v.timed ? '' : ' · estimate'}</span>${v.pitch === null ? `<span>${v.piano ? 'Notes mostly unchecked' : 'Timing only'}</span>` : `<span><strong>${floorPct(v.pitch)}%</strong> ${v.keys ? 'right keys' : 'notes heard right'}</span>`}${releases}`;
+    releases = v.articulation == null ? '' : `<span><strong>${floorPct(v.articulation)}%</strong> releases</span>`,
+    cents =
+      v.hold === undefined || v.centsError === undefined
+        ? ''
+        : `<span><strong>±${Math.round(Math.abs(v.centsError))}¢</strong> pitch</span>`,
+    held = v.hold == null ? '' : `<span><strong>${floorPct(v.hold)}%</strong> held</span>`;
+  return `<span><strong id="piece-count" aria-hidden="true">${final}%</strong><span class="sr-only">${final}%</span> on time${v.timed ? '' : ' · estimate'}</span>${v.pitch === null ? `<span>${v.piano ? 'Notes mostly unchecked' : 'Timing only'}</span>` : `<span><strong>${floorPct(v.pitch)}%</strong> ${v.keys ? 'right keys' : 'notes heard right'}</span>`}${releases}${cents}${held}`;
 }
 
 const SEAL =

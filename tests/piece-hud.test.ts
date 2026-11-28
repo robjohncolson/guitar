@@ -392,6 +392,24 @@ it('adds a releases chip only when the lesson checked the damped releases', () =
   expect(metricsHtml({ ...v, trusted: false, articulation: 0.75 })).toBe('<span>Not scored</span>');
 });
 
+it('adds the cents and hold chips of a singing take, and nothing on a take without them', () => {
+  const v: MetricsView = { trusted: true, timing: 0.876, pitch: 0.92, keys: false, timed: true, piano: false };
+  const sung = (centsError?: number, hold?: number | null) => metricsHtml({ ...v, centsError, hold });
+  expect(sung(-14, 0.75)).toContain('<span><strong>±14¢</strong> pitch</span>');
+  expect(sung(-14, 0.75)).toContain('<span><strong>75%</strong> held</span>');
+  expect(sung(14.4, 0)).toContain('<span><strong>±14¢</strong> pitch</span>');
+  expect(sung(14.4, 0)).toContain('<span><strong>0%</strong> held</span>');
+  expect(sung(0, 1)).toContain('<span><strong>±0¢</strong> pitch</span>');
+  expect(sung(0, 1)).toContain('<span><strong>100%</strong> held</span>');
+  // A hold that could not be measured leaves only the cents chip; a non-singing take shows neither.
+  expect(sung(-20, null)).toContain('<span><strong>±20¢</strong> pitch</span>');
+  expect(sung(-20, null)).not.toContain('held');
+  for (const html of [metricsHtml(v), metricsHtml({ ...v, centsError: -20 }), metricsHtml({ ...v, hold: 0.8 })])
+    expect(html).not.toContain('pitch</span>');
+  // An unscored take never grows a chip.
+  expect(metricsHtml({ ...v, trusted: false, centsError: -14, hold: 0.75 })).toBe('<span>Not scored</span>');
+});
+
 it('lists a step with its stars and, once learned, a seal that a due review puts a clock on', () => {
   const html = starsHtml({ stars: 2, learned: false, due: false });
   expect(html).toBe(

@@ -227,6 +227,15 @@ export function laneResized(): boolean {
   resized = false;
   return r;
 }
+/** A lane's drawing size: its measured CSS width and the height the page chose (or the old fixed size). */
+export function laneSize(canvas: HTMLCanvasElement): { w: number; h: number } {
+  const w = Math.max(280, Math.round(widthOf(canvas)));
+  return { w, h: laneTall ?? (w < 600 ? 300 : 440) };
+}
+/** A lane canvas at `height`, cleared and grounded in the stage's dark colour, with its 2D context ready. */
+export function laneContext(canvas: HTMLCanvasElement, height: number): CanvasRenderingContext2D {
+  return prepare(canvas, height);
+}
 function prepare(canvas: HTMLCanvasElement, height: number): CanvasRenderingContext2D {
   const w = Math.max(280, Math.round(widthOf(canvas))),
     dpr = Math.min(2, devicePixelRatio || 1);

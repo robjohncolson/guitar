@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { chordBox, handColour, laneResized, setLaneHeight } from '../src/piece/view';
+import { voiceSpan, voiceY } from '../src/piece/voice-lane';
 import type { Exercise } from '../src/piece/exercise';
 
 it('draws a chord box with the nut, open strings and finger numbers', () => {
@@ -64,4 +65,41 @@ it('reports a lane resize once, and only when the height changes', () => {
   setLaneHeight(90);
   expect(laneResized()).toBe(true);
   expect(laneResized()).toBe(false);
+});
+
+const voiceExercise = (midis: number[]): Exercise => ({
+  id: 'voice',
+  title: 'Voice',
+  instrument: 'voice',
+  beatsPerBar: 4,
+  beats: 4,
+  keySig: 0,
+  events: midis.map((midi, i) => ({ beat: i, grade: 'pitch' as const, notes: [{ midi, hand: 'R' as const, dur: 1 }] })),
+  bars: [{ beat: 0, number: 1 }],
+  chords: [],
+});
+
+it('maps the vocal lane from a pitch span padded by three semitones', () => {
+  const ex = voiceExercise([60, 72]),
+    span = voiceSpan(ex);
+  expect(span).toEqual({ low: 57, high: 75 });
+  // The span's low end sits on the lane's bottom line and its high end on the top line.
+  expect(voiceY(57, span, 20, 220)).toBeCloseTo(220, 6);
+  expect(voiceY(75, span, 20, 220)).toBeCloseTo(20, 6);
+  expect(voiceY(66, span, 20, 220)).toBeCloseTo(120, 6);
+  // Higher pitches are drawn higher up the lane.
+  expect(voiceY(72, span, 20, 220)).toBeLessThan(voiceY(60, span, 20, 220));
+  // A transposed exercise carries a matching span.
+  expect(voiceSpan(voiceExercise([48, 53]))).toEqual({ low: 45, high: 56 });
+});
+
+it('keeps a vocal lane with no notes usable and puts a single pitch in its middle', () => {
+  const empty = voiceExercise([]),
+    emptySpan = voiceSpan(empty);
+  expect(emptySpan).toEqual({ low: 57, high: 63 });
+  expect(voiceY(60, emptySpan, 10, 210)).toBeCloseTo(110, 6);
+  const one = voiceExercise([64]),
+    oneSpan = voiceSpan(one);
+  expect(oneSpan).toEqual({ low: 61, high: 67 });
+  expect(voiceY(64, oneSpan, 0, 60)).toBeCloseTo(30, 6);
 });
