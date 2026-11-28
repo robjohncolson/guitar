@@ -1,6 +1,6 @@
 import { isBlack, noteName } from './score';
 import type { Exercise } from './exercise';
-import type { PiecePlan } from './plan';
+import type { PieceKind, PiecePlan } from './plan';
 import type { KeyLive, PieceGrade } from './grade';
 import { fretList, type Shape } from './guitar';
 import { cueMidi, openStrings, type Lesson } from '../trainer/curriculum';
@@ -44,16 +44,25 @@ const ICON_RING =
  */
 export const canAutoRepeat = (usingKeys: boolean): boolean => usingKeys;
 
+/**
+ * What a finished take asks of the page: a creative answer is free play, kept to hear back but never scored or counted;
+ * a scored take has a result; anything else is not answered here.
+ */
+export function takeAction(take: { kind: PieceKind; result?: unknown }): 'free' | 'scored' | 'none' {
+  if (take.kind === 'creative') return 'free';
+  return take.result ? 'scored' : 'none';
+}
+
 export function pieceShell(): void {
   document.querySelector('#app')!.innerHTML = `<main class="trainer piece">
     ${siteNav('piece')}
     <header class="trainer-header topbar"><button id="piece-menu" type="button" class="icon-btn" aria-label="Open menu" aria-haspopup="dialog">${ICON_MENU}</button><div class="brand"><h1 id="piece-title">Learn a piece</h1><span id="piece-composer" class="composer"></span></div><button id="piece-today-chip" type="button" class="chip" aria-haspopup="dialog">${ICON_RING}<span id="piece-today-long" class="long"></span><span id="piece-today-short" class="short"></span></button><button id="piece-status-chip" type="button" class="chip status-chip" aria-haspopup="dialog"><span class="dot" aria-hidden="true"></span><span id="piece-status-long" class="long"></span><span id="piece-status-short" class="short"></span></button></header>
     <section class="lesson-card stage" aria-labelledby="unit-title">
       <div class="hud">
-        <div class="hud-passage"><span id="unit-stage" class="eyebrow"></span><div class="passage-row"><h2 id="unit-title"></h2><span id="unit-stars" class="unit-stars"></span><details id="piece-about-step" class="about-step"><summary aria-label="About this step">${ICON_INFO}</summary><div class="about-body"><p id="unit-goal"></p><p id="unit-why" class="unit-why"></p><p id="unit-technique" class="unit-technique" hidden></p><div id="unit-phrase" class="phrase-preview" aria-label="Phrase notes"></div><div id="lane-help"></div><p id="piece-about-muted" class="about-muted"></p></div></details></div><p id="unit-caption" class="unit-caption"></p></div>
+        <div class="hud-passage"><span id="unit-stage" class="eyebrow"></span><div class="passage-row"><h2 id="unit-title"></h2><span id="unit-stars" class="unit-stars"></span><details id="piece-about-step" class="about-step"><summary aria-label="About this step">${ICON_INFO}</summary><div class="about-body"><p id="unit-goal"></p><p id="unit-why" class="unit-why"></p><p id="unit-technique" class="unit-technique" hidden></p><p id="unit-create" class="unit-technique" hidden></p><div id="unit-phrase" class="phrase-preview" aria-label="Phrase notes"></div><div id="lane-help"></div><p id="piece-about-muted" class="about-muted"></p></div></details></div><p id="unit-caption" class="unit-caption"></p></div>
         <div class="hud-tempo" id="piece-tempo">
           <div class="readout"><span id="piece-bpm-num" class="bpm-num"></span><div class="bpm-side"><div class="side-row"><span class="bpm-unit">BPM</span><span id="piece-free-tag" class="free-tag" hidden>free</span><button id="piece-free-open" type="button" class="icon-btn pencil" aria-label="Free tempo" aria-expanded="false" aria-controls="piece-free">${ICON_PEN}</button></div><p class="goal-row"><span id="piece-tempo-help"></span><span id="piece-goal-sub" class="goal-sub"></span></p></div>
-            <div id="piece-free" class="free-pop" role="group" aria-label="Free tempo" hidden><div class="stepper"><button id="piece-bpm-down" type="button" aria-label="Slower">−</button><input id="piece-bpm" type="number" min="20" max="240" step="1" inputmode="numeric" aria-label="Tempo in BPM" aria-describedby="piece-free-line piece-bpm-error"><button id="piece-bpm-up" type="button" aria-label="Faster">+</button></div><p id="piece-free-line">Free tempo: takes here do not move the ladder</p><p id="piece-bpm-error" class="free-error"></p><button id="piece-free-back" type="button" class="free-back" hidden></button><button id="piece-free-done" type="button" class="free-done">Done</button></div>
+            <div id="piece-free" class="free-pop" role="group" aria-label="Free tempo" hidden><div class="stepper"><button id="piece-bpm-down" type="button" aria-label="Slower">−</button><input id="piece-bpm" type="number" min="20" max="240" step="1" inputmode="numeric" aria-label="Tempo in BPM" aria-describedby="piece-free-line piece-bpm-error"><button id="piece-bpm-up" type="button" aria-label="Faster">+</button></div><p id="piece-free-line">Free tempo: takes here do not move the ladder</p><p id="piece-bpm-error" class="free-error"></p><button id="piece-tap" type="button" class="free-done">Tap tempo</button><p id="piece-tap-help">Tap the tempo four times, or press T while stopped.</p><button id="piece-free-back" type="button" class="free-back" hidden></button><button id="piece-free-done" type="button" class="free-done">Done</button></div>
           </div>
           <div id="piece-pips"></div>
         </div>
@@ -67,7 +76,7 @@ export function pieceShell(): void {
         <div id="piece-spot-banner" class="spot-banner" hidden><span id="piece-spot-text"></span> <button id="piece-spot-back" data-choice="back">Back to the step</button></div>
         <div id="piece-loop-bars" class="loop-bars" hidden><button id="piece-loop-open" type="button" class="link-btn" aria-expanded="false" aria-controls="piece-loop-form">Loop bars</button><div id="piece-loop-form" class="loop-form" role="group" aria-label="Loop a bar range" hidden><label class="inline-check">From bar <select id="piece-loop-from"></select></label><label class="inline-check">to bar <select id="piece-loop-to"></select></label><label class="inline-check"><input id="piece-loop-repeat" type="checkbox"> <span id="piece-loop-repeat-text">Repeat takes</span></label><button id="piece-loop-start" type="button">Set loop</button><button id="piece-loop-stop" type="button" class="loop-stop" hidden>Stop loop</button></div></div>
         <div id="piece-next-take" class="next-take"><span class="loop-label">Next take</span><div class="next-body" role="status" aria-atomic="true"><p id="piece-next-text" class="next-text"></p><p id="piece-next-muted" class="next-muted"></p></div><button id="piece-next-action" type="button" class="next-action" hidden></button></div>
-        <div class="trainer-actions"><button id="piece-start" class="primary">Start practice</button><button id="piece-stop" class="stop" hidden>Stop · Esc</button><div class="act-more"><button id="piece-demo">Hear it</button><button id="piece-wait" hidden title="The notes stop until you play them. Only the keys are checked, not timing.">Wait for me</button><button id="piece-next-stage" type="button" hidden>Next in today's plan</button><button id="piece-place" class="link-btn" hidden></button></div><p class="act-keys" aria-hidden="true">Space start practice · Esc stop everything</p></div>
+        <div class="trainer-actions"><button id="piece-start" class="primary">Start practice</button><button id="piece-stop" class="stop" hidden>Stop · Esc</button><div class="act-more"><button id="piece-demo">Hear it</button><button id="piece-create" type="button" hidden>Make it yours</button><button id="piece-wait" hidden title="The notes stop until you play them. Only the keys are checked, not timing.">Wait for me</button><button id="piece-next-stage" type="button" hidden>Next in today's plan</button><button id="piece-place" class="link-btn" hidden></button></div><p class="act-keys" aria-hidden="true">Space start practice · Esc stop everything</p></div>
         <div id="piece-result" class="result-card" hidden><div id="piece-score" class="take-score"></div><p id="piece-fix" class="take-fix"></p>
           <div class="answer"><p id="piece-comfort-ask" class="comfort-ask">How did that feel?</p><div class="comfort-actions"><button id="piece-comfortable" aria-describedby="piece-comfortable-note"><kbd>↑</kbd> Felt comfortable</button><button id="piece-struggling" aria-describedby="piece-struggling-note"><kbd>↓</kbd> Needs more room</button><p id="piece-comfortable-note" class="comfort-note"></p><p id="piece-struggling-note" class="comfort-note"></p></div></div>
           <div class="card-secondary"><button id="piece-card-hear" type="button" class="link-btn">Hear this take</button><button id="piece-card-demo" type="button" class="link-btn">Hear it</button><button id="piece-card-wait" type="button" class="link-btn" hidden>Wait for me</button><button id="piece-card-review" type="button" class="link-btn" aria-haspopup="dialog">Review take</button></div>
@@ -89,10 +98,12 @@ export function pieceShell(): void {
       <details id="piece-settings"><summary>Sound &amp; timing <span id="piece-setup-hint"></span></summary>
         <div class="trainer-status"><span id="piece-mic">Mic off</span><span id="piece-model"></span><span id="piece-calibration">Timing not calibrated</span><span id="piece-verified"></span></div>
         <p>Use headphones so the click and the app's notes stay out of the microphone. Put the laptop on the piano's music desk or a chair beside it, mic facing the strings, the same place every time.</p>
+        <div id="piece-tuner" class="tuner" hidden><span>Open strings · reference tones</span><div id="string-tones" role="group" aria-label="Open-string reference tones"></div></div>
         <label>Goal tempo for this piece <input id="piece-goal" type="number" min="30" max="200" step="1"> <span id="piece-goal-help" class="muted"></span></label>
         <label>Input processing <select id="piece-output"><option value="headphones">Headphones · clean input</option><option value="speakers">Speakers · echo cancellation</option></select></label>
         <label>Demo &amp; take volume <input id="piece-volume" type="range" min="0" max="1" step=".01" value=".5"><output id="piece-volume-value">50%</output></label>
         <label><input id="piece-click" type="checkbox" checked> Metronome during practice</label>
+        <label><input id="piece-first-demo" type="checkbox" checked> Demonstrate a new lesson before my first take</label>
         <label>Timing leniency <select id="piece-leniency"><option value="tight">Tight · about 85 ms</option><option value="standard">Standard · about 130 ms</option><option value="relaxed">Relaxed · about 210 ms</option><option value="loose">Loose · about 290 ms</option></select> <span class="muted">how far from the beat a note still counts as on time</span></label>
         <label>Piano sound <select id="piece-piano"><option value="grand">Grand piano</option><option value="simple">Simple</option></select> <span id="piece-piano-status" class="muted" role="status"></span></label>
         <label>Key feedback <select id="piece-effects"><option value="lively">Lively</option><option value="calm">Calm</option></select> <span id="piece-effects-help" class="muted"></span></label>

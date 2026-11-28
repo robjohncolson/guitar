@@ -568,6 +568,14 @@ export class PieceAudio {
       long = Math.min(6, Math.max(0.15, length));
     if (!(this.grand() && this.sampler!.play(midi, now, long, 0.5))) this.voice.play(midi, now, long, 0.5);
   }
+  /** A reference tone for tuning, through the guitar voice only: the microphone is never opened and nothing is graded. */
+  async reference(midi: number, length = 1): Promise<void> {
+    this.context = await enableContext(this.context);
+    this.voice ??= new PieceVoice(this.context);
+    this.voice.volume = this.volume;
+    const at = this.context.currentTime + outputDelay(this.context) + 0.05;
+    this.voice.play(midi, at, Math.min(6, Math.max(0.2, length)), 0.6, 'guitar');
+  }
   keyUp(midi: number): void {
     this.held.delete(midi);
     const open =

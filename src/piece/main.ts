@@ -42,7 +42,7 @@ import {
   FOUNDATIONS_TITLE,
   foundationsExercise,
 } from './foundations';
-import { lessons } from '../trainer/curriculum';
+import { lessons, openStrings } from '../trainer/curriculum';
 import { bestKey, compareTake, keyStats, pruneBests, tightness, timingSummary } from './bests';
 import { PieceAudio, type PieceTake } from './audio';
 import {
@@ -62,6 +62,7 @@ import {
   pieceShell,
   setLaneHeight,
   showMoment,
+  takeAction,
 } from './view';
 import { KeyInput, keyLabels, layoutFor, reaches } from './keys';
 import { noteKey, WaitRun } from './wait';
@@ -78,6 +79,7 @@ import {
   type PieceGrade,
 } from './grade';
 import { noteName, type Hand, type Score } from './score';
+import { TapTempo } from '../audio/tap-tempo';
 import {
   barsText,
   fasterBpm,
@@ -327,6 +329,7 @@ const inputPrefs = (() => {
       piano: v.piano === 'simple' ? ('simple' as const) : ('grand' as const),
       guitar: v.guitar === 'accompany' ? ('accompany' as const) : ('piece' as const),
       leniency: (v.leniency in LENIENCY ? v.leniency : 'relaxed') as Leniency,
+      firstDemo: v.firstDemo !== false,
     };
   } catch {
     return {
@@ -336,6 +339,7 @@ const inputPrefs = (() => {
       piano: 'grand' as const,
       guitar: 'piece' as const,
       leniency: 'relaxed' as Leniency,
+      firstDemo: true,
     };
   }
 })();
@@ -788,6 +792,12 @@ function selectUnit(id: string): void {
   const lesson = foundationLesson(unit);
   el('unit-technique').textContent = lesson?.technique ?? '';
   el('unit-technique').hidden = !lesson;
+  el('unit-create').textContent = lesson?.create ? `Make it yours: ${lesson.create}` : '';
+  el('unit-create').hidden = !lesson;
+  el('piece-create').hidden = !lesson;
+  el('piece-create').title = lesson?.create ?? '';
+  el('piece-create').textContent = 'Make it yours';
+  el('piece-tuner').hidden = instrument !== 'guitar';
   el('unit-phrase').innerHTML = lesson ? phrasePreview(lesson) : '';
   el('unit-phrase').hidden = !lesson;
   el('unit-shapes').innerHTML = lesson
@@ -1008,7 +1018,7 @@ function otherPart(): XEvent[] {
     .events;
 }
 /** place: a placement take aimed at that tempo step. */
-async function start(kind: 'practice' | 'demo', place?: number): Promise<void> {
+async function start(kind: 'practice' | 'demo' | 'creative', place?: number): Promise<void> {
   clearRepeat();
   if (
     place !== undefined &&
@@ -1022,7 +1032,7 @@ async function start(kind: 'practice' | 'demo', place?: number): Promise<void> {
   endReveal();
   endMoment(false);
   // A finished take is kept until it is answered (NEXT TAKE says so); hearing the demo meanwhile does not drop it.
-  if (pending && kind === 'practice' && unit.kind !== 'listen') {
+  if (pending && kind !== 'demo' && unit.kind !== 'listen') {
     el(defaultComfort() ? 'piece-comfortable' : 'piece-struggling').focus();
     return;
   }
@@ -1033,7 +1043,7 @@ async function start(kind: 'practice' | 'demo', place?: number): Promise<void> {
   player.pause();
   el('piece-session').hidden = true;
   resetLive();
-  if (kind === 'practice') {
+  if (kind !== 'demo') {
     pending = undefined;
     choice = undefined;
     offer = undefined;
@@ -1054,7 +1064,7 @@ async function start(kind: 'practice' | 'demo', place?: number): Promise<void> {
     !spot &&
     place === undefined &&
     kind === 'practice' &&
-    (Boolean(exercise.byEar) || (!heard.has(unit.id) && !unit.sameAs && exercise.beats <= 24));
+    (Boolean(exercise.byEar) || (inputPrefs.firstDemo && !heard.has(unit.id) && !unit.sameAs && exercise.beats <= 24));
   const { mine, auto } = kind === 'practice' ? reachSplit(exercise) : { mine: exercise, auto: [] };
   autoKeys = new Set(auto.flatMap((e) => e.notes.map((n) => noteKey(e.beat, n.midi))));
   if (kind === 'practice') placing = place;
@@ -1064,7 +1074,7 @@ async function start(kind: 'practice' | 'demo', place?: number): Promise<void> {
     spot ? spot.id : unit.id,
     place !== undefined ? rungBpm(unit, { ...current(), rung: place }) : bpmNow(),
     kind,
-    spot || place !== undefined ? 0 : current().support,
+    spot || place !== undefined || kind === 'creative' ? 0 : current().support,
     progress.offset,
     demonstrate,
     kind === 'practice' ? [...otherPart(), ...auto] : [],
@@ -1187,6 +1197,21 @@ audio.onTake = (take) => {
   take.calibrated = timed(take);
   const place = placing;
   placing = undefined;
+  // A creative answer is free play: it is kept to hear back, but it earns nothing, costs nothing and shows no score.
+  if (takeAction(take) === 'free') {
+    showTake(take);
+    el('piece-result').hidden = true;
+    el('piece-take-status').textContent = '';
+    focusAnswer = false;
+    el('piece-review-note').textContent = 'Free play: this take is not scored. Listen back, loop it and play along.';
+    lastTake = 'Free play · nothing here is scored';
+    const create = foundationLesson(unit)?.create;
+    showStatus(
+      `${create ? `Make it yours: ${create} ` : ''}Your take is saved to hear back. Start practice or Make it yours again when you like.`,
+    );
+    openDrawer('piece-last', el('piece-create'));
+    return;
+  }
   // The day log counts every take and its seconds; clean takes are added only when the answer confirms one.
   progress.log = logDay(progress.log, Date.now(), { takes: 1, seconds: played });
   showTake(take);
@@ -1970,6 +1995,30 @@ el<HTMLInputElement>('piece-midi-sound').onchange = () => {
 el('piece-demo').onclick = () => {
   void start('demo');
 };
+el('piece-create').onclick = () => {
+  void start('creative');
+};
+// Open-string reference tones: the guitar voice only, so the microphone never opens and nothing is graded.
+const pitchClass = (midi: number) => noteName(midi).replace(/\d+$/, '');
+el('string-tones').innerHTML = [...openStrings]
+  .reverse()
+  .map(
+    (midi, i) =>
+      `<button type="button" data-tone="${midi}" aria-label="String ${6 - i}, open ${pitchClass(midi)}">${6 - i} · ${pitchClass(midi)}</button>`,
+  )
+  .join('');
+el('string-tones').onclick = (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLElement>('[data-tone]');
+  if (!button || active()) return;
+  const midi = Number(button.dataset.tone);
+  void audio.reference(midi).catch((e) => (audio.error = String(e)));
+  showStatus(`Reference ${pitchClass(midi)} · string ${openStrings.indexOf(midi) + 1}. Match the open string by ear.`);
+};
+el<HTMLInputElement>('piece-first-demo').checked = inputPrefs.firstDemo;
+el<HTMLInputElement>('piece-first-demo').onchange = () => {
+  inputPrefs.firstDemo = el<HTMLInputElement>('piece-first-demo').checked;
+  saveInput();
+};
 el('piece-listen').onclick = () => {
   if (isFoundations()) return;
   const piece = pieceCourse(),
@@ -2191,14 +2240,36 @@ for (const [id, section] of [
 ] as const)
   el(id).onclick = () => openDrawer(section, el(id));
 /** The free-tempo box under the pencil: the BPM input with a stepper, and the way back to the step's own tempo. */
-function openFree(): void {
+let taps = new TapTempo();
+function openFree(focus = true): void {
   if (active() || !freePop.hidden) return;
+  taps = new TapTempo();
   freePop.hidden = false;
   el('piece-free-open').setAttribute('aria-expanded', 'true');
   keyInput.releaseAll();
   const input = el<HTMLInputElement>('piece-bpm');
-  input.focus();
-  input.select();
+  el('piece-tap-help').textContent = 'Tap the tempo four times, or press T while stopped.';
+  if (focus) {
+    input.focus();
+    input.select();
+  }
+}
+/**
+ * Tap tempo: four or more steady taps set the free tempo exactly as typing it does. It never starts a take, and the
+ * first tap opens the free-tempo box (without moving keyboard focus into its number field).
+ */
+function tapTempo(): void {
+  if (active()) return;
+  if (freePop.hidden) openFree(false);
+  const bpm = taps.tap(performance.now() / 1000);
+  if (bpm === null) {
+    el('piece-tap-help').textContent = `Keep tapping: ${taps.taps.length} of 4.`;
+    return;
+  }
+  const input = el<HTMLInputElement>('piece-bpm');
+  input.value = String(Math.round(bpm));
+  input.dispatchEvent(new Event('input'));
+  el('piece-tap-help').textContent = `About ${Math.round(bpm)} BPM. Tap again to settle it.`;
 }
 function closeFree(focus: boolean): void {
   if (freePop.hidden) return;
@@ -2222,6 +2293,7 @@ el('piece-free-open').onclick = () => {
   else closeFree(true);
 };
 el('piece-free-done').onclick = () => closeFree(true);
+el('piece-tap').onclick = tapTempo;
 freePop.addEventListener('focusout', (event) => {
   const to = event.relatedTarget as Node | null;
   if (to && !freePop.contains(to) && to !== el('piece-free-open')) closeFree(false);
@@ -2629,6 +2701,23 @@ window.addEventListener('keydown', (event) => {
   ) {
     event.preventDefault();
     void start('practice');
+    return;
+  }
+  // T taps the free tempo only while stopped; Space keeps its own Start practice contract.
+  if (
+    event.code === 'KeyT' &&
+    // T is a note key in the Keyboard · MIDI rows, so tap tempo by key is for microphone input only.
+    !usingKeys() &&
+    !event.repeat &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !target?.closest('input, select, textarea, a, button, summary, audio, [contenteditable=true]') &&
+    !active() &&
+    !choice
+  ) {
+    event.preventDefault();
+    tapTempo();
   }
 });
 document.addEventListener('visibilitychange', () => {
@@ -2714,6 +2803,8 @@ function paint(): void {
     'piece-wait',
     'piece-bpm',
     'piece-menu',
+    'piece-create',
+    'piece-tap',
     'piece-today-chip',
     'piece-status-chip',
     'piece-free-open',
@@ -2931,7 +3022,7 @@ function paint(): void {
           : now < plan.playAt
             ? `Count in · ${Math.min(plan.beatsPerBar, Math.max(1, Math.ceil((plan.playAt - now) / plan.period)))}`
             : now < plan.end
-              ? `Play · bar ${barAt(exercise, (now - plan.playAt) / plan.period).number}`
+              ? `${plan.kind === 'creative' ? 'Make it yours' : 'Play'} · bar ${barAt(exercise, (now - plan.playAt) / plan.period).number}`
               : 'Listening to the ending…';
   }
   const clock = performance.now(),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { LADDER } from '../src/piece/curriculum';
 import {
   buildFoundationsCurriculum,
@@ -9,6 +10,8 @@ import {
 import { cueMidi, lessons, stages, type Lesson } from '../src/trainer/curriculum';
 import { gradeFoundationsLesson } from '../src/piece/grade';
 import { planExercise } from '../src/piece/plan';
+import { canPlace, initialUnit } from '../src/piece/progress';
+import { takeAction } from '../src/piece/view';
 
 const curriculum = buildFoundationsCurriculum();
 const unitOf = (id: string) => curriculum.units.find((unit) => unit.id === id)!;
@@ -206,5 +209,34 @@ describe('Foundations grading', () => {
     );
     expect(interrupted.trusted).toBe(false);
     expect(interrupted.reason).toMatch(/interrupted/);
+  });
+});
+
+describe('“Make it yours” free takes and the starting-point check', () => {
+  it('keeps a creative take as free play: shown to hear back, never scored or saved as progress', () => {
+    expect(takeAction({ kind: 'creative' })).toBe('free');
+    // Even a stray result can never turn a creative answer into a scored take.
+    expect(takeAction({ kind: 'creative', result: { score: 1 } })).toBe('free');
+    expect(takeAction({ kind: 'practice', result: { score: 1 } })).toBe('scored');
+    expect(takeAction({ kind: 'practice' })).toBe('none');
+
+    const source = readFileSync(new URL('../src/piece/main.ts', import.meta.url), 'utf8'),
+      a = source.indexOf("if (takeAction(take) === 'free')"),
+      b = source.indexOf('progress.log = logDay', a);
+    expect(a, 'the free-take branch is in main.ts').toBeGreaterThan(-1);
+    expect(b, 'the day log follows it').toBeGreaterThan(a);
+    const block = source.slice(a, b);
+    expect(block).toMatch(/showTake\(take\)/);
+    expect(block).toMatch(/el\('piece-result'\)\.hidden = true/);
+    expect(block).toMatch(/openDrawer\('piece-last'/);
+    // No progress write, no score card and no comfort answer in the free-take path.
+    expect(block).not.toMatch(/progress\.|persist\(\)|hidden = false|comfort/);
+  });
+
+  it('offers the starting-point check on every fresh Foundations lesson, never after it is learned', () => {
+    for (const unit of curriculum.units) {
+      expect(canPlace(unit, initialUnit(), unit.rungs.length - 1), unit.id).toBe(true);
+      expect(canPlace(unit, { ...initialUnit(), learned: true }, unit.rungs.length - 1), unit.id).toBe(false);
+    }
   });
 });
