@@ -2,6 +2,19 @@
    names the secondary sheets still read, so they migrate without a rewrite. */
 main.piece {
   --accent: var(--accent-guitar);
+  /* Type scale: one set of sizes for the top bar, the stage, the HUD, the card and the drawer. */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
+  /* Spacing scale: the same breathing room between the same parts at every width. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --tap: 44px;
   --card: var(--surface);
   --ink: var(--text);
   --lime: var(--accent);
@@ -23,9 +36,20 @@ main.piece[data-instrument='voice'] {
 main.piece [hidden] {
   display: none !important;
 }
+/* No title, caption or card child may push the page sideways, at any width. */
+main.piece .result-card > *,
+main.piece .score-head > *,
+main.piece .hud-passage,
+main.piece .next-take {
+  min-width: 0;
+  max-width: 100%;
+}
+main.piece :is(.comfort-ask, .score-why, .score-split, .score-rule, .comfort-note) {
+  overflow-wrap: anywhere;
+}
 
 main.piece .eyebrow {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -54,7 +78,7 @@ main.piece .unit-caption:empty {
 main.piece #lane-help {
   padding: 0;
   background: none;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 main.piece #lane-help:empty {
@@ -69,20 +93,20 @@ main.piece .hud-tempo :where(span) {
   text-align: left;
 }
 main.piece .free-tag {
-  padding: 1px 10px;
+  padding: 1px var(--sp-3);
   border: 1px solid var(--amber);
   border-radius: 12px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--amber);
 }
 main.piece #piece-tempo-help {
   display: inline-block;
-  padding: 3px 12px;
+  padding: 3px var(--sp-3);
   border: 1px solid color-mix(in srgb, var(--feedback-close) 50%, transparent);
   border-radius: 12px;
   background: color-mix(in srgb, var(--feedback-close) 8%, transparent);
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1.35;
   color: var(--gold);
@@ -117,12 +141,12 @@ main.piece .rung {
   align-items: center;
   justify-content: center;
   min-width: 36px;
-  height: 44px;
+  height: var(--tap);
   padding: 0;
   border: 1px solid var(--outline);
   border-radius: 12px;
   background: transparent;
-  font-size: 16px;
+  font-size: var(--fs-base);
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -139,7 +163,7 @@ main.piece .rung.now {
   border: 2px solid var(--lime);
   background: var(--raised);
   box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 25%, transparent);
-  font-size: 18px;
+  font-size: var(--fs-lg);
   font-weight: 700;
   color: var(--lime);
 }
@@ -196,7 +220,7 @@ main.piece .gem {
   position: absolute;
   top: -8px;
   right: -4px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1;
   color: var(--gold);
   text-shadow:
@@ -212,14 +236,14 @@ main.piece .pip-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--sp-1) var(--sp-3);
   min-height: 26px;
-  margin-top: 8px;
+  margin-top: var(--sp-2);
 }
 main.piece .pip-group {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 main.piece .pip {
   display: inline-grid;
@@ -247,11 +271,11 @@ main.piece .pip-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 main.piece .pip-caption {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.3;
   color: var(--muted);
 }
@@ -289,13 +313,13 @@ main.piece .next-take {
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 3px;
-  padding: 10px 14px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--raised);
 }
 main.piece .loop-label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -303,14 +327,14 @@ main.piece .loop-label {
 }
 main.piece .next-text {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-lg);
   line-height: 1.4;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 main.piece .next-muted {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -320,13 +344,13 @@ main.piece .next-muted:empty {
   display: none;
 }
 main.piece .next-action {
-  min-height: 44px;
+  min-height: var(--tap);
   margin-top: 6px;
-  padding: 0 16px;
+  padding: 0 var(--sp-4);
   border: 1px solid var(--outline);
   border-radius: 12px;
   background: var(--card);
-  font-size: 15px;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--ink);
 }
@@ -338,11 +362,11 @@ main.piece .last-take {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
-  padding: 7px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--raised);
-  font-size: 14px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -365,7 +389,7 @@ main.piece .score-head:not(.scored) {
 }
 main.piece .score-num {
   display: block;
-  font-size: 24px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   line-height: 1.2;
   color: var(--amber);
@@ -378,7 +402,7 @@ main.piece .score-head.scored .score-num {
 }
 main.piece .score-why {
   margin: 2px 0 0;
-  font-size: 15px;
+  font-size: var(--fs-base);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -389,7 +413,7 @@ main.piece .score-meta {
 }
 main.piece .score-label {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
   color: var(--muted);
 }
@@ -399,7 +423,7 @@ main.piece .score-est {
 }
 main.piece .score-split {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-base);
   line-height: 1.35;
 }
 main.piece .lower {
@@ -412,7 +436,7 @@ main.piece .lower {
 main.piece .score-bar {
   position: relative;
   height: 11px;
-  margin-top: 10px;
+  margin-top: var(--sp-3);
   border-radius: 6px;
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--outline);
@@ -441,7 +465,7 @@ main.piece .score-ticks {
   position: relative;
   height: 18px;
   margin-top: 5px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 18px;
   color: var(--muted);
 }
@@ -453,38 +477,38 @@ main.piece .score-ticks span {
 }
 main.piece .score-rule {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--gold);
   text-align: right;
 }
 main.piece .comfort-ask {
-  margin: 14px 0 8px;
-  font-size: 16px;
+  margin: var(--sp-3) 0 var(--sp-2);
+  font-size: var(--fs-base);
   font-weight: 600;
   line-height: 1.35;
   color: var(--ink);
 }
 main.piece .comfort-default {
   margin-left: 6px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--muted);
 }
 main.piece #piece-result .comfort-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 10px;
-  margin: 0 0 10px;
+  gap: var(--sp-2) var(--sp-3);
+  margin: 0 0 var(--sp-3);
 }
 main.piece #piece-result .comfort-actions button {
   width: 100%;
   min-height: 48px;
-  padding: 6px 8px;
+  padding: 6px var(--sp-2);
   border: 1px solid var(--outline);
   border-radius: 12px;
   background: var(--raised);
-  font-size: 15px;
+  font-size: var(--fs-base);
   font-weight: 600;
   line-height: 1.25;
   color: var(--ink);
@@ -504,15 +528,15 @@ main.piece #piece-result .comfort-actions button.primary:hover:not(:disabled) {
 }
 main.piece .comfort-actions kbd {
   padding: 1px 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   border-radius: 4px;
 }
 main.piece .kbd-or {
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 main.piece .comfort-note {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -520,17 +544,17 @@ main.piece .comfort-note {
 
 /* The take's fine print: closed under the score and the comfort answer, so the card opens calm. */
 main.piece .result-details {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   padding-top: 2px;
   border-top: 1px solid var(--line);
 }
 main.piece .result-details > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: var(--sp-2);
+  min-height: var(--tap);
   padding: 2px 0;
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1.3;
   color: var(--muted);
@@ -561,7 +585,7 @@ main.piece .result-details[open] > summary::marker {
 
 @media (min-width: 701px) {
   main.piece .next-text {
-    font-size: 19px;
+    font-size: calc(var(--fs-lg) + 1px);
   }
   main.piece .score-head.scored .score-num {
     font-size: 36px;
@@ -701,7 +725,7 @@ main.piece:not(.calm) .take-stars.filling .star.on:not(.later) {
 }
 main.piece .score-run {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 @media (max-width: 420px) {

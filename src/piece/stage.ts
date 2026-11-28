@@ -30,12 +30,20 @@ export const overlayOpen = (drawer: boolean, popover: boolean) => drawer || popo
 /** Whether a key may act on the page: while an overlay is open only Escape does (it stops everything and closes it). */
 export const keyAllowed = (open: boolean, code: string) => !open || code === 'Escape';
 
+/** The compact one-tap instrument bar above the HUD: three 44 px pills with 2 px above and below. */
+export const STAGE_INST_BAR = 48;
+/** Phone chrome above and below the lane: top bar, instrument bar, HUD and the sticky block. */
+const PHONE_CHROME = 500;
+/** Laptop chrome above and below the lane: top bar, instrument bar, HUD and the actions. */
+const DESKTOP_CHROME = 360;
+
 /**
  * The lane's height. Phones: clamp(180, 100dvh − 500, 300), and no taller than the room above the sticky block; after a
  * take, while its card is open, 160. Desktop: min(440, 100vh − 360), no taller than the room above Start, never under
- * 300 (250 while a result card or NOTICE shows). laneTop: the lane's top on the page; below: on phones the sticky
- * block's height, on desktop the distance from the lane's bottom to the bottom of Start (or the answer buttons).
- * running: on a phone, while something plays the HUD folds away and the lane takes all the room there is.
+ * 300 (250 while a result card or NOTICE shows). laneTop: the lane's top on the page (it includes STAGE_INST_BAR, the
+ * top bar and the HUD), so the bar is budgeted once; below: on phones the sticky block's height, on desktop the
+ * distance from the lane's bottom to the bottom of Start (or the answer buttons). running: on a phone, while
+ * something plays the HUD folds away and the lane takes all the room there is.
  */
 export function laneHeight(v: {
   phone: boolean;
@@ -50,9 +58,9 @@ export function laneHeight(v: {
   if (v.phone) {
     if (v.running) return Math.max(180, fit);
     if (v.card) return 160;
-    return Math.max(180, Math.min(300, v.vh - 500, fit));
+    return Math.max(180, Math.min(300, v.vh - PHONE_CHROME, fit));
   }
-  return Math.max(v.card || v.notice ? 250 : 300, Math.min(440, v.vh - 360, fit));
+  return Math.max(v.card || v.notice ? 250 : 300, Math.min(440, v.vh - DESKTOP_CHROME, fit));
 }
 
 /** "Next in today's plan" shows on stage once the step is finished: certified at its top, learned, or just placed. */

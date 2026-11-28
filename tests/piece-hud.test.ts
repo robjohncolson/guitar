@@ -498,7 +498,7 @@ it('keeps the take details behind one calm disclosure line', () => {
   const css = readFileSync(new URL('../src/piece/hud.css', import.meta.url), 'utf8'),
     view = readFileSync(new URL('../src/piece/view.ts', import.meta.url), 'utf8');
   expect(css).toMatch(/\.result-details\s*\{[^}]*border-top:\s*1px solid var\(--line\)/);
-  expect(css).toMatch(/\.result-details > summary\s*\{[^}]*min-height:\s*44px/);
+  expect(css).toMatch(/\.result-details > summary\s*\{[^}]*min-height:\s*var\(--tap\)/);
   expect(view).toContain('<details id="piece-details-disclosure" class="result-details">');
   expect(view).toContain('<summary>See timing &amp; note details</summary>');
   expect(toneErrors(['<summary>See timing &amp; note details</summary>'])).toEqual([]);

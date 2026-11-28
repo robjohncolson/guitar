@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { keyAllowed, laneHeight, overlayOpen, statusChip, stepFinished, todayChip } from '../src/piece/stage';
+import {
+  keyAllowed,
+  laneHeight,
+  overlayOpen,
+  STAGE_INST_BAR,
+  statusChip,
+  stepFinished,
+  todayChip,
+} from '../src/piece/stage';
 import { contrastRatio, pieceMarkup, settingVisible, VERDICT } from '../src/piece/view';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -337,6 +345,122 @@ describe('lane height', () => {
   );
 });
 
+describe('layout at phone and laptop viewports', () => {
+  /** The phone's measured lane top: top bar, the compact instrument bar, and the idle HUD. */
+  const phoneTop = 52 + STAGE_INST_BAR + 160,
+    phoneBelow = 177,
+    phone = (vh: number, extra: { card?: boolean; running?: boolean; laneTop?: number; below?: number } = {}) =>
+      laneHeight({
+        phone: true,
+        vh,
+        laneTop: extra.laneTop ?? phoneTop,
+        below: extra.below ?? phoneBelow,
+        card: extra.card ?? false,
+        notice: false,
+        running: extra.running,
+      });
+
+  it('budgets the compact instrument bar inside the measured lane top', () => {
+    expect(STAGE_INST_BAR).toBe(48);
+    // Three 44 px pills and 2 px above and below: the bar the CSS renders.
+    expect(44 + 2 + 2).toBe(STAGE_INST_BAR);
+  });
+
+  it.each([
+    [360, 640],
+    [390, 844],
+    [430, 932],
+  ])('%i×%i keeps the idle lane on the screen', (w, vh) => {
+    const h = phone(vh);
+    expect(w).toBeGreaterThanOrEqual(360);
+    expect(h).toBeGreaterThanOrEqual(180);
+    expect(h).toBeLessThanOrEqual(300);
+    expect(phoneTop + h + phoneBelow).toBeLessThanOrEqual(vh);
+  });
+
+  it.each([
+    [360, 640],
+    [390, 844],
+    [430, 932],
+  ])('%i×%i lets the lane take the room while something plays', (w, vh) => {
+    // While running the HUD folds away: only the top bar and the instrument bar stay above the lane.
+    const top = 52 + STAGE_INST_BAR,
+      below = 78,
+      h = phone(vh, { running: true, laneTop: top, below });
+    expect(w).toBeGreaterThanOrEqual(360);
+    expect(h).toBeGreaterThanOrEqual(180);
+    expect(top + h + below).toBeLessThanOrEqual(vh);
+  });
+
+  it.each([
+    [360, 640],
+    [390, 844],
+    [430, 932],
+  ])('%i×%i collapses to 160 behind a result card without overflow', (w, vh) => {
+    const h = phone(vh, { card: true });
+    expect(w).toBeGreaterThanOrEqual(360);
+    expect(h).toBe(160);
+    expect(phoneTop + h + phoneBelow).toBeLessThanOrEqual(vh);
+  });
+
+  it('keeps a laptop lane inside 1280×800 idle, open card and notice', () => {
+    const laneTop = 52 + STAGE_INST_BAR + 190,
+      desk = (below: number, card: boolean, notice: boolean) =>
+        laneHeight({ phone: false, vh: 800, laneTop, below, card, notice });
+    for (const [h, below] of [
+      [desk(72, false, false), 72],
+      [desk(134, true, false), 134],
+      [desk(134, false, true), 134],
+    ]) {
+      expect(h).toBeGreaterThanOrEqual(250);
+      expect(h).toBeLessThanOrEqual(440);
+      expect(laneTop + h + below).toBeLessThanOrEqual(800);
+    }
+    expect(desk(72, false, false)).toBe(430);
+  });
+});
+
+describe('type and spacing scale', () => {
+  it('defines one scale in hud.css and applies it across the stage chrome', () => {
+    const hud = source('src/piece/hud.css'),
+      stage = source('src/piece/stage.css');
+    for (const token of [
+      '--fs-xs:',
+      '--fs-sm:',
+      '--fs-base:',
+      '--fs-lg:',
+      '--fs-xl:',
+      '--sp-1:',
+      '--sp-2:',
+      '--sp-3:',
+      '--sp-4:',
+      '--sp-5:',
+      '--tap:',
+    ])
+      expect(hud, token).toContain(`${token} `);
+    for (const selector of ['topbar', 'stage-inst', 'hud', 'next-take', 'result-card', 'drawer'])
+      expect(stage, selector).toMatch(new RegExp(`main\\.piece \\.?${selector}\\b`));
+    expect(stage).toMatch(/main\.piece \.stage-inst\s*\{[^}]*padding:\s*2px var\(--sp-4\)/);
+    expect(stage).toMatch(/main\.piece \.hud\s*\{[^}]*padding:\s*var\(--sp-1\) var\(--sp-4\)/);
+    expect(hud).toMatch(/main\.piece \.eyebrow\s*\{[^}]*font-size:\s*var\(--fs-xs\)/);
+    expect(hud).toMatch(/main\.piece \.next-text\s*\{[^}]*font-size:\s*var\(--fs-lg\)/);
+  });
+
+  it('guards 360–430 px widths and keeps 44 px tap targets', () => {
+    const stage = source('src/piece/stage.css'),
+      hud = source('src/piece/hud.css');
+    expect(stage).toMatch(/@media \(max-width: 430px\)[\s\S]*?\{[^}]*min-width:\s*0/);
+    expect(stage).toMatch(/@media \(max-width: 430px\)[\s\S]*?overflow-wrap:\s*anywhere/);
+    expect(stage).toMatch(/main\.piece \.stage-inst button\s*\{[^}]*min-height:\s*var\(--tap\)/);
+    expect(stage).toMatch(
+      /main\.piece \.drawer :is\(button, a, select, input\[type='number'\]\)\s*\{[^}]*min-height:\s*var\(--tap\)/,
+    );
+    expect(stage).toMatch(/main\.piece \.drawer \.course-lesson\s*\{[^}]*min-height:\s*var\(--tap\)/);
+    expect(hud).toMatch(/main\.piece \.result-details > summary\s*\{[^}]*min-height:\s*var\(--tap\)/);
+    expect(hud).toMatch(/main\.piece \.result-card > \*,[\s\S]*?min-width:\s*0/);
+  });
+});
+
 describe('calm result card', () => {
   it('wraps the timing and note details in a disclosure that starts closed', () => {
     const page = pieceMarkup(),
@@ -370,7 +494,7 @@ describe('calm result card', () => {
     expect(main).toContain("el<HTMLDetailsElement>('piece-details-disclosure').open = false");
     expect(main).not.toContain('piece-last-slot');
     expect(main).not.toContain('function placeDetails');
-    expect(css).toMatch(/\.result-details > summary\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.result-details > summary\s*\{[^}]*min-height:\s*var\(--tap\)/);
     expect(css).toMatch(/@media \(min-width: 701px\)[\s\S]*?\.result-details\s*\{[^}]*grid-area:\s*details/);
   });
 });
