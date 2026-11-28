@@ -14,6 +14,16 @@ The browser test further trims and fades these plucks into annotated phrases wit
 
 Run `node scripts/vendor-piano-fixture.mjs` to reproduce it: it downloads the AIFF files into ignored `.cache/piano-reference/`, finds each hammer attack, low-passes at 10 kHz, resamples to 24 kHz mono and applies one gain to all notes so their recorded loudness relationships stay. URLs, source hashes and onsets are in `piano-notes.json`.
 
+# Real recorded takes
+
+`tests/fixtures/real-takes/` holds the regression harness for Robert's own continuous vocal and guitar recordings. No
+audio ships there yet: each clip test skips until its WAV exists and its `manifest.json` entry says `"recorded"`. See
+`tests/fixtures/real-takes/README.md` for the recording spec, the manifest fields and the human recording step.
+
+Provenance rules are the same as here: record only public-domain material or the app's own course exercises (Vocal
+Foundations and Guitar Foundations), never copyrighted music or another person's voice without permission. Those
+recordings are test fixtures, not app assets, and are never served by the site.
+
 # Gymnopédie No. 1 MIDI
 
 `gymnopedie-1.mid` is the Mutopia Project's MIDI rendering of its public-domain LilyPond edition (piece 37, typeset by Evin Robertson; "Placed in the public domain by the typesetter"). It is the independent reference the piece file is compared with in `tests/piece-notation.test.ts`. MIDI cannot hold a sustained melody note while the accompaniment restrikes the same key, so lengths are compared only where no such unison overlaps.

@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "clips": [
+    {
+      "id": "vocal-scale-clean",
+      "file": "vocal-scale-clean.wav",
+      "instrument": "voice",
+      "lesson": "vocal-scale:five",
+      "status": "pending-recording",
+      "bpm": 72,
+      "playAt": 0,
+      "offset": 0,
+      "range": {
+        "lowMidi": 45,
+        "highMidi": 65
+      },
+      "toleranceCents": 35,
+      "expected": {
+        "trusted": true,
+        "minScore": 0.8,
+        "minTiming": 0.8,
+        "minPitch": 0.8,
+        "minHold": 0.6,
+        "minCents": -35,
+        "maxCents": 35
+      }
+    },
+    {
+      "id": "vocal-scale-flat",
+      "file": "vocal-scale-flat.wav",
+      "instrument": "voice",
+      "lesson": "vocal-scale:five",
+      "status": "pending-recording",
+      "bpm": 72,
+      "playAt": 0,
+      "offset": 0,
+      "range": {
+        "lowMidi": 45,
+        "highMidi": 65
+      },
+      "toleranceCents": 35,
+      "expected": {
+        "trusted": true,
+        "maxScore": 0.8,
+        "maxPitch": 0.8
+      }
+    },
+    {
+      "id": "vocal-hold-short",
+      "file": "vocal-hold-short.wav",
+      "instrument": "voice",
+      "lesson": "vocal-hold:long",
+      "status": "pending-recording",
+      "bpm": 60,
+      "playAt": 0,
+      "duration": 8,
+      "offset": 0,
+      "range": {
+        "lowMidi": 45,
+        "highMidi": 65
+      },
+      "toleranceCents": 35,
+      "expected": {
+        "trusted": true,
+        "maxScore": 0.9,
+        "maxHold": 0.7
+      }
+    },
+    {
+      "id": "guitar-lesson-clean",
+      "file": "guitar-lesson-clean.wav",
+      "instrument": "guitar",
+      "lesson": "two-notes",
+      "status": "pending-recording",
+      "bpm": 60,
+      "playAt": 0,
+      "duration": 7.5,
+      "offset": 0,
+      "expected": {
+        "trusted": true,
+        "minScore": 0.8,
+        "minTiming": 0.8,
+        "minPitch": 0.8
+      }
+    },
+    {
+      "id": "guitar-lesson-sloppy",
+      "file": "guitar-lesson-sloppy.wav",
+      "instrument": "guitar",
+      "lesson": "two-notes",
+      "status": "pending-recording",
+      "bpm": 60,
+      "playAt": 0,
+      "duration": 7.5,
+      "offset": 0,
+      "expected": {
+        "trusted": true,
+        "maxScore": 0.8,
+        "maxTiming": 0.85,
+        "maxPitch": 0.8
+      }
+    }
+  ]
+}
