@@ -26,6 +26,7 @@ import {
 import { glLight, type LightLayer } from './lightgl';
 import { runCounter, runPlace, type RunMemo, type RunShow } from './game';
 import { siteNav } from '../ui/nav';
+import { DARK_THEME, canvasPalette } from './theme';
 
 const ICON_MENU =
   '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
@@ -34,7 +35,10 @@ const ICON_INFO =
 const ICON_PEN =
   '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17l1-4L14.5 2.5a1.8 1.8 0 0 1 2.5 0l.5.5a1.8 1.8 0 0 1 0 2.5L7 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 const ICON_RING =
-  '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="#3a493c" stroke-width="3"/><circle id="piece-today-ring" cx="10" cy="10" r="7.5" fill="none" stroke="#c8d8a7" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 10 10)"/></svg>';
+  '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--line)" stroke-width="3"/><circle id="piece-today-ring" cx="10" cy="10" r="7.5" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 10 10)"/></svg>';
+
+const PIANO = canvasPalette('piano'),
+  GUITAR = canvasPalette('guitar');
 
 /**
  * Repeat takes may start the next take by itself only when input is Keyboard · MIDI. A microphone take is never opened
@@ -174,7 +178,7 @@ export function pieceMarkup(): string {
  */
 export function fretGuide(lesson: Lesson): string {
   const positions = [...new Map(lesson.notes.map((n) => [`${n.string}:${n.fret}`, n])).values()];
-  return `<svg viewBox="0 0 310 160" role="img" aria-label="Suggested note positions, thin string at top">${Array.from({ length: 6 }, (_, i) => `<line x1="48" x2="292" y1="${24 + i * 23}" y2="${24 + i * 23}" stroke="#657268" stroke-width="${1 + i * 0.15}"/><text x="8" y="${28 + i * 23}" fill="#a5b4a8" font-size="12">${i + 1} ${noteNames[openStrings[i] % 12]}</text>`).join('')}${Array.from({ length: 5 }, (_, i) => `<line x1="${65 + i * 55}" x2="${65 + i * 55}" y1="18" y2="144" stroke="#798776" stroke-width="${i === 0 ? 4 : 1}"/>${i ? `<text x="${38 + i * 55}" y="12" fill="#a5b4a8" font-size="10">${i}</text>` : ''}`).join('')}${positions.map((n) => `<circle cx="${n.fret ? 38 + n.fret * 55 : 51}" cy="${24 + (n.string - 1) * 23}" r="9" fill="#c8d8a7"/><text x="${n.fret ? 38 + n.fret * 55 : 51}" y="${28 + (n.string - 1) * 23}" text-anchor="middle" font-size="10" fill="#17211b">${n.fret}</text>`).join('')}</svg>`;
+  return `<svg viewBox="0 0 310 160" role="img" aria-label="Suggested note positions, thin string at top">${Array.from({ length: 6 }, (_, i) => `<line x1="48" x2="292" y1="${24 + i * 23}" y2="${24 + i * 23}" stroke="${DARK_THEME.line}" stroke-width="${1 + i * 0.15}"/><text x="8" y="${28 + i * 23}" fill="${DARK_THEME.muted}" font-size="12">${i + 1} ${noteNames[openStrings[i] % 12]}</text>`).join('')}${Array.from({ length: 5 }, (_, i) => `<line x1="${65 + i * 55}" x2="${65 + i * 55}" y1="18" y2="144" stroke="${DARK_THEME.line}" stroke-width="${i === 0 ? 4 : 1}"/>${i ? `<text x="${38 + i * 55}" y="12" fill="${DARK_THEME.muted}" font-size="10">${i}</text>` : ''}`).join('')}${positions.map((n) => `<circle cx="${n.fret ? 38 + n.fret * 55 : 51}" cy="${24 + (n.string - 1) * 23}" r="9" fill="${GUITAR.accent}"/><text x="${n.fret ? 38 + n.fret * 55 : 51}" y="${28 + (n.string - 1) * 23}" text-anchor="middle" font-size="10" fill="${DARK_THEME.onFill}">${n.fret}</text>`).join('')}</svg>`;
 }
 /** The phrase's own note names and positions, one chip per distinct string and fret, as the guitar course shows them. */
 export function phrasePreview(lesson: Lesson): string {
@@ -187,15 +191,15 @@ export function phrasePreview(lesson: Lesson): string {
   );
 }
 
-const HAND = { L: '#8fb9d9', R: '#c8d8a7' };
-/** Verdict colours. cannot-check/unchecked are raised past WCAG AA on the dark stage and result backgrounds. */
+const HAND = { L: PIANO.handL, R: PIANO.handR };
+/** Verdict colours. cannot-check/unchecked are the same muted neutral as unclear, all above WCAG AA on the stage. */
 export const VERDICT: Record<string, string> = {
-  heard: '#c8d8a7',
-  'not-heard': '#e1ad88',
-  wrong: '#e1ad88',
-  unclear: '#9ea79b',
-  'cannot-check': '#8fa093',
-  unchecked: '#8fa093',
+  heard: DARK_THEME.clean,
+  'not-heard': DARK_THEME.missed,
+  wrong: DARK_THEME.missed,
+  unclear: DARK_THEME.muted,
+  'cannot-check': DARK_THEME.muted,
+  unchecked: DARK_THEME.muted,
 };
 /** WCAG 2 contrast ratio between two #rrggbb colours, from 1 (identical) to 21 (black on white). */
 export function contrastRatio(a: string, b: string): number {
@@ -210,8 +214,8 @@ export function contrastRatio(a: string, b: string): number {
   const [x, y] = [lane(a), lane(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 }
-/** Early or late: the same calm amber the result uses for timing marks. */
-const OFF_TIME = '#e1ad88';
+/** Early or late: the same calm butter the result uses for timing marks. */
+const OFF_TIME = DARK_THEME.close;
 
 // Canvas width comes from a ResizeObserver, so drawing never reads layout.
 const widths = new WeakMap<HTMLCanvasElement, number>(),
@@ -273,7 +277,7 @@ function prepare(canvas: HTMLCanvasElement, height: number): CanvasRenderingCont
   const p = canvas.getContext('2d')!;
   p.setTransform(dpr, 0, 0, dpr, 0, 0);
   p.clearRect(0, 0, w, height);
-  p.fillStyle = '#171f1b';
+  p.fillStyle = DARK_THEME.bg;
   p.fillRect(0, 0, w, height);
   return p;
 }
@@ -498,8 +502,8 @@ export interface LaneLook {
   level?: number;
   quiet?: boolean;
 }
-const PLAYED = '#e1c48f',
-  WRONG = '#b98a80';
+const PLAYED = DARK_THEME.close,
+  WRONG = DARK_THEME.missed;
 let lastLane = { w: 0, hitY: 0 },
   look: LaneLook = { lively: true },
   haze = 28,
@@ -573,8 +577,8 @@ function drawMoment(p: CanvasRenderingContext2D, w: number, h: number, small: bo
   const { a, size, subSize, cy, tw, th, box } = momentGeom(p, moment, w, h, small, motion, age);
   momentBox = box;
   p.globalAlpha = Math.max(0, a);
-  p.fillStyle = 'rgba(12,16,14,.9)';
-  p.strokeStyle = moment.big ? 'rgba(225,196,143,.75)' : 'rgba(200,216,167,.45)';
+  p.fillStyle = alpha(DARK_THEME.bg, 0.9);
+  p.strokeStyle = moment.big ? alpha(DARK_THEME.close, 0.75) : alpha(DARK_THEME.clean, 0.45);
   p.lineWidth = moment.big ? 2 : 1;
   p.beginPath();
   p.roundRect(w / 2 - tw / 2, cy - th / 2, tw, th, 12);
@@ -583,11 +587,11 @@ function drawMoment(p: CanvasRenderingContext2D, w: number, h: number, small: bo
   p.lineWidth = 1;
   p.textAlign = 'center';
   p.textBaseline = 'middle';
-  p.fillStyle = moment.big ? '#f0dcb0' : '#e8efd9';
+  p.fillStyle = moment.big ? DARK_THEME.close : DARK_THEME.text;
   p.fillText(moment.title, w / 2, moment.sub ? cy - th / 2 + 11 + size / 2 : cy, w - 32);
   if (moment.sub) {
     p.font = `${subSize}px Segoe UI`;
-    p.fillStyle = '#c4d1b9';
+    p.fillStyle = DARK_THEME.muted;
     p.fillText(moment.sub, w / 2, cy + th / 2 - 11 - subSize / 2, w - 32);
   }
   p.textAlign = 'left';
@@ -615,11 +619,11 @@ function drawRun(
   p.font = `600 ${size}px Segoe UI`;
   const { x, y, w: tw, h: th } = runPlace(p.measureText(show.text).width + 20, size + 12, avoid, left);
   p.globalAlpha = show.alpha;
-  p.fillStyle = 'rgba(12,16,14,.62)';
+  p.fillStyle = alpha(DARK_THEME.bg, 0.62);
   p.beginPath();
   p.roundRect(x, y, tw, th, th / 2);
   p.fill();
-  p.fillStyle = '#e8efd9';
+  p.fillStyle = DARK_THEME.text;
   p.textAlign = 'center';
   p.textBaseline = 'middle';
   p.fillText(show.text, x + tw / 2, y + th / 2 + 1);
@@ -728,8 +732,8 @@ export function drawKeys(
 
   // Stage: dark gradient, darker lanes under the black keys, faint guides at each C and F.
   p.fillStyle = gradient(p, `bg${hitY}`, 0, hitY, [
-    [0, '#0b0f0d'],
-    [1, '#17201b'],
+    [0, DARK_THEME.bg],
+    [1, DARK_THEME.surface],
   ]);
   p.fillRect(0, 0, w, hitY);
   p.fillStyle = 'rgba(0,0,0,.22)';
@@ -741,7 +745,7 @@ export function drawKeys(
   for (const m of whites)
     if (m % 12 === 0 || m % 12 === 5) {
       const x = Math.round(xOf(m).x) + 0.5;
-      p.strokeStyle = m % 12 === 0 ? 'rgba(220,235,210,.09)' : 'rgba(220,235,210,.045)';
+      p.strokeStyle = m % 12 === 0 ? alpha(DARK_THEME.text, 0.09) : alpha(DARK_THEME.text, 0.045);
       p.beginPath();
       p.moveTo(x, 0);
       p.lineTo(x, hitY);
@@ -754,18 +758,18 @@ export function drawKeys(
   for (const bar of ex.bars) {
     const y = Math.round(yOf(bar.beat)) + 0.5;
     if (y < 8 || y > hitY) continue;
-    p.strokeStyle = 'rgba(200,216,167,.16)';
+    p.strokeStyle = alpha(DARK_THEME.outline, 0.35);
     p.beginPath();
     p.moveTo(0, y);
     p.lineTo(w, y);
     p.stroke();
-    p.fillStyle = '#7f927b';
+    p.fillStyle = DARK_THEME.muted;
     p.fillText(`bar ${bar.number}`, 6, y - 7);
   }
   for (const c of ex.chords) {
     const y = yOf(c.beat);
     if (y < 8 || y > hitY) continue;
-    p.fillStyle = '#b4c6a2';
+    p.fillStyle = PIANO.accent;
     p.textAlign = 'right';
     p.fillText(c.symbol, w - 6, y - 7);
     p.textAlign = 'left';
@@ -832,7 +836,7 @@ export function drawKeys(
       p.fillRect(nx + 1, y0 + 1, nw - 2, Math.min(6, nh / 3));
     }
     const flagged = verdict === 'wrong' || verdict === 'not-heard';
-    p.strokeStyle = flagged ? '#f2c3a3' : black ? 'rgba(0,0,0,.55)' : alpha(mix(base, 255, 0.5), 0.55);
+    p.strokeStyle = flagged ? DARK_THEME.missed : black ? 'rgba(0,0,0,.55)' : alpha(mix(base, 255, 0.5), 0.55);
     p.lineWidth = flagged ? 2 : 1;
     p.stroke();
     p.lineWidth = 1;
@@ -840,7 +844,7 @@ export function drawKeys(
     if (n.finger && !auto && nw > 10 && bottom - y0 > 16) {
       const radius = Math.min(small ? 7 : 9, nw / 2 - 1),
         cy = Math.min(hitY, bottom) - radius - 3;
-      p.fillStyle = 'rgba(10,14,12,.5)';
+      p.fillStyle = alpha(DARK_THEME.bg, 0.5);
       p.beginPath();
       p.arc(x + width / 2, cy, radius, 0, Math.PI * 2);
       p.fill();
@@ -853,7 +857,7 @@ export function drawKeys(
   }
   if (reveal !== undefined) revealed = reveal;
   if (hide) {
-    p.fillStyle = '#c8d8a7';
+    p.fillStyle = DARK_THEME.text;
     p.font = `${small ? 15 : 20}px Segoe UI`;
     p.textAlign = 'center';
     p.fillText(support >= 2 ? 'Carry the pulse.' : 'From memory, or from your music.', w / 2, hitY / 2);
@@ -869,15 +873,15 @@ export function drawKeys(
   const beatPulse = animate && live?.beat === undefined && plan ? Math.max(0, 1 - (beat - Math.floor(beat)) / 0.18) : 0;
   if (animate) {
     p.fillStyle = gradient(p, `haze${hitY}`, hitY - 28, hitY, [
-      [0, 'rgba(216,228,197,0)'],
-      [1, 'rgba(216,228,197,.1)'],
+      [0, alpha(DARK_THEME.clean, 0)],
+      [1, alpha(DARK_THEME.clean, 0.1)],
     ]);
     p.fillRect(0, hitY - 28, w, 28);
     if (look.level !== undefined) {
-      p.fillStyle = alpha('#d8e4c5', 0.04 + 0.22 * Math.min(1, look.level));
+      p.fillStyle = alpha(DARK_THEME.clean, 0.04 + 0.22 * Math.min(1, look.level));
       p.fillRect(0, hitY - 4, w, 8);
     }
-    p.strokeStyle = alpha('#e8f0dc', 0.6 + 0.35 * beatPulse);
+    p.strokeStyle = alpha(DARK_THEME.text, 0.6 + 0.35 * beatPulse);
     p.lineWidth = 2;
     p.beginPath();
     p.moveTo(0, hitY);
@@ -949,13 +953,13 @@ export function drawKeys(
   if (!gl) drawLight2d(p, frame);
   if (live?.message) {
     const { x: bx, w: tw, h: th } = pillBox(p, live.message, w, small);
-    p.fillStyle = 'rgba(12,16,14,.85)';
-    p.strokeStyle = 'rgba(200,216,167,.35)';
+    p.fillStyle = alpha(DARK_THEME.bg, 0.85);
+    p.strokeStyle = alpha(DARK_THEME.clean, 0.35);
     p.beginPath();
     p.roundRect(bx, 10, tw, th, th / 2);
     p.fill();
     p.stroke();
-    p.fillStyle = '#e8efd9';
+    p.fillStyle = DARK_THEME.text;
     p.textAlign = 'center';
     p.fillText(live.message, w / 2, 10 + th / 2 + 1);
     p.textAlign = 'left';
@@ -983,11 +987,11 @@ export function drawKeys(
     return sounding.get(m) ?? (live?.held.has(m) ? { colour: PLAYED } : undefined);
   };
   p.fillStyle = gradient(p, `strip${hitY}`, hitY, kbTop, [
-    [0, '#2b3a30'],
-    [1, '#141b16'],
+    [0, DARK_THEME.raised],
+    [1, DARK_THEME.bg],
   ]);
   p.fillRect(0, hitY, w, felt);
-  p.fillStyle = '#0a0d0b';
+  p.fillStyle = DARK_THEME.bg;
   p.fillRect(0, kbTop, w, kbH);
   const bh = kbH * 0.62,
     whiteFace = gradient(p, `white${kbTop}`, kbTop, height, [
@@ -996,8 +1000,8 @@ export function drawKeys(
       [1, '#e3e6dc'],
     ]);
   const blackFace = gradient(p, `black${kbTop}`, kbTop, kbTop + bh, [
-    [0, '#0e110f'],
-    [1, '#2a302c'],
+    [0, DARK_THEME.bg],
+    [1, DARK_THEME.raised],
   ]);
   const grow = (m: number, x: number, width: number) => {
     const s = pops.get(m) ?? 1;
@@ -1014,7 +1018,7 @@ export function drawKeys(
     p.fill();
     hint(m, x, width, kbH);
     if (m % 12 === 0) {
-      p.fillStyle = on ? '#1d2a20' : '#6d7a6f';
+      p.fillStyle = on ? DARK_THEME.onFill : DARK_THEME.outline;
       p.font = `${small ? 8 : 10}px Segoe UI`;
       p.textAlign = 'center';
       p.fillText(noteName(m), x + width / 2, height - (small ? 9 : 12));
@@ -1022,7 +1026,7 @@ export function drawKeys(
     }
     const label = live?.labels?.get(m);
     if (label && width >= 12) {
-      p.fillStyle = on ? '#1d2a20' : '#4f5c51';
+      p.fillStyle = on ? DARK_THEME.onFill : DARK_THEME.outline;
       p.font = `bold ${small ? 9 : 12}px Segoe UI`;
       p.textAlign = 'center';
       p.fillText(label, x + width / 2, height - (small ? 24 : 32));
@@ -1046,7 +1050,7 @@ export function drawKeys(
       p.fillRect(x + width * 0.18, kbTop + bh + dip - (small ? 5 : 7), width * 0.64, 2);
       const label = live?.labels?.get(m);
       if (label && width >= 9) {
-        p.fillStyle = on ? '#1d2a20' : '#aab5a8';
+        p.fillStyle = on ? DARK_THEME.onFill : DARK_THEME.muted;
         p.font = `bold ${small ? 8 : 11}px Segoe UI`;
         p.textAlign = 'center';
         p.fillText(label, x + width / 2, kbTop + bh - (small ? 13 : 18));
@@ -1136,20 +1140,20 @@ export function drawStrings(
   p.textBaseline = 'middle';
   for (let s = 1; s <= 6; s++) {
     const y = yOf(s);
-    p.strokeStyle = '#536550';
+    p.strokeStyle = DARK_THEME.line;
     p.lineWidth = 1 + (s - 1) * 0.18;
     p.beginPath();
     p.moveTo(50, y);
     p.lineTo(w - 10, y);
     p.stroke();
-    p.fillStyle = '#a9b6a6';
+    p.fillStyle = DARK_THEME.muted;
     p.fillText(`${s} ${['E', 'B', 'G', 'D', 'A', 'E'][s - 1]}`, 8, y);
   }
   p.lineWidth = 1;
   for (const bar of ex.bars) {
     const x = xOf(bar.beat);
     if (x < 55 || x > w - 10) continue;
-    p.strokeStyle = '#3d4c3f';
+    p.strokeStyle = DARK_THEME.line;
     p.beginPath();
     p.moveTo(x, 26);
     p.lineTo(x, height - 22);
@@ -1158,7 +1162,7 @@ export function drawStrings(
   for (const c of ex.chords) {
     const x = xOf(c.beat);
     if (x < 55 || x > w - 30) continue;
-    p.fillStyle = '#c8d8a7';
+    p.fillStyle = GUITAR.accent;
     p.font = 'bold 13px Segoe UI';
     p.fillText(c.symbol, x + 4, 14);
     p.font = '12px Segoe UI';
@@ -1176,8 +1180,15 @@ export function drawStrings(
       const x = xOf(e.beat);
       if (x < 55 || x > w - 12) continue;
       const mark = marks?.get(e.beat),
-        markColour = mark === 'good' ? '#c8d8a7' : mark === 'unsure' ? '#9ea79b' : mark ? '#e1ad88' : undefined,
-        bracket = markColour ?? '#c8d8a7';
+        markColour =
+          mark === 'good'
+            ? DARK_THEME.clean
+            : mark === 'unsure'
+              ? DARK_THEME.muted
+              : mark
+                ? DARK_THEME.missed
+                : undefined,
+        bracket = markColour ?? GUITAR.accent;
       if (e.strum || e.notes.length > 1) {
         const ys = e.notes.map((n) => yOf(n.string ?? 1)),
           top = Math.min(...ys) - 9,
@@ -1205,7 +1216,7 @@ export function drawStrings(
         p.beginPath();
         p.arc(x, y, small ? 9 : 11, 0, Math.PI * 2);
         p.fill();
-        p.fillStyle = '#172018';
+        p.fillStyle = DARK_THEME.onFill;
         p.font = `bold ${small ? 11 : 12}px Segoe UI`;
         p.textAlign = 'center';
         p.fillText(String(n.fret ?? 0), x, y);
@@ -1224,7 +1235,7 @@ export function drawStrings(
       )
         bursts.push(revealBurst(clock, x, small ? 18 : 22, yOf(lead.string ?? 1), rgbOf(HAND[lead.hand])));
       if (e.label && !small) {
-        p.fillStyle = '#91a48d';
+        p.fillStyle = DARK_THEME.muted;
         p.font = '10px Segoe UI';
         p.fillText(e.label, x - 8, height - 12);
         p.font = '12px Segoe UI';
@@ -1232,14 +1243,14 @@ export function drawStrings(
     }
   if (reveal !== undefined) revealed = reveal;
   if (hideWhilePlaying && playing) {
-    p.fillStyle = '#c8d8a7';
+    p.fillStyle = DARK_THEME.text;
     p.font = `${small ? 15 : 20}px Segoe UI`;
     p.textAlign = 'center';
     p.fillText(support >= 2 ? 'Carry the pulse.' : 'You know the pattern.', w * 0.6, height / 2);
     p.textAlign = 'left';
   }
   if (moving) {
-    p.strokeStyle = '#d8e4c5';
+    p.strokeStyle = DARK_THEME.text;
     p.lineWidth = 2;
     p.beginPath();
     p.moveTo(hit, 26);
@@ -1248,7 +1259,7 @@ export function drawStrings(
     p.lineWidth = 1;
   }
   if (ex.capo) {
-    p.fillStyle = '#e1c48f';
+    p.fillStyle = DARK_THEME.close;
     p.font = '11px Segoe UI';
     p.fillText(`Capo ${ex.capo}`, w - 70, height - 10);
   }
@@ -1288,21 +1299,21 @@ export function chordBox(shape: Pick<Shape, 'name' | 'frets' | 'fingers'>, capo 
     y = (f: number) => 26 + (f - base + 0.5) * 18;
   const strings = Array.from(
     { length: 6 },
-    (_, s) => `<line x1="${x(s)}" x2="${x(s)}" y1="26" y2="116" stroke="#8a9a86"/>`,
+    (_, s) => `<line x1="${x(s)}" x2="${x(s)}" y1="26" y2="116" stroke="${DARK_THEME.line}"/>`,
   ).join('');
   const frets5 = Array.from(
     { length: 6 },
     (_, i) =>
-      `<line x1="16" x2="96" y1="${26 + i * 18}" y2="${26 + i * 18}" stroke="#8a9a86" stroke-width="${i === 0 && base === 1 ? 4 : 1}"/>`,
+      `<line x1="16" x2="96" y1="${26 + i * 18}" y2="${26 + i * 18}" stroke="${DARK_THEME.line}" stroke-width="${i === 0 && base === 1 ? 4 : 1}"/>`,
   ).join('');
   const marks = frets
     .map((f, s) =>
       f < 0
-        ? `<text x="${x(s)}" y="19" text-anchor="middle" font-size="12" fill="#e1ad88">×</text>`
+        ? `<text x="${x(s)}" y="19" text-anchor="middle" font-size="12" fill="${DARK_THEME.muted}">×</text>`
         : f === 0
-          ? `<circle cx="${x(s)}" cy="15" r="4" fill="none" stroke="#c8d8a7"/>`
-          : `<circle cx="${x(s)}" cy="${y(f)}" r="7" fill="#c8d8a7"/><text x="${x(s)}" y="${y(f) + 4}" text-anchor="middle" font-size="12" fill="#172018">${fingers[s] === '0' || fingers[s] === 'x' ? '' : fingers[s]}</text>`,
+          ? `<circle cx="${x(s)}" cy="15" r="4" fill="none" stroke="${GUITAR.accent}"/>`
+          : `<circle cx="${x(s)}" cy="${y(f)}" r="7" fill="${GUITAR.accent}"/><text x="${x(s)}" y="${y(f) + 4}" text-anchor="middle" font-size="12" fill="${DARK_THEME.onFill}">${fingers[s] === '0' || fingers[s] === 'x' ? '' : fingers[s]}</text>`,
     )
     .join('');
-  return `<figure class="chord-box"><svg viewBox="0 0 112 128" role="img" aria-label="${shape.name}: ${shape.frets}">${strings}${frets5}${marks}${base > 1 ? `<text x="100" y="${y(base) + 4}" font-size="12" fill="#a9b6a6">${base}</text>` : ''}</svg><figcaption>${shape.name}${capo ? ` · capo ${capo}` : ''}</figcaption></figure>`;
+  return `<figure class="chord-box"><svg viewBox="0 0 112 128" role="img" aria-label="${shape.name}: ${shape.frets}">${strings}${frets5}${marks}${base > 1 ? `<text x="100" y="${y(base) + 4}" font-size="12" fill="${DARK_THEME.muted}">${base}</text>` : ''}</svg><figcaption>${shape.name}${capo ? ` · capo ${capo}` : ''}</figcaption></figure>`;
 }

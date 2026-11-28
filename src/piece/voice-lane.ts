@@ -3,6 +3,7 @@ import type { PieceGrade } from './grade';
 import type { PiecePlan } from './plan';
 import { noteName } from './score';
 import { laneContext, laneSize, VERDICT } from './view';
+import { DARK_THEME } from './theme';
 
 /**
  * Singing's own stage: time runs left to right and pitch runs up the lane, so the learner sees the shape of the melody
@@ -26,9 +27,9 @@ export interface VoiceSpan {
 /** The same confidence floor the voice reading uses: below it a rough live reading draws no line at all. */
 const VOICED = 0.55;
 const PAD = 3;
-const TARGET = '#c8d8a7',
-  TRACE = '#e1c48f',
-  WRONG = '#e1ad88';
+const TARGET = DARK_THEME.accentSinging,
+  TRACE = DARK_THEME.close,
+  WRONG = DARK_THEME.missed;
 
 /**
  * The pitch span of a transposed singing exercise, padded by three semitones so no target bar sits on the lane's edge.
@@ -127,8 +128,8 @@ export function drawVoiceLane(
   // The stage: a quiet vertical gradient, then horizontal semitone lines. Every C is named; when the lane is tall
   // enough, the other naturals are named too, so a singer can find her place without counting lines.
   const ground = p.createLinearGradient(0, 0, 0, h);
-  ground.addColorStop(0, 'rgba(9,14,12,.72)');
-  ground.addColorStop(1, 'rgba(23,32,27,0)');
+  ground.addColorStop(0, rgba(DARK_THEME.bg, 0.72));
+  ground.addColorStop(1, rgba(DARK_THEME.surface, 0));
   p.fillStyle = ground;
   p.fillRect(0, 0, w, h);
   p.font = `${small ? 9 : 10}px Segoe UI`;
@@ -139,13 +140,17 @@ export function drawVoiceLane(
       pc = ((midi % 12) + 12) % 12,
       c = pc === 0,
       named = c || (semitonePx >= 14 && [2, 4, 5, 7, 9, 11].includes(pc));
-    p.strokeStyle = c ? 'rgba(200,216,167,.18)' : pc === 5 ? 'rgba(200,216,167,.07)' : 'rgba(200,216,167,.04)';
+    p.strokeStyle = c
+      ? rgba(DARK_THEME.outline, 0.45)
+      : pc === 5
+        ? rgba(DARK_THEME.outline, 0.18)
+        : rgba(DARK_THEME.outline, 0.1);
     p.beginPath();
     p.moveTo(0, y);
     p.lineTo(w, y);
     p.stroke();
     if (named) {
-      p.fillStyle = c ? '#7f927b' : 'rgba(127,146,123,.6)';
+      p.fillStyle = c ? DARK_THEME.muted : rgba(DARK_THEME.muted, 0.6);
       p.fillText(noteName(midi), 4, y - (small ? 6 : 7));
     }
   }
@@ -161,11 +166,11 @@ export function drawVoiceLane(
   // Bar lines and numbers, faint enough to stay under the melody.
   p.font = `${small ? 9 : 10}px Segoe UI`;
   p.textAlign = 'left';
-  p.fillStyle = '#7f927b';
+  p.fillStyle = DARK_THEME.muted;
   for (const bar of ex.bars) {
     const x = Math.round(xOf(bar.beat)) + 0.5;
     if (x < -10 || x > w + 10) continue;
-    p.strokeStyle = 'rgba(200,216,167,.12)';
+    p.strokeStyle = rgba(DARK_THEME.outline, 0.4);
     p.beginPath();
     p.moveTo(x, top - 8);
     p.lineTo(x, bottom + 4);
@@ -201,11 +206,11 @@ export function drawVoiceLane(
       const lyric = event.lyric ?? note.lyric;
       p.textAlign = 'center';
       if (width >= 24) {
-        p.fillStyle = 'rgba(200,216,167,.8)';
+        p.fillStyle = rgba(DARK_THEME.text, 0.8);
         p.fillText(noteName(note.midi), x + width / 2, y - barHeight / 2 - 7, width);
       }
       if (lyric) {
-        p.fillStyle = '#b4c6a2';
+        p.fillStyle = DARK_THEME.muted;
         p.font = `${small ? 10 : 11}px Segoe UI`;
         p.fillText(lyric, x + width / 2, y + barHeight / 2 + (small ? 12 : 14), Math.max(18, width));
         p.font = `${small ? 9 : 10}px Segoe UI`;
@@ -229,7 +234,7 @@ export function drawVoiceLane(
           sungY = yOf(midi);
         if (Math.abs(sungY - y) >= 1.5) {
           const centre = x + width / 2,
-            marker = verdict === 'wrong' ? WRONG : '#9ea79b',
+            marker = verdict === 'wrong' ? WRONG : DARK_THEME.muted,
             cents = Math.round((midi - note.midi) * 100);
           p.strokeStyle = rgba(marker, 0.55);
           p.lineWidth = 1;
@@ -275,14 +280,14 @@ export function drawVoiceLane(
   }
   if (!result && liveTrace?.length) {
     p.textAlign = 'right';
-    p.fillStyle = 'rgba(225,196,143,.72)';
+    p.fillStyle = rgba(DARK_THEME.close, 0.72);
     p.fillText('Pitch guide · not graded', w - 8, top - 9);
   }
 
   // When the bars have left for a sung take, say why in plain words, as the instrument lanes do.
   if (hide) {
     p.textAlign = 'center';
-    p.fillStyle = '#7f927b';
+    p.fillStyle = DARK_THEME.muted;
     p.font = `${small ? 12 : 13}px Segoe UI`;
     p.fillText(support >= 2 ? 'Carry the pulse.' : 'From memory, or from your music.', w / 2, top + (bottom - top) / 2);
   }
@@ -290,13 +295,13 @@ export function drawVoiceLane(
   // The steady playhead. It is a position, never a judgement.
   if (moving) {
     const x = Math.round(headX) + 0.5;
-    p.strokeStyle = 'rgba(220,235,210,.32)';
+    p.strokeStyle = rgba(DARK_THEME.outline, 0.9);
     p.lineWidth = 1;
     p.beginPath();
     p.moveTo(x, top - 8);
     p.lineTo(x, bottom + 4);
     p.stroke();
-    p.fillStyle = 'rgba(220,235,210,.55)';
+    p.fillStyle = rgba(DARK_THEME.outline, 1);
     p.beginPath();
     p.moveTo(x - 4, top - 13);
     p.lineTo(x + 4, top - 13);

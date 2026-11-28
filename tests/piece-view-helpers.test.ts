@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { chordBox, handColour, laneResized, setLaneHeight } from '../src/piece/view';
 import { voiceSpan, voiceY } from '../src/piece/voice-lane';
+import { DARK_THEME } from '../src/piece/theme';
 import type { Exercise } from '../src/piece/exercise';
 
 it('draws a chord box with the nut, open strings and finger numbers', () => {
@@ -16,9 +17,9 @@ it('draws a chord box with the nut, open strings and finger numbers', () => {
 it('marks muted strings and moves the nut down for a higher position', () => {
   const muted = chordBox({ name: 'A', frets: 'x02220', fingers: 'x01230' });
   expect(muted).toContain('aria-label="A: x02220"');
-  expect(muted).toContain('fill="#e1ad88">×</text>');
+  expect(muted).toContain(`fill="${DARK_THEME.muted}">×</text>`);
   const high = chordBox({ name: 'C', frets: 'x35553', fingers: 'x12341' });
-  expect(high).toContain('<text x="100" y="39" font-size="12" fill="#a9b6a6">3</text>');
+  expect(high).toContain(`<text x="100" y="39" font-size="12" fill="${DARK_THEME.muted}">3</text>`);
   expect(high).not.toContain('stroke-width="4"');
 });
 
@@ -51,9 +52,9 @@ const exercise = (): Exercise => ({
 
 it('colours a pitch by its hand and treats an unknown pitch as the right hand', () => {
   const ex = exercise();
-  expect(handColour(ex, 60)).toBe('#8fb9d9');
-  expect(handColour(ex, 64)).toBe('#c8d8a7');
-  expect(handColour(ex, 72)).toBe('#c8d8a7');
+  expect(handColour(ex, 60)).toBe(DARK_THEME.accentPiano);
+  expect(handColour(ex, 64)).toBe(DARK_THEME.clean);
+  expect(handColour(ex, 72)).toBe(DARK_THEME.clean);
 });
 
 it('reports a lane resize once, and only when the height changes', () => {

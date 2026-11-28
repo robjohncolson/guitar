@@ -1,3 +1,5 @@
+import { DARK_THEME } from './theme';
+
 /** Reward light on the lane as a pure per-frame list of shapes and particle bursts; a WebGL layer or a 2D fallback draws it. */
 export type Rgb = readonly [number, number, number];
 /** A '#rrggbb' colour as 0..1 channels. */
@@ -220,9 +222,9 @@ export interface LightFrame {
 }
 
 const ease = (t: number) => 1 - (1 - t) * (1 - t);
-const WARM = rgb('#e1c48f'),
-  BEAT = rgb('#e8f0dc'),
-  SWEEP = rgb('#d8e4c5');
+const WARM = rgb(DARK_THEME.close),
+  BEAT = rgb(DARK_THEME.text),
+  SWEEP = rgb(DARK_THEME.clean);
 
 const whites = new WeakMap<Rgb, [Rgb, Rgb]>();
 /** The glow (toward white .8) and ring (.5) tints of a colour, made once per colour. */
