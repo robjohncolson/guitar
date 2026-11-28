@@ -26,7 +26,6 @@ Added guardrails:
 - Do not edit `server/` beyond the Step 1 test hook, the frozen mic thresholds, `src/trainer/grader.ts`, `LENIENCY`, or guitar/piano timing windows.
 - No new `piece.trainer.v1` or `guitar.trainer.v1` schema version in this plan; new prefs go in `piece.input.v1` as optional fields with safe defaults.
 - Backup nudge copy stays calm and factual: no loss framing, no streaks, no browser notifications, at most once a week, in-app only.
-- "Linus and Lucy" never ships, including as a fixture or example.
 
 ## Summary
 
@@ -86,7 +85,6 @@ Commit `581664a` shipped Singing, Vocal Foundations, and the stage/drawer declut
 - No mic take starts without a user action.
 - Saved progress (`piece.trainer.v1` v3 and its backups, `guitar.trainer.v1`) survives. Any schema change goes through `loadVersioned` with a backup and old-format fixture tests.
 - No dependency changes, backend, paid API, or sync. (`package.json` and `package-lock.json` stay untouched.)
-- `"Linus and Lucy"` never ships.
 - Guitar and piano grading are not loosened. Do not edit `src/trainer/grader.ts`, `src/piece/listen.ts` thresholds, `LENIENCY`, or piano/guitar timing windows.
 - `npm run verify` passes after every step.
 - Each step touches only the files it lists (plus tests). Implement one step at a time, run `npm run verify`, and stop for review.
@@ -522,7 +520,7 @@ Commit `581664a` shipped Singing, Vocal Foundations, and the stage/drawer declut
 
 - Create `tests/fixtures/real-takes/README.md` documenting:
 
-- Recording spec: mono PCM16 WAV, 44.1 kHz or 48 kHz, recorded with headphones (no speaker bleed), 4–8 seconds each, public-domain or original course material only (never copyrighted music or `"Linus and Lucy"`).
+- Recording spec: mono PCM16 WAV, 44.1 kHz or 48 kHz, recorded with headphones (no speaker bleed), 4–8 seconds each, public-domain or original course material only (never copyrighted music).
 - Recommended 6 clips (3 vocal, 3 guitar — or 2–3 each):
 
 1. `vocal-scale-clean.wav` — Vocal Foundations 5-note major scale (`vocal-scale:five`), sung cleanly on `"la"` at 72 BPM.
