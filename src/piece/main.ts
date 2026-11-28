@@ -2202,6 +2202,11 @@ el('piece-notice-action').onclick = () => {
  * open while anything plays, and closing it returns focus to the button that opened it.
  */
 let opener: HTMLElement | undefined;
+/** The three header buttons that open the menu all advertise the same dialog and its state. */
+const drawerOpeners = ['piece-menu', 'piece-today-chip', 'piece-status-chip'] as const;
+function setDrawerExpanded(open: boolean): void {
+  for (const id of drawerOpeners) el(id).setAttribute('aria-expanded', String(open));
+}
 function openDrawer(section: string | undefined, from: HTMLElement): void {
   if (active() || drawer.open) return;
   closeFree(false);
@@ -2212,6 +2217,7 @@ function openDrawer(section: string | undefined, from: HTMLElement): void {
   opener = from;
   keyInput.releaseAll();
   drawer.showModal();
+  setDrawerExpanded(true);
   if (section) {
     el<HTMLDetailsElement>(section).open = true;
     el(section).querySelector('summary')?.focus();
@@ -2230,6 +2236,7 @@ function focusStage(): void {
 drawer.addEventListener('close', () => {
   const back = opener;
   opener = undefined;
+  setDrawerExpanded(false);
   if (back && rendered(back)) back.focus();
   else focusStage();
 });

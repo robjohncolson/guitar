@@ -153,8 +153,12 @@ main.piece #piece-add .add-reader-card {
   border: 1px dashed var(--line);
   border-radius: 10px;
 }
-main.piece #piece-add .add-reader-card:focus {
+main.piece #piece-add .add-reader-card:focus:not(:focus-visible) {
   outline: none;
+}
+main.piece #piece-add .add-reader-card:focus-visible {
+  outline: 2px solid #bdcf91;
+  outline-offset: 2px;
 }
 main.piece #piece-add .add-reader-card p {
   margin: 0;

@@ -33,7 +33,9 @@ button:hover {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-summary:focus-visible {
+summary:focus-visible,
+a:focus-visible,
+textarea:focus-visible {
   outline: 2px solid #bdcf91;
   outline-offset: 4px;
 }
@@ -152,7 +154,7 @@ kbd {
 }
 .app-nav span {
   margin-left: auto;
-  color: #80927f;
+  color: #94a693;
   font-size: 12px;
 }
 @media (max-width: 700px) {

@@ -710,7 +710,7 @@ main.piece #piece-notice.error .notice-dot {
   align-items: center;
   gap: 2px;
   width: 22px;
-  color: #7f8f78;
+  color: #92a38b;
 }
 .week-day.played {
   color: #c8d8a7;
@@ -771,7 +771,7 @@ main.piece #piece-notice.error .notice-dot {
   width: 18px;
   flex-shrink: 0;
   font-size: 9px;
-  color: #7f8f78;
+  color: #92a38b;
 }
 .map-cell {
   display: inline-block;

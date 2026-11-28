@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { keyAllowed, laneHeight, overlayOpen, statusChip, stepFinished, todayChip } from '../src/piece/stage';
+import { contrastRatio, pieceMarkup, VERDICT } from '../src/piece/view';
+
+const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 describe('status chip', () => {
   it.each([
@@ -47,6 +51,45 @@ describe('overlay guard', () => {
     [false, 'KeyZ', true],
     [false, 'Escape', true],
   ])('open %s, %s -> allowed %s', (open, code, allowed) => expect(keyAllowed(open, code)).toBe(allowed));
+});
+
+describe('accessibility invariants', () => {
+  it('gives every button in the page shell an explicit type', () => {
+    const buttons = pieceMarkup().match(/<button[^>]*>/g) ?? [];
+    expect(buttons.length).toBeGreaterThan(20);
+    for (const button of buttons) expect(button, button).toContain('type="button"');
+  });
+
+  it('points the three header buttons at the one menu dialog and starts it closed', () => {
+    const markup = pieceMarkup();
+    for (const id of ['piece-menu', 'piece-today-chip', 'piece-status-chip']) {
+      const tag = markup.match(new RegExp(`<button id="${id}"[^>]*>`))?.[0] ?? '';
+      expect(tag, id).toContain('aria-controls="piece-drawer"');
+      expect(tag, id).toContain('aria-expanded="false"');
+    }
+  });
+
+  it('keeps the muted verdict colours at WCAG AA on the stage and result backgrounds', () => {
+    for (const background of ['#171f1b', '#202a22'])
+      for (const verdict of ['cannot-check', 'unchecked'])
+        expect(contrastRatio(VERDICT[verdict], background), `${verdict} on ${background}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('ships the raised muted colours and no lower-contrast leftover', () => {
+    expect(source('src/piece/view.ts')).not.toContain('#6f7d72');
+    expect(source('src/styles.css')).not.toContain('#80927f');
+    expect(source('src/styles.css')).toContain('#94a693');
+    expect(source('src/piece/styles.css')).not.toContain('#7f8f78');
+    expect(source('src/piece/styles.css')).toContain('#92a38b');
+  });
+
+  it('shows a focus ring on links, text areas and the add panel cards', () => {
+    expect(source('src/styles.css')).toMatch(/a:focus-visible,\s*textarea:focus-visible/);
+    for (const file of ['src/piece/add-panel.css', 'src/piece/reader.css'])
+      expect(source(file), file).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid #bdcf91/);
+    expect(source('src/piece/add-panel.css')).not.toMatch(/\.add-report:focus\s*\{\s*outline:\s*none/);
+    expect(source('src/piece/reader.css')).not.toMatch(/\.add-reader-card:focus\s*\{\s*outline:\s*none/);
+  });
 });
 
 describe('lane height', () => {

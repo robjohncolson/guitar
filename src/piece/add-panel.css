@@ -171,8 +171,12 @@ main.piece #piece-add .add-by {
   font-weight: 400;
   color: var(--muted);
 }
-main.piece #piece-add .add-report:focus {
+main.piece #piece-add .add-report:focus:not(:focus-visible) {
   outline: none;
+}
+main.piece #piece-add .add-report:focus-visible {
+  outline: 2px solid #bdcf91;
+  outline-offset: 2px;
 }
 main.piece #piece-add .add-step h3[tabindex]:focus-visible {
   outline: 2px solid #bdcf91;
