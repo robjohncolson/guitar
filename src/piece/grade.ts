@@ -1,4 +1,6 @@
 import type { Exercise, XEvent } from './exercise';
+import { cueMidi, type Lesson } from '../trainer/curriculum';
+import { grade as gradeLesson, type Attack as LessonAttack } from '../trainer/grader';
 import {
   attackRise,
   eventContext,
@@ -42,6 +44,8 @@ export interface PieceGrade {
   tuning: number;
   feedback: string;
   offset: number;
+  /** Foundations `rests`: how many damped releases were held for their written length, or null when none is checked. */
+  articulation?: number | null;
 }
 export interface TakeAudio {
   samples: Float32Array;
@@ -411,6 +415,88 @@ export function gradeAttacks(
     tuning: 0,
     feedback,
     offset: offsets.length ? offsets[Math.floor(offsets.length / 2)] : 0,
+  };
+}
+
+/**
+ * Foundations lessons are graded by the guitar course's own grader, untouched: its frozen microphone thresholds, its
+ * damped-release check for `rests`, its rhythm-only reading of `strum` and its handling of unclear input. This thin
+ * adapter only maps that Grade onto the Pieces result shape; it never judges an attack itself.
+ */
+export function gradeFoundationsLesson(
+  lesson: Lesson,
+  bpm: number,
+  attacks: LessonAttack[],
+  take: Pick<TakeAudio, 'coverage' | 'clipped' | 'interrupted'>,
+  offset: number,
+): PieceGrade {
+  const result = gradeLesson(
+    lesson,
+    bpm,
+    { attacks, coverage: take.coverage, clipped: take.clipped, interrupted: take.interrupted },
+    offset,
+  );
+  let heard = 0,
+    wrongOrMissing = 0,
+    unclear = 0;
+  const events: EventResult[] = result.notes.map((note) => {
+    const cue = lesson.notes[note.index],
+      midi = cueMidi(cue),
+      // The guitar grader names a wrong pitch in the note's own mark instead of the timing; Pieces carries the pitch
+      // in the note verdict, so such an event shows as on time while its verdict says a different note sounded.
+      mark: EventResult['mark'] = note.mark === 'uncertain' ? 'unsure' : note.mark === 'wrong' ? 'good' : note.mark;
+    let verdict: NoteResult['verdict'], reason: string;
+    if (note.mark === 'wrong') {
+      wrongOrMissing++;
+      verdict = 'wrong';
+      reason = 'a different pitch sounded';
+    } else if (note.mark === 'missed') {
+      verdict = 'unchecked';
+      reason = 'no attack was heard here';
+    } else if (note.mark === 'uncertain') {
+      unclear++;
+      verdict = 'unclear';
+      reason = 'the pitch was not clear';
+    } else if (lesson.rhythmOnly) {
+      verdict = 'unchecked';
+      reason = 'timing only';
+    } else {
+      heard++;
+      verdict = 'heard';
+      reason = 'pitch matched';
+    }
+    return {
+      index: note.index,
+      beat: cue.beat,
+      mark,
+      ...(note.offset !== undefined ? { offset: note.offset } : {}),
+      notes: [
+        {
+          midi,
+          verdict,
+          ...(note.mark === 'wrong' && note.heard !== undefined ? { heardAs: Math.round(note.heard) } : {}),
+          reason,
+        },
+      ],
+    };
+  });
+  return {
+    trusted: result.trusted,
+    reason: result.reason,
+    events,
+    timing: result.timing,
+    pitch: result.pitch,
+    articulation: result.articulation,
+    score: result.score,
+    extras: result.extras,
+    extraNotes: [],
+    coverage: result.coverage,
+    checked: heard + wrongOrMissing,
+    unclear,
+    cannot: 0,
+    tuning: 0,
+    feedback: result.feedback,
+    offset: result.offset,
   };
 }
 

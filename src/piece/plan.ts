@@ -1,7 +1,7 @@
 import type { Exercise, XEvent } from './exercise';
 
 /** Every sound of an attempt on the audio clock: demonstration, count-in, then the scored window. */
-export type PieceKind = 'practice' | 'demo' | 'calibration';
+export type PieceKind = 'practice' | 'demo' | 'calibration' | 'creative';
 export interface Sound {
   at: number;
   kind: 'click' | 'note' | 'pip';
@@ -66,7 +66,8 @@ export function planExercise(
       sounds,
     };
   }
-  const demo = kind === 'demo' || demonstrate,
+  const creative = kind === 'creative',
+    demo = !creative && (kind === 'demo' || demonstrate),
     demoLength = demo ? ex.beats * period : 0;
   if (demo) sounds.push(...notesOf(ex.events, start, period, timbre, 0.7));
   if (kind === 'demo')
@@ -81,6 +82,10 @@ export function planExercise(
       beatsPerBar: ex.beatsPerBar,
       sounds,
     };
+  // A creative answer is never scored: it gets the count-in and the full click track, with no demonstration, no
+  // backing notes and no fading support, matching the guitar course's planSession.
+  const clicks = creative ? 0 : support,
+    backingEvents = creative ? [] : backing;
   const countAt = start + demoLength + (demo ? 1.5 * period : 0),
     playAt = countAt + ex.beatsPerBar * period,
     end = playAt + ex.beats * period;
@@ -91,12 +96,11 @@ export function planExercise(
   }
   for (let i = 0; i < ex.beats; i++) {
     const downbeat = Math.abs(i % ex.beatsPerBar) < 1e-9;
-    if (support < 2 || downbeat)
-      sounds.push({ at: playAt + i * period, kind: 'click', length: 0.01, accent: downbeat });
-    if (sub && support < 2) sounds.push({ at: playAt + (i + 0.5) * period, kind: 'click', length: 0.01, level: 0.45 });
+    if (clicks < 2 || downbeat) sounds.push({ at: playAt + i * period, kind: 'click', length: 0.01, accent: downbeat });
+    if (sub && clicks < 2) sounds.push({ at: playAt + (i + 0.5) * period, kind: 'click', length: 0.01, level: 0.45 });
   }
-  const backTimbre = backing.some((e) => e.notes.some((n) => n.string !== undefined)) ? 'guitar' : 'piano';
-  if (backing.length) sounds.push(...notesOf(backing, playAt, period, backTimbre, 0.45));
+  const backTimbre = backingEvents.some((e) => e.notes.some((n) => n.string !== undefined)) ? 'guitar' : 'piano';
+  if (backingEvents.length) sounds.push(...notesOf(backingEvents, playAt, period, backTimbre, 0.45));
   return {
     kind,
     start,
@@ -104,7 +108,7 @@ export function planExercise(
     end,
     finish: end + 0.7,
     period,
-    support,
+    support: clicks,
     beatsPerBar: ex.beatsPerBar,
     sounds: sounds.sort((a, b) => a.at - b.at),
   };

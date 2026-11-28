@@ -8,6 +8,7 @@ import type { Ear } from '../audio/ear';
 import { analyzeTake } from '../trainer/analyze';
 import {
   gradeAttacks,
+  gradeFoundationsLesson,
   gradeKeys,
   KeyJudge,
   LENIENCY,
@@ -16,6 +17,7 @@ import {
   type Leniency,
   type PieceGrade,
 } from './grade';
+import { lessonById } from '../trainer/curriculum';
 import { AudioClock } from './clock';
 import { planExercise, type PieceKind, type PiecePlan, type Sound } from './plan';
 import { PieceVoice } from './voice';
@@ -315,6 +317,8 @@ export class PieceAudio {
       if (needsPitch) {
         const ear = await this.loadEar();
         if (generation !== this.generation) return;
+        // Recorded-take grading needs real CREPE (ear.ts refuses recorded analysis in the labelled FALLBACK: YIN mode), so a
+        // pitch-checked take is refused up front instead of recording a take that cannot be graded.
         if (!this.model.startsWith('CREPE ready'))
           throw new Error('CREPE is not ready. Reload to retry; plucked-note checks need the real pitch model.');
         void ear;
@@ -655,7 +659,8 @@ export class PieceAudio {
       generation = this.generation;
     this.plan = undefined;
     this.busy = true;
-    this.analysis = 'Listening back to the take…';
+    // A creative answer is kept as a recording to hear back, never analysed or scored.
+    this.analysis = plan.kind === 'creative' ? '' : 'Listening back to the take…';
     if (plan.kind === 'calibration') {
       const observed = pipOnsets(capture.samples, context.sampleRate).map((t) => t + capture.from);
       const expected = plan.sounds.map((e) => e.at - outputDelay(context));
@@ -673,7 +678,9 @@ export class PieceAudio {
       interrupted = this.interrupted || !capture.ready;
     let result: PieceGrade | undefined;
     try {
-      if (current.exercise.instrument === 'piano') {
+      if (plan.kind === 'creative') {
+        // Unscored by contract: the take is playable and loopable, but it never earns or costs a grade.
+      } else if (current.exercise.instrument === 'piano') {
         result = await this.analyse({
           exercise: current.exercise,
           bpm: current.bpm,
@@ -706,13 +713,11 @@ export class PieceAudio {
           !pitched,
           ear?.batchReady ? (frames, progress) => ear.analyzeMany(frames, progress) : undefined,
         );
-        result = gradeAttacks(
-          current.exercise,
-          current.bpm,
-          attacks,
-          { coverage, clipped: clipped / Math.max(1, capture.samples.length), interrupted },
-          current.offset,
-        );
+        const heard = { coverage, clipped: clipped / Math.max(1, capture.samples.length), interrupted };
+        // A Foundations lesson is graded by the guitar course's own frozen rules; other guitar takes by Pieces'.
+        result = current.exercise.lessonId
+          ? gradeFoundationsLesson(lessonById(current.exercise.lessonId), current.bpm, attacks, heard, current.offset)
+          : gradeAttacks(current.exercise, current.bpm, attacks, heard, current.offset);
       }
     } catch (error) {
       if (generation === this.generation) {

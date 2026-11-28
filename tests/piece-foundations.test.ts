@@ -6,7 +6,9 @@ import {
   FOUNDATIONS_STAGES,
   foundationsExercise,
 } from '../src/piece/foundations';
-import { cueMidi, lessons, stages } from '../src/trainer/curriculum';
+import { cueMidi, lessons, stages, type Lesson } from '../src/trainer/curriculum';
+import { gradeFoundationsLesson } from '../src/piece/grade';
+import { planExercise } from '../src/piece/plan';
 
 const curriculum = buildFoundationsCurriculum();
 const unitOf = (id: string) => curriculum.units.find((unit) => unit.id === id)!;
@@ -97,5 +99,112 @@ describe('Foundations curriculum', () => {
     expect(ear.byEar).toBe(true);
     expect(earExercise.byEar).toBe(true);
     expect(earExercise.events.every((event) => event.grade === 'pitch')).toBe(true);
+  });
+});
+
+/** The same take the guitar course grades: each cue played exactly on its beat, with a chosen release length. */
+const takeLesson = (lesson: Lesson, duration: number | undefined, bpm = 60, coverage = 1) => {
+  const period = 60 / bpm;
+  return gradeFoundationsLesson(
+    lesson,
+    bpm,
+    lesson.notes.map((cue) => ({
+      t: cue.beat * period,
+      midi: cueMidi(cue),
+      confidence: 1,
+      duration,
+    })),
+    { coverage, clipped: 0 },
+    0,
+  );
+};
+
+describe('creative takes', () => {
+  it('plans a count-in and the full click track with no demonstration, support or backing', () => {
+    const ex = foundationsExercise(unitOf('pulse')),
+      plan = planExercise(ex, 60, 0, 'creative', 2, true, ex.events);
+    expect(plan.kind).toBe('creative');
+    expect(plan.support).toBe(0);
+    expect(plan.sounds.every((sound) => sound.kind === 'click')).toBe(true);
+    expect(plan.playAt - plan.start).toBeCloseTo(4, 6);
+    expect(plan.end - plan.playAt).toBeCloseTo(ex.beats, 6);
+    expect(plan.sounds.filter((sound) => sound.kind === 'click' && sound.at >= plan.playAt - 1e-9)).toHaveLength(
+      ex.beats,
+    );
+  });
+});
+
+describe('Foundations grading', () => {
+  it('scores damped releases from the guitar course’s own articulation rule', () => {
+    const rests = lessons.find((lesson) => lesson.id === 'rests')!;
+    const good = takeLesson(rests, 0.75),
+      short = takeLesson(rests, 0.3),
+      long = takeLesson(rests, 1.2);
+    expect(good.articulation).toBe(1);
+    expect(good.score).toBe(1);
+    expect(good.trusted).toBe(true);
+    expect(good.events.every((event) => event.mark === 'good')).toBe(true);
+    expect(short.articulation).toBe(0);
+    expect(short.score).toBe(0);
+    expect(short.feedback).toBe('Let the short notes last a little longer before muting.');
+    expect(long.articulation).toBe(0);
+    expect(long.score).toBe(0);
+    expect(long.feedback).toBe('Touch the string sooner so the marked rests become quiet.');
+  });
+
+  it('keeps strum rhythm-only: no pitch score and no articulation', () => {
+    const strum = lessons.find((lesson) => lesson.id === 'strum')!;
+    const graded = takeLesson(strum, undefined);
+    expect(graded.pitch).toBeNull();
+    expect(graded.articulation).toBeNull();
+    expect(graded.trusted).toBe(true);
+    expect(graded.events.every((event) => event.mark === 'good')).toBe(true);
+    expect(graded.events.every((event) => event.notes[0].verdict === 'unchecked')).toBe(true);
+    expect(graded.events.every((event) => event.notes[0].reason === 'timing only')).toBe(true);
+    expect(graded.checked).toBe(0);
+  });
+
+  it('names a wrong pitch and never invents a score for unclear or untrusted input', () => {
+    const pulse = lessons.find((lesson) => lesson.id === 'pulse')!,
+      period = 1,
+      wrong = gradeFoundationsLesson(
+        pulse,
+        60,
+        pulse.notes.map((cue) => ({ t: cue.beat * period, midi: cueMidi(cue) + 1, confidence: 1, duration: 0.5 })),
+        { coverage: 1, clipped: 0 },
+        0,
+      );
+    expect(wrong.events.every((event) => event.mark === 'good')).toBe(true);
+    expect(wrong.events[0].notes[0]).toMatchObject({ verdict: 'wrong' });
+    expect(wrong.events[0].notes[0].heardAs).toBe(cueMidi(pulse.notes[0]) + 1);
+    expect(wrong.pitch).toBe(0);
+    expect(wrong.score).toBe(0);
+    expect(wrong.checked).toBe(pulse.notes.length);
+
+    const unclear = gradeFoundationsLesson(
+      pulse,
+      60,
+      pulse.notes.map((cue) => ({ t: cue.beat * period, midi: cueMidi(cue), confidence: 0.2, duration: 0.5 })),
+      { coverage: 1, clipped: 0 },
+      0,
+    );
+    expect(unclear.trusted).toBe(false);
+    expect(unclear.events.every((event) => event.mark === 'unsure')).toBe(true);
+    expect(unclear.events.every((event) => event.notes[0].verdict === 'unclear')).toBe(true);
+    expect(unclear.checked).toBe(0);
+    expect(unclear.unclear).toBe(pulse.notes.length);
+
+    const gappy = takeLesson(pulse, 0.5, 60, 0.5);
+    expect(gappy.trusted).toBe(false);
+    expect(gappy.reason).toMatch(/gaps/);
+    const interrupted = gradeFoundationsLesson(
+      pulse,
+      60,
+      pulse.notes.map((cue) => ({ t: cue.beat * period, midi: cueMidi(cue), confidence: 1, duration: 0.5 })),
+      { coverage: 1, clipped: 0, interrupted: true },
+      0,
+    );
+    expect(interrupted.trusted).toBe(false);
+    expect(interrupted.reason).toMatch(/interrupted/);
   });
 });
