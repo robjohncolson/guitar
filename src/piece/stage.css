@@ -537,6 +537,54 @@ main.piece .lane-line {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Singing's own bar above the lane: the step's one-line cue and the syllable pills. It wraps to two compact lines on
+   a phone and stays a single row on the desktop; `Lyrics` appears only when the active piece has `W:` words. */
+main.piece .voice-lane-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+  padding: 4px var(--sp-4);
+}
+main.piece .voice-cue {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+main.piece .syllable-toggle {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+main.piece .syllable-toggle button {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+main.piece .syllable-toggle button[aria-pressed='true'] {
+  border-color: var(--accent-singing);
+  background: var(--accent-singing);
+  color: var(--on-fill);
+}
+main.piece .syllable-toggle button:disabled {
+  opacity: 0.5;
+}
 main.piece .lane-wrap {
   height: 300px;
   border-width: 1px 0;
@@ -1081,6 +1129,16 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .act-keys {
     display: none;
   }
+  main.piece .voice-lane-bar {
+    padding: 4px var(--sp-3);
+  }
+  main.piece .syllable-toggle {
+    width: 100%;
+    margin-left: 0;
+  }
+  main.piece .syllable-toggle button {
+    flex: 1 1 auto;
+  }
   main.piece :is(#piece-today-chip, #piece-status-chip, .practice-state, #piece-place) {
     display: none;
   }
@@ -1207,7 +1265,7 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
-    grid-template-areas: 'inst inst' 'hud next' 'head head' 'lane lane' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
+    grid-template-areas: 'inst inst' 'hud next' 'head head' 'vbar vbar' 'lane lane' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
     grid-template-rows: auto 1fr;
     column-gap: 24px;
     align-items: start;
@@ -1267,6 +1325,10 @@ main.piece:not(.calm) .drawer[open] {
     grid-area: head;
     margin: var(--sp-2) 0 var(--sp-1);
     padding: 0;
+  }
+  main.piece .voice-lane-bar {
+    grid-area: vbar;
+    padding: 0 0 var(--sp-1);
   }
   main.piece .lane-wrap {
     grid-area: lane;

@@ -4,6 +4,7 @@ import { compile } from '../src/piece/notation';
 import { LADDER } from '../src/piece/curriculum';
 import { fromBars, type Exercise } from '../src/piece/exercise';
 import { SINGING_STAGES, melodyFromScore, singingBacking, singingExercise, singingUnits } from '../src/piece/singing';
+import { voiceSyllables } from '../src/piece/voice-lane';
 
 const score = compile(gymnopedie).score!;
 const bars = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -127,6 +128,11 @@ describe('singing exercises', () => {
       exercise = singingExercise(sung, singingUnits(sung)[0], { lowMidi: 60, highMidi: 72 });
     expect(exercise.events.map((event) => event.lyric ?? null)).toEqual(['Hel-', 'lo', null, 'world']);
     expect(exercise.events.map((event) => event.notes[0].lyric ?? null)).toEqual(['Hel-', 'lo', null, 'world']);
+    // The lyric is what the lane writes under the bars; a note with no word falls back to the neutral syllable.
+    expect(voiceSyllables(exercise, 'lyrics')).toEqual(['Hel-', 'lo', 'la', 'world']);
+    expect(voiceSyllables(exercise, 'la')).toEqual(['la', 'la', 'la', 'la']);
+    expect(voiceSyllables(exercise, 'solfege')).toEqual(['do', 're', 'mi', 'sol']);
+    expect(voiceSyllables(exercise, 'notes')).toEqual(['C4', 'D4', 'E4', 'G4']);
   });
 
   it('records the shift on the take', () => {

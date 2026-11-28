@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { chordBox, handColour, laneResized, setLaneHeight } from '../src/piece/view';
-import { voiceSpan, voiceY } from '../src/piece/voice-lane';
+import { voiceSpan, voiceSyllables, voiceY } from '../src/piece/voice-lane';
 import { DARK_THEME } from '../src/piece/theme';
 import type { Exercise } from '../src/piece/exercise';
 
@@ -103,4 +103,16 @@ it('keeps a vocal lane with no notes usable and puts a single pitch in its middl
     oneSpan = voiceSpan(one);
   expect(oneSpan).toEqual({ low: 61, high: 67 });
   expect(voiceY(64, oneSpan, 0, 60)).toBeCloseTo(30, 6);
+});
+
+it('writes one syllable under every vocal bar in each mode', () => {
+  const ex = voiceExercise([60, 62, 64]);
+  expect(voiceSyllables(ex, 'la')).toEqual(['la', 'la', 'la']);
+  expect(voiceSyllables(ex, 'solfege')).toEqual(['do', 're', 'mi']);
+  expect(voiceSyllables(ex, 'notes')).toEqual(['C4', 'D4', 'E4']);
+  // A piece with no `W:` words has nothing of its own to sing, so it falls back to the neutral syllable.
+  expect(voiceSyllables(ex, 'lyrics')).toEqual(['la', 'la', 'la']);
+  // An event with no note carries no label.
+  const gap: typeof ex = { ...ex, events: [{ beat: 0, grade: 'pitch', notes: [] }] };
+  expect(voiceSyllables(gap, 'la')).toEqual([undefined]);
 });

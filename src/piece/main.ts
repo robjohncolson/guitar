@@ -76,6 +76,7 @@ import {
   voiceRangeLabel,
 } from './view';
 import { drawVoiceLane, type VoicePoint } from './voice-lane';
+import { defaultSyllableMode, type SyllableMode } from './syllables';
 import {
   defaultVoiceSettings,
   VOICE_PRESETS,
@@ -283,6 +284,8 @@ let instrument: 'piano' | 'guitar' | 'voice' = progress.selected.instrument,
   unit: Unit,
   exercise: Exercise,
   manualBpm: number | undefined;
+/** What is written under each vocal note, and the course the learner last picked it for. */
+let syllableMode: SyllableMode = 'la';
 /** A trouble-spot loop: bars of the step played alone, away from the tempo ladder. While it runs, `exercise` is the spot and `unit` stays the step. */
 let spot:
   | {
@@ -339,6 +342,7 @@ let lastTake = '',
   nextAction: NextLine['action'];
 // Computer keyboard and MIDI input: a per-browser preference, kept apart from practice progress.
 const INPUT = 'piece.input.v1';
+const SYLLABLE_MODES: readonly SyllableMode[] = ['la', 'solfege', 'notes', 'lyrics'];
 const inputPrefs = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(INPUT) ?? '{}');
@@ -352,6 +356,8 @@ const inputPrefs = (() => {
       firstDemo: v.firstDemo !== false,
       refTone: v.refTone !== false,
       piece: typeof v.piece === 'string' ? v.piece : '',
+      syllable: SYLLABLE_MODES.includes(v.syllable) ? (v.syllable as SyllableMode) : undefined,
+      syllableCourse: typeof v.syllableCourse === 'string' ? v.syllableCourse : '',
     };
   } catch {
     return {
@@ -364,6 +370,8 @@ const inputPrefs = (() => {
       firstDemo: true,
       refTone: true,
       piece: '',
+      syllable: undefined as SyllableMode | undefined,
+      syllableCourse: '',
     };
   }
 })();
@@ -925,6 +933,7 @@ function selectUnit(id: string): void {
   el<HTMLDetailsElement>('piece-about-step').open = false;
   unit = units().find((u) => u.id === id) ?? units()[0];
   exercise = stepExercise();
+  syncSyllableMode();
   prepareEar();
   progress.selected.unit = unit.id;
   // A built-in course locks its own instrument; another piece gets back the learner's own instrument choice.
@@ -997,6 +1006,7 @@ function selectUnit(id: string): void {
   el('piece-result').hidden = true;
   notice = undefined;
   paintVoiceDetails();
+  paintVoiceLaneBar();
   if (dropped) say('unanswered');
   paintCourse();
   paintToday();
@@ -1020,6 +1030,37 @@ function paintVoiceDetails(): void {
   );
   text('voice-range-status', voiceRangeSaid);
   updateVoiceCheck();
+}
+/**
+ * The syllable mode a step opens in: its own default, unless the learner picked one for this same course. `Lyrics`
+ * survives only where the piece really has `W:` words; on every built-in course it falls back to that step's default.
+ */
+function syncSyllableMode(): void {
+  const course = pack?.id ?? '',
+    hasLyrics = Boolean(exercise?.events.some((event) => event.lyric)),
+    chosen = inputPrefs.syllableCourse === course ? inputPrefs.syllable : undefined;
+  syllableMode = chosen && (chosen !== 'lyrics' || hasLyrics) ? chosen : defaultSyllableMode(course, unit, hasLyrics);
+}
+/**
+ * Singing's own bar above the lane: the step's one-line cue and the syllable pills. It is hidden on the piano and the
+ * guitar, and `Lyrics` appears only when the active user-imported piece carries its own `W:` syllables.
+ */
+function paintVoiceLaneBar(): void {
+  const voice = instrument === 'voice' && Boolean(exercise);
+  el('voice-lane-bar').hidden = !voice;
+  if (!voice) return;
+  const hasLyrics = Boolean(exercise.events.some((event) => event.lyric));
+  el('syl-lyrics').hidden = !hasLyrics;
+  for (const [id, mode] of [
+    ['syl-la', 'la'],
+    ['syl-solfege', 'solfege'],
+    ['syl-notes', 'notes'],
+    ['syl-lyrics', 'lyrics'],
+  ] as const)
+    el(id).setAttribute('aria-pressed', String(syllableMode === mode));
+  const cue = unit.cue ?? (syllableMode === 'la' && !isBuiltIn() ? "Sing on 'la' — the L marks each note" : '');
+  text('voice-cue', cue);
+  el('voice-cue').hidden = !cue;
 }
 /** The range-check flow's words and buttons. It is open only after the learner asked for it. */
 function updateVoiceCheck(): void {
@@ -2294,6 +2335,20 @@ const stageSwitch = (target: 'guitar' | 'piano' | 'voice') => {
 el('stage-inst-guitar').onclick = () => stageSwitch('guitar');
 el('stage-inst-piano').onclick = () => stageSwitch('piano');
 el('stage-inst-voice').onclick = () => stageSwitch('voice');
+/**
+ * The syllable pills write one word under every vocal note. The learner's pick is remembered for this course, and a
+ * take in progress keeps its labels; picking a mode never starts a take or touches the microphone.
+ */
+const chooseSyllable = (mode: SyllableMode) => {
+  if (active() || instrument !== 'voice') return;
+  if (mode === 'lyrics' && !exercise?.events.some((event) => event.lyric)) return;
+  syllableMode = mode;
+  inputPrefs.syllable = mode;
+  inputPrefs.syllableCourse = pack?.id ?? '';
+  saveInput();
+  paintVoiceLaneBar();
+};
+for (const mode of SYLLABLE_MODES) el(`syl-${mode}`).onclick = () => chooseSyllable(mode);
 el('piece-start').onclick = () => {
   void start('practice');
 };
@@ -3333,6 +3388,10 @@ function paint(): void {
       'stage-inst-guitar',
       'stage-inst-piano',
       'stage-inst-voice',
+      'syl-la',
+      'syl-solfege',
+      'syl-notes',
+      'syl-lyrics',
       'piece-goal',
       'input-mic',
       'input-keys',
@@ -3635,7 +3694,7 @@ function paint(): void {
     level: plan?.kind === 'practice' && audio.micActive ? audio.level : undefined,
     quiet: Boolean(plan) && (plan!.kind !== 'practice' || audio.input !== 'keys'),
   };
-  const signature = `${spot ? spot.id : unit.id}|${instrument}|${p.support}|${hide}|${result ? audio.take?.id : ''}|${[...audio.held].join()}|${keyInput.layout.lower},${keyInput.layout.upper}|${usingKeys()}|${reduced.matches}|${look.lively}|${instrument === 'voice' ? voiceTrace.length : 0}`;
+  const signature = `${spot ? spot.id : unit.id}|${instrument}|${p.support}|${hide}|${result ? audio.take?.id : ''}|${[...audio.held].join()}|${keyInput.layout.lower},${keyInput.layout.upper}|${usingKeys()}|${reduced.matches}|${look.lively}|${instrument === 'voice' ? `${voiceTrace.length}:${syllableMode}` : 0}`;
   if (!moving && laneExercise === exercise && signature === laneSignature) return;
   laneExercise = exercise;
   laneSignature = signature;
@@ -3656,7 +3715,7 @@ function paint(): void {
       sweep,
     );
   else if (instrument === 'voice')
-    drawVoiceLane(lane, exercise, shownPlan, frameNow, p.support, voiceTrace, result, reduced.matches);
+    drawVoiceLane(lane, exercise, shownPlan, frameNow, p.support, voiceTrace, result, reduced.matches, syllableMode);
   else
     drawStrings(
       lane,

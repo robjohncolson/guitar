@@ -134,6 +134,7 @@ export function pieceMarkup(): string {
         </div>
       </div>
       <div class="practice-state"><span id="piece-phase">Ready when you are</span><span id="piece-meter" class="meter" aria-hidden="true" hidden><i></i></span><span id="piece-lane-line" class="lane-line"></span><span id="piece-guidance" hidden></span></div>
+      <div id="voice-lane-bar" class="voice-lane-bar" hidden><p id="voice-cue" class="voice-cue" hidden></p><div id="syllable-toggle" class="syllable-toggle" role="group" aria-label="Sing the notes as"><button id="syl-la" type="button" aria-pressed="true">la</button><button id="syl-solfege" type="button" aria-pressed="false">Solfege</button><button id="syl-notes" type="button" aria-pressed="false">Notes</button><button id="syl-lyrics" type="button" aria-pressed="false" hidden>Lyrics</button></div></div>
       <div class="lane-wrap"><canvas id="piece-lane" role="img" aria-label="The notes to play, falling toward the keys" aria-describedby="unit-text"></canvas></div>
       <p id="unit-text" class="sr-only"></p><p id="piece-notice-live" class="sr-only" role="status" aria-atomic="true"></p><p id="piece-bpm-live" class="sr-only" role="status"></p><p id="piece-take-status" class="sr-only" role="status"></p><div id="unit-shapes" class="unit-shapes"></div>
       <div class="dock">

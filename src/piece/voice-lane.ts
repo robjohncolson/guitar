@@ -1,9 +1,10 @@
-import type { Exercise } from './exercise';
+import type { Exercise, XEvent, XNote } from './exercise';
 import type { PieceGrade } from './grade';
 import type { PiecePlan } from './plan';
 import { noteName } from './score';
 import { laneContext, laneSize, VERDICT } from './view';
 import { DARK_THEME } from './theme';
+import { syllableForNote, tonicForExercise, type SyllableMode } from './syllables';
 
 /**
  * Singing's own stage: time runs left to right and pitch runs up the lane, so the learner sees the shape of the melody
@@ -48,6 +49,29 @@ export function voiceSpan(ex: Exercise): VoiceSpan {
 export function voiceY(midi: number, span: VoiceSpan, top: number, bottom: number): number {
   const range = Math.max(1, span.high - span.low);
   return bottom - ((midi - span.low) / range) * (bottom - top);
+}
+
+/** The note a vocal event sings: its highest pitch, the same one the lane bar and its name are drawn from. */
+function topNote(event: XEvent): XNote | undefined {
+  return event.notes.reduce<XNote | undefined>(
+    (highest, n) => (!highest || n.midi > highest.midi ? n : highest),
+    undefined,
+  );
+}
+
+/**
+ * The syllable written under each vocal bar, one per event in order, in the chosen mode. `undefined` marks an event
+ * with no note to label. Pure, so the labels a singer sees can be checked without a canvas; the lane draws exactly
+ * these strings, from the same note and the same tonic.
+ */
+export function voiceSyllables(ex: Exercise, mode: SyllableMode): (string | undefined)[] {
+  const tonic = tonicForExercise(ex);
+  return ex.events.map((event) => {
+    const note = topNote(event);
+    return note
+      ? syllableForNote({ midi: note.midi, lyric: event.lyric ?? note.lyric }, mode, tonic, ex.keySig)
+      : undefined;
+  });
 }
 
 /** Where the take is in beats and whether it is moving or being sung, read from the plan exactly as the instrument lanes do. */
@@ -99,8 +123,8 @@ function tracePath(
 }
 
 /**
- * Draws the vocal pitch lane. Target bars sit at their written pitch with the note's name and optional user-supplied
- * lyric; the time window scrolls under a steady playhead. During a live take the learner's own pitch guide is drawn as
+ * Draws the vocal pitch lane. Target bars sit at their written pitch with the note's name and the syllable to sing
+ * (a mode's own word, or a user-supplied lyric); the time window scrolls under a steady playhead. During a live take the learner's own pitch guide is drawn as
  * a smooth line (a guide, never a verdict), and after a trusted take the recorded CREPE contour and its cents
  * deviations replace it. Cues fade exactly as the instrument lanes do: with help turned down, or in a by-ear lesson,
  * the bars leave while the take is sung. `reduced` drops the decorative glow; the lane keeps every piece of
@@ -115,6 +139,7 @@ export function drawVoiceLane(
   liveTrace: readonly VoicePoint[] | undefined,
   result: PieceGrade | undefined,
   reduced: boolean,
+  syllableMode: SyllableMode = 'la',
 ): void {
   const { w, h } = laneSize(canvas),
     p = laneContext(canvas, h),
@@ -182,11 +207,9 @@ export function drawVoiceLane(
   const hide = playing && (support >= 1 || Boolean(ex.byEar));
   const events = new Map(result?.trusted ? result.events.map((e) => [e.index, e]) : []);
   const barHeight = Math.max(6, Math.min(12, semitonePx * 0.8));
+  const syllables = voiceSyllables(ex, syllableMode);
   for (const [index, event] of ex.events.entries()) {
-    const note = event.notes.reduce<Exercise['events'][number]['notes'][number] | undefined>(
-      (highest, n) => (!highest || n.midi > highest.midi ? n : highest),
-      undefined,
-    );
+    const note = topNote(event);
     if (!note) continue;
     const x = xOf(event.beat),
       end = xOf(event.beat + Math.max(0.05, note.dur));
@@ -202,17 +225,18 @@ export function drawVoiceLane(
       p.roundRect(x, y - barHeight / 2, width, barHeight, Math.min(4, barHeight / 2));
       p.fill();
       p.globalAlpha = 1;
-      // The note is named above its bar when there is room; a lyric syllable sits under it.
-      const lyric = event.lyric ?? note.lyric;
+      // The note is named above its bar when there is room; in Notes mode the syllable below already names it.
       p.textAlign = 'center';
-      if (width >= 24) {
+      if (width >= 24 && syllableMode !== 'notes') {
         p.fillStyle = rgba(DARK_THEME.text, 0.8);
         p.fillText(noteName(note.midi), x + width / 2, y - barHeight / 2 - 7, width);
       }
-      if (lyric) {
-        p.fillStyle = DARK_THEME.muted;
+      // The syllable (or a user-supplied lyric) sits under every visible bar: the one word to sing on that note.
+      const syllable = syllables[index];
+      if (syllable !== undefined) {
+        p.fillStyle = DARK_THEME.text;
         p.font = `${small ? 10 : 11}px Segoe UI`;
-        p.fillText(lyric, x + width / 2, y + barHeight / 2 + (small ? 12 : 14), Math.max(18, width));
+        p.fillText(syllable, x + width / 2, y + barHeight / 2 + (small ? 12 : 14), Math.max(18, width));
         p.font = `${small ? 9 : 10}px Segoe UI`;
       }
     }
