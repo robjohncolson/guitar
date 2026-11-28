@@ -5,49 +5,32 @@ main.piece {
 }
 main.piece .app-nav {
   gap: 2px;
-  height: 28px;
+  min-height: 44px;
   margin: 0;
   padding: 0 8px;
   font-size: 13px;
 }
 main.piece .app-nav .app-brand {
-  padding: 0 8px;
-  color: var(--ink);
-}
-main.piece .app-nav a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin: -8px 0;
   padding: 0 8px;
-  border: 0;
-  color: var(--muted);
-}
-main.piece .app-nav a[aria-current] {
-  border: 0;
-  font-weight: 600;
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--lime);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
 }
 main.piece .app-nav span {
   padding-right: 8px;
   font-size: 12px;
 }
 
-/* First-visit welcome card (inserted by account code): one short block; the list ends in an ellipsis */
+/* First-visit welcome card (inserted by account code): every step stays readable at every width */
 main.piece .welcome-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'title ok' 'list list';
   align-items: center;
   gap: 0 10px;
-  max-height: 80px;
   margin: 2px 8px 6px;
   padding: 2px 6px 6px 12px;
-  overflow: hidden;
   border-color: var(--line);
   background: var(--card);
   font-size: 13px;
@@ -66,12 +49,8 @@ main.piece .welcome-card strong {
 }
 main.piece .welcome-card ol {
   grid-area: list;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
   margin: 0;
   padding: 0;
-  overflow: hidden;
   list-style: none;
 }
 main.piece .welcome-card li {
@@ -1002,7 +981,7 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .app-nav span {
     display: none;
   }
-  main.piece :is(.welcome-card, #piece-today-chip, #piece-status-chip, .practice-state, #piece-place) {
+  main.piece :is(#piece-today-chip, #piece-status-chip, .practice-state, #piece-place) {
     display: none;
   }
   main.piece .topbar #piece-phase {
@@ -1020,12 +999,9 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .drawer-tools .app-nav {
     display: flex;
     flex-wrap: wrap;
-    height: auto;
+    min-height: 44px;
     padding: 4px 10px;
     border-bottom: 1px solid var(--line);
-  }
-  main.piece .drawer-tools .app-nav a {
-    margin: 0;
   }
   main.piece .dock {
     max-height: calc(100dvh - 8px);
@@ -1086,14 +1062,10 @@ main.piece:not(.calm) .drawer[open] {
   main.piece {
     padding: 0 24px 8px;
   }
-  main.piece .welcome-card ol {
-    -webkit-line-clamp: 2;
-  }
   main.piece .welcome-card {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: 'title list ok';
     gap: 0 16px;
-    max-height: 64px;
     margin: 0 0 4px;
     padding: 2px 8px 2px 16px;
   }

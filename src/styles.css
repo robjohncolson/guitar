@@ -135,25 +135,20 @@ kbd {
 
 .app-nav {
   display: flex;
-  gap: 22px;
+  gap: 10px;
   align-items: center;
-  margin-bottom: 30px;
+  min-height: 44px;
+  margin-bottom: 12px;
   font-size: 13px;
 }
 .app-nav .app-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: #e3ecd7;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.01em;
-}
-.app-nav a {
-  text-decoration: none;
-  color: #a7b6a5;
-  padding: 5px 0;
-}
-.app-nav a[aria-current] {
-  color: #e3ecd7;
-  border-bottom: 1px solid #c8d8a7;
 }
 .app-nav span {
   margin-left: auto;
@@ -162,12 +157,7 @@ kbd {
 }
 @media (max-width: 700px) {
   .app-nav {
-    flex-wrap: wrap;
     row-gap: 6px;
-  }
-  /* Phones: the product name gets its own line, the two links and the account button share the next. */
-  .app-nav .app-brand {
-    flex-basis: 100%;
   }
   .app-nav span {
     display: none;
