@@ -18,6 +18,30 @@ const unitOf = (id: string) => curriculum.units.find((unit) => unit.id === id)!;
 const notesByBeat = (exercise: ReturnType<typeof foundationsExercise>) =>
   new Map(exercise.events.map((event) => [event.beat, event.notes]));
 
+/**
+ * main.ts is the page entry and runs the whole page when imported, so its pure helpers are read from the file and run
+ * with only their own dependencies. This runs the real code in main.ts, not a copy of it.
+ */
+function mainHelper(name: string, params: string, deps: Record<string, unknown>): (...args: any[]) => any {
+  const source = readFileSync(new URL('../src/piece/main.ts', import.meta.url), 'utf8'),
+    start = source.indexOf(`function ${name}(`);
+  expect(start, `${name} is in main.ts`).toBeGreaterThan(-1);
+  const open = source.indexOf('{', start);
+  let depth = 0,
+    end = open;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++;
+    else if (source[i] === '}' && --depth === 0) {
+      end = i + 1;
+      break;
+    }
+  }
+  expect(end, `${name} closes its body`).toBeGreaterThan(open);
+  return new Function(...Object.keys(deps), `return function ${name}(${params}) ${source.slice(open, end)};`)(
+    ...Object.values(deps),
+  ) as (...args: any[]) => any;
+}
+
 describe('Foundations curriculum', () => {
   it('builds every guitar lesson, in order, across the six stages', () => {
     expect(FOUNDATIONS_ID).toBe('foundations');
@@ -238,5 +262,51 @@ describe('“Make it yours” free takes and the starting-point check', () => {
       expect(canPlace(unit, initialUnit(), unit.rungs.length - 1), unit.id).toBe(true);
       expect(canPlace(unit, { ...initialUnit(), learned: true }, unit.rungs.length - 1), unit.id).toBe(false);
     }
+  });
+});
+
+describe('wrong-pitch timing', () => {
+  it('keeps early and late attacks on a wrong pitch, so the strip still shows the timing', () => {
+    const pulse = lessons.find((lesson) => lesson.id === 'pulse')!,
+      offsets = [0, -0.25, 0.25, 0],
+      graded = gradeFoundationsLesson(
+        pulse,
+        60,
+        pulse.notes.map((cue, i) => ({
+          t: cue.beat + offsets[i],
+          midi: cueMidi(cue) + 1,
+          confidence: 1,
+          duration: 0.5,
+        })),
+        { coverage: 1, clipped: 0 },
+        0,
+      );
+    // The pitch is still named wrong in each verdict; only the timing mark recovers the early/late attack.
+    expect(graded.events.every((event) => event.notes[0].verdict === 'wrong')).toBe(true);
+    expect(graded.events.map((event) => event.mark)).toEqual(['good', 'early', 'late', 'good']);
+    expect(graded.events.map((event) => event.offset)).toEqual(offsets);
+  });
+});
+
+describe('deep links', () => {
+  const resolve = mainHelper('resolveBootCourse', 'search, hash, saved', { FOUNDATIONS_ID });
+
+  it('opens the course and step that an old /piece.html address asks for', () => {
+    expect(resolve('?course=foundations', '#pulse', '')).toEqual({ course: 'foundations', step: 'pulse' });
+    expect(resolve('?course=gymnopedie-1', '#R:5-8', 'other')).toEqual({ course: 'gymnopedie-1', step: 'R:5-8' });
+    expect(resolve('?course=%20foundations%20', '', '')).toEqual({ course: 'foundations' });
+    expect(resolve('', '#pulse', 'gymnopedie-1')).toEqual({ course: 'gymnopedie-1', step: 'pulse' });
+    expect(resolve('', '', '')).toEqual({ course: 'foundations' });
+    expect(resolve('', '', 'gymnopedie-1')).toEqual({ course: 'gymnopedie-1' });
+    expect(resolve('', '#', 'gymnopedie-1')).toEqual({ course: 'gymnopedie-1' });
+    // A malformed hash names no step, so the course opens as it would have without it.
+    expect(resolve('', '#%E0%A4%A', '')).toEqual({ course: 'foundations' });
+  });
+
+  it('selects the hashed step only when the opened course holds it', () => {
+    const source = readFileSync(new URL('../src/piece/main.ts', import.meta.url), 'utf8');
+    expect(source).toMatch(
+      /if \(boot\.step && progress\.selected\.piece && units\(\)\.some\(\(u\) => u\.id === boot\.step\)\) selectUnit\(boot\.step\)/,
+    );
   });
 });

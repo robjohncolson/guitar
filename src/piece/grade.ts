@@ -436,6 +436,8 @@ export function gradeFoundationsLesson(
     { attacks, coverage: take.coverage, clipped: take.clipped, interrupted: take.interrupted },
     offset,
   );
+  // The guitar grader's own timing window (read only, never changed here): an attack this close to its beat is on time.
+  const window = Math.min(0.13, (60 / bpm) * 0.16);
   let heard = 0,
     wrongOrMissing = 0,
     unclear = 0;
@@ -443,8 +445,17 @@ export function gradeFoundationsLesson(
     const cue = lesson.notes[note.index],
       midi = cueMidi(cue),
       // The guitar grader names a wrong pitch in the note's own mark instead of the timing; Pieces carries the pitch
-      // in the note verdict, so such an event shows as on time while its verdict says a different note sounded.
-      mark: EventResult['mark'] = note.mark === 'uncertain' ? 'unsure' : note.mark === 'wrong' ? 'good' : note.mark;
+      // in the note verdict. A wrong note keeps its own timing, so the strip still shows early or late attacks.
+      mark: EventResult['mark'] =
+        note.mark === 'uncertain'
+          ? 'unsure'
+          : note.mark === 'wrong'
+            ? note.offset === undefined || Math.abs(note.offset) <= window
+              ? 'good'
+              : note.offset < 0
+                ? 'early'
+                : 'late'
+            : note.mark;
     let verdict: NoteResult['verdict'], reason: string;
     if (note.mark === 'wrong') {
       wrongOrMissing++;

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import gymnopedie from '../src/piece/packs/gymnopedie-1.piece.txt?raw';
 import { compile } from '../src/piece/notation';
 import { buildCurriculum } from '../src/piece/curriculum';
 import { arrange, guitarUnits } from '../src/piece/guitar';
+import { FOUNDATIONS_ID, FOUNDATIONS_TITLE } from '../src/piece/foundations';
 import {
   advanceUnit,
   DAY,
@@ -101,6 +103,30 @@ const card = (units: Record<string, UnitProgress>, visit: Visit, over: Partial<V
     .replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ');
 const movedOf = (units: Record<string, UnitProgress>, visit: Visit) => visitSummary(facts(units, visit))!.moved;
+
+/**
+ * main.ts is the page entry and runs the whole page when imported, so its pure helpers are read from the file and run
+ * with only their own dependencies. This runs the real code in main.ts, not a copy of it.
+ */
+function mainHelper(name: string, params: string, deps: Record<string, unknown>): (...args: any[]) => any {
+  const source = readFileSync(new URL('../src/piece/main.ts', import.meta.url), 'utf8'),
+    start = source.indexOf(`function ${name}(`);
+  expect(start, `${name} is in main.ts`).toBeGreaterThan(-1);
+  const open = source.indexOf('{', start);
+  let depth = 0,
+    end = open;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++;
+    else if (source[i] === '}' && --depth === 0) {
+      end = i + 1;
+      break;
+    }
+  }
+  expect(end, `${name} closes its body`).toBeGreaterThan(open);
+  return new Function(...Object.keys(deps), `return function ${name}(${params}) ${source.slice(open, end)};`)(
+    ...Object.values(deps),
+  ) as (...args: any[]) => any;
+}
 
 it('shows nothing but the sentence when no take was counted in this visit', () => {
   const v = visitOf({});
@@ -446,4 +472,25 @@ it('never warns of loss, and keeps its copy of the page load apart from later ch
   saved.a.days.push('2026-11-23');
   saved.a.rung = 4;
   expect(visit.before.get('a')).toMatchObject({ certified: [0.8], days: ['2026-11-22'], rung: 0 });
+});
+
+describe('the built-in guitar course in the Finish card', () => {
+  it('names Guitar Foundations instead of its raw id', () => {
+    const courseTitle = mainHelper('courseTitle', 'id', {
+      FOUNDATIONS_ID,
+      FOUNDATIONS_TITLE,
+      titleIn,
+      packs: () => [{ id: 'gymnopedie-1', text: gymnopedie }],
+    });
+    expect(courseTitle(FOUNDATIONS_ID)).toBe('Guitar Foundations');
+    expect(courseTitle('gymnopedie-1')).toBe('Gymnopédie No. 1');
+    expect(courseTitle('gone')).toBeUndefined();
+    // The card names progress made in Foundations in this visit, not "another piece" or a raw id.
+    const v = visitOf({});
+    v.units[`${FOUNDATIONS_ID}|pulse`] = { ...initialUnit(), best: 0.5, attempts: 1, last: now };
+    v.visit.counted = 1;
+    expect(card(v.units, v.visit, { title: (id) => courseTitle(id) })).toContain(
+      '1 step made progress in Guitar Foundations.',
+    );
+  });
 });

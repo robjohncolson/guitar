@@ -648,6 +648,7 @@ function loadPack(id: string): void {
   paintVerified();
   el<HTMLInputElement>('piece-goal').value = String(goal());
   el('piece-goal-help').textContent = `Marked "${score.tempo.text || 'no tempo'}"; ${score.tempo.bpm} BPM suggested`;
+  disable('piece-goal', false);
   paintAbout();
   const wanted =
     progress.selected.unit && units().some((u) => u.id === progress.selected.unit) ? progress.selected.unit : landing();
@@ -674,6 +675,8 @@ function loadFoundations(all: Pack[]): void {
   paintVerified();
   el<HTMLInputElement>('piece-goal').value = String(goal());
   el('piece-goal-help').textContent = 'Each lesson keeps its own goal tempo';
+  // Each lesson keeps its own goal tempo, so the field is a read-out here and cannot be edited.
+  disable('piece-goal', true);
   paintAbout();
   const wanted =
     progress.selected.unit && units().some((u) => u.id === progress.selected.unit) ? progress.selected.unit : landing();
@@ -2598,13 +2601,20 @@ addPanelSummary.addEventListener('click', (event) => {
 addPanel.addEventListener('toggle', () => {
   if (addPanel.open) void loadAddPanel();
 });
+/**
+ * A course's title as the piece picker shows it. The built-in guitar course is not a piece pack, so `titleIn` cannot
+ * find it; it is named here instead of showing its raw `foundations` id.
+ */
+function courseTitle(id: string): string | undefined {
+  return id === FOUNDATIONS_ID ? FOUNDATIONS_TITLE : titleIn(packs(), id);
+}
 el('piece-finish').onclick = () => {
   audio.stop();
   player.pause();
   // After a counted take in this visit, the summary card (summary.ts); otherwise the one sentence, as before.
   const piece = pieceCourses(pack.id, courseTag(), curriculum.units, pUnits, gUnits),
     plan = (time: number) => suggestToday(planCourse(), get, time, progress.weakSpots[courseKey()] ?? []),
-    title = (id: string) => titleIn(packs(), id),
+    title = (id: string) => courseTitle(id),
     shown = finishView({ progress, visit, piece, title, notes: session.notes, plan, now: Date.now() });
   el('piece-session').hidden = false;
   if ('html' in shown) el('piece-session').innerHTML = shown.html;
@@ -2916,6 +2926,7 @@ function paint(): void {
       'inst-guitar',
       'inst-accompany',
       'piece-goal',
+      'piece-foundations',
       'input-mic',
       'input-keys',
       'piece-wait',
@@ -2932,7 +2943,8 @@ function paint(): void {
       'piece-bpm-down',
       'piece-bpm-up',
     ])
-      disable(id, running);
+      // Foundations keeps each lesson's own goal tempo, so its goal field stays disabled even while nothing runs.
+      disable(id, id === 'piece-goal' ? running || isFoundations() : running);
   }
   disable('piece-card-hear', !audio.take || running);
   if (!el('piece-result').hidden && !pending && choice === undefined && !running && !reveal)
@@ -3421,7 +3433,30 @@ function live(): Parameters<typeof drawKeys>[8] {
     run: scoring && runFrom && plan ? runFrom.now(audio.now - plan.playAt).run : 0,
   };
 }
-loadPack(progress.selected.piece || FOUNDATIONS_ID);
+interface BootCourse {
+  course: string;
+  step?: string;
+}
+/**
+ * The course and step an address asks for. The old /piece.html address keeps its query and hash (?course=…#step), so
+ * `?course=foundations` opens the built-in guitar course and `?course=<piece id>` opens that piece. With no course
+ * asked, the saved piece is kept, and with neither, Guitar Foundations. The caller uses `step` only when the opened
+ * course holds it.
+ */
+function resolveBootCourse(search: string, hash: string, saved: string): BootCourse {
+  const course = (new URLSearchParams(search).get('course') ?? '').trim() || saved || FOUNDATIONS_ID;
+  let step = hash.startsWith('#') ? hash.slice(1).trim() : hash.trim();
+  try {
+    step = decodeURIComponent(step);
+  } catch {
+    // A malformed hash names no step; the course opens its saved or first step instead.
+    step = '';
+  }
+  return step ? { course, step } : { course };
+}
+const boot = resolveBootCourse(location.search, location.hash, progress.selected.piece);
+loadPack(boot.course);
+if (boot.step && progress.selected.piece && units().some((u) => u.id === boot.step)) selectUnit(boot.step);
 booting = false;
 if (pieceLoad.warning) {
   el('piece-storage').textContent = pieceLoad.warning;
