@@ -528,6 +528,11 @@ main.piece #piece-phase {
   color: var(--lime);
   white-space: nowrap;
 }
+/* The final singing count-in beat asks for a breath instead of a number. It is a calm lavender, not an alarm. */
+main.piece #piece-phase.breathe {
+  border-color: color-mix(in srgb, var(--accent-singing) 55%, transparent);
+  color: var(--accent-singing);
+}
 main.piece .lane-line {
   min-width: 0;
   overflow: hidden;

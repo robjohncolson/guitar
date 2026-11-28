@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { chordBox, handColour, laneResized, setLaneHeight } from '../src/piece/view';
-import { voiceSpan, voiceSyllables, voiceY } from '../src/piece/voice-lane';
+import { countInPhaseText, voiceSpan, voiceSyllables, voiceY } from '../src/piece/voice-lane';
 import { DARK_THEME } from '../src/piece/theme';
 import type { Exercise } from '../src/piece/exercise';
 
@@ -103,6 +103,32 @@ it('keeps a vocal lane with no notes usable and puts a single pitch in its middl
     oneSpan = voiceSpan(one);
   expect(oneSpan).toEqual({ low: 61, high: 67 });
   expect(voiceY(64, oneSpan, 0, 60)).toBeCloseTo(30, 6);
+});
+
+it('asks a singer to breathe on the final count-in beat only', () => {
+  // 4/4 counts down 4, 3, 2 and then asks for the breath on the last beat.
+  expect(countInPhaseText(4, 3.2, 'voice')).toEqual({ text: 'Count in · 4', breathe: false });
+  expect(countInPhaseText(4, 2.5, 'voice')).toEqual({ text: 'Count in · 3', breathe: false });
+  expect(countInPhaseText(4, 1.2, 'voice')).toEqual({ text: 'Count in · 2', breathe: false });
+  expect(countInPhaseText(4, 0.8, 'voice')).toEqual({ text: 'Breathe', breathe: true });
+  expect(countInPhaseText(4, 1, 'voice')).toEqual({ text: 'Breathe', breathe: true });
+  // In 3/4 the breath lands on the third count, not a fixed beat four.
+  expect(countInPhaseText(3, 0.5, 'voice')).toEqual({ text: 'Breathe', breathe: true });
+  expect(countInPhaseText(3, 1.5, 'voice')).toEqual({ text: 'Count in · 2', breathe: false });
+  // Before the count-in starts there is no beat to breathe on.
+  expect(countInPhaseText(4, 0, 'voice')).toEqual({ text: 'Count in · 1', breathe: false });
+});
+
+it('leaves piano and guitar count-ins exactly as they were', () => {
+  for (const instrument of ['piano', 'guitar'] as const)
+    for (const [beatsPerBar, beatLeft, text] of [
+      [4, 3.9, 'Count in · 4'],
+      [4, 2.1, 'Count in · 3'],
+      [4, 1.1, 'Count in · 2'],
+      [4, 0.9, 'Count in · 1'],
+      [3, 0.9, 'Count in · 1'],
+    ] as const)
+      expect(countInPhaseText(beatsPerBar, beatLeft, instrument)).toEqual({ text, breathe: false });
 });
 
 it('writes one syllable under every vocal bar in each mode', () => {

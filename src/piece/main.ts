@@ -75,7 +75,7 @@ import {
   transposeLabel,
   voiceRangeLabel,
 } from './view';
-import { drawVoiceLane, type VoicePoint } from './voice-lane';
+import { countInPhaseText, drawVoiceLane, type VoicePoint } from './voice-lane';
 import { defaultSyllableMode, type SyllableMode } from './syllables';
 import {
   defaultVoiceSettings,
@@ -3613,22 +3613,24 @@ function paint(): void {
     `${instrument === 'piano' ? 'Piano' : instrument === 'voice' ? 'Singing' : pieceCourse() ? 'Guitar' : 'Guitar chords'} · ${usingKeys() ? `Keyboard${keyInput.midiDevices ? ' · MIDI' : ''}` : 'Microphone'}${worst ? ` · ${worst}` : ''}`,
   );
   let phase = audio.busy
-    ? audio.analysis || 'Preparing audio…'
-    : audio.playing || !player.paused
-      ? 'Listen or play along'
-      : 'Ready when you are';
+      ? audio.analysis || 'Preparing audio…'
+      : audio.playing || !player.paused
+        ? 'Listen or play along'
+        : 'Ready when you are',
+    breathe = false;
   if (plan) {
     const countAt = plan.playAt - plan.beatsPerBar * plan.period;
-    phase =
-      plan.kind === 'calibration'
-        ? 'Measuring sound delay…'
-        : plan.kind === 'demo' || now < countAt
-          ? 'Listen'
-          : now < plan.playAt
-            ? `Count in · ${Math.min(plan.beatsPerBar, Math.max(1, Math.ceil((plan.playAt - now) / plan.period)))}`
-            : now < plan.end
-              ? `${plan.kind === 'creative' ? 'Make it yours' : 'Play'} · bar ${barAt(exercise, (now - plan.playAt) / plan.period).number}`
-              : 'Listening to the ending…';
+    if (plan.kind === 'calibration') phase = 'Measuring sound delay…';
+    else if (plan.kind === 'demo' || now < countAt) phase = 'Listen';
+    else if (now < plan.playAt) {
+      const cue = countInPhaseText(plan.beatsPerBar, (plan.playAt - now) / plan.period, instrument);
+      phase = cue.text;
+      breathe = cue.breathe;
+    } else
+      phase =
+        now < plan.end
+          ? `${plan.kind === 'creative' ? 'Make it yours' : 'Play'} · bar ${barAt(exercise, (now - plan.playAt) / plan.period).number}`
+          : 'Listening to the ending…';
   }
   const clock = performance.now(),
     dt = lastFrame ? Math.min(0.25, (clock - lastFrame) / 1000) : 0;
@@ -3643,6 +3645,10 @@ function paint(): void {
     if (wait.done) finishWait(wait);
   }
   text('piece-phase', phase);
+  if (shown.get('phase:breathe') !== String(breathe)) {
+    shown.set('phase:breathe', String(breathe));
+    el('piece-phase').classList.toggle('breathe', breathe);
+  }
   // While the microphone listens, a small meter shows what it hears.
   const hearing = running && audio.micActive;
   if (shown.get('meter') !== String(hearing)) {
@@ -3715,7 +3721,18 @@ function paint(): void {
       sweep,
     );
   else if (instrument === 'voice')
-    drawVoiceLane(lane, exercise, shownPlan, frameNow, p.support, voiceTrace, result, reduced.matches, syllableMode);
+    drawVoiceLane(
+      lane,
+      exercise,
+      shownPlan,
+      frameNow,
+      p.support,
+      voiceTrace,
+      result,
+      reduced.matches,
+      syllableMode,
+      breathe,
+    );
   else
     drawStrings(
       lane,

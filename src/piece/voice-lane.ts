@@ -74,6 +74,22 @@ export function voiceSyllables(ex: Exercise, mode: SyllableMode): (string | unde
   });
 }
 
+/**
+ * What the phase chip says while the count-in runs, and whether this beat is a singer's breath. Beats count down as
+ * they always have on every instrument ("Count in · 4" … "Count in · 1"); the final beat is named "Breathe" for a
+ * voice only, so piano and guitar count-ins are unchanged. Pure, so the rule can be checked without a canvas.
+ */
+export function countInPhaseText(
+  beatsPerBar: number,
+  beatLeft: number,
+  instrument: 'piano' | 'guitar' | 'voice',
+): { text: string; breathe: boolean } {
+  const beats = Math.max(1, Math.floor(beatsPerBar) || 1),
+    count = Math.min(beats, Math.max(1, Math.ceil(beatLeft)));
+  if (instrument === 'voice' && beatLeft > 0 && beatLeft <= 1) return { text: 'Breathe', breathe: true };
+  return { text: `Count in · ${count}`, breathe: false };
+}
+
 /** Where the take is in beats and whether it is moving or being sung, read from the plan exactly as the instrument lanes do. */
 function position(
   ex: Exercise,
@@ -140,6 +156,7 @@ export function drawVoiceLane(
   result: PieceGrade | undefined,
   reduced: boolean,
   syllableMode: SyllableMode = 'la',
+  breathe = false,
 ): void {
   const { w, h } = laneSize(canvas),
     p = laneContext(canvas, h),
@@ -332,6 +349,31 @@ export function drawVoiceLane(
     p.lineTo(x, top - 7);
     p.closePath();
     p.fill();
+    // A calm breath cue at the head of the playhead on the final count-in beat. It is static: with reduced motion it
+    // loses only its soft halo, never its word.
+    if (breathe) {
+      const pillX = Math.round(headX) + 8,
+        pillY = Math.max(1, top - 20),
+        pillW = 62,
+        pillH = 18;
+      p.textAlign = 'center';
+      p.textBaseline = 'middle';
+      p.font = `600 ${small ? 11 : 12}px Segoe UI`;
+      if (!reduced) {
+        p.fillStyle = rgba(DARK_THEME.accentSinging, 0.2);
+        p.beginPath();
+        p.roundRect(pillX - 2, pillY - 2, pillW + 4, pillH + 4, 11);
+        p.fill();
+      }
+      p.fillStyle = DARK_THEME.accentSinging;
+      p.beginPath();
+      p.roundRect(pillX, pillY, pillW, pillH, 9);
+      p.fill();
+      p.fillStyle = DARK_THEME.onFill;
+      p.fillText('Breathe', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+      p.font = `${small ? 9 : 10}px Segoe UI`;
+      p.textAlign = 'left';
+    }
   }
   p.globalAlpha = 1;
 }
