@@ -6,7 +6,18 @@ import { noteName, pcName, type Hand, type Score } from './score';
 /** Tempo rungs as fractions of the goal tempo. Support fades only at the certification rungs. */
 export const LADDER = [0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 1];
 export type UnitKind =
-  'listen' | 'chord' | 'change' | 'hand' | 'together' | 'seam' | 'section' | 'performance' | 'drill' | 'foundations';
+  | 'listen'
+  | 'chord'
+  | 'change'
+  | 'hand'
+  | 'together'
+  | 'seam'
+  | 'section'
+  | 'performance'
+  | 'drill'
+  | 'foundations'
+  | 'warmup'
+  | 'vocal-foundations';
 export const STAGES = [
   'Hear the piece',
   'Chords',
@@ -41,6 +52,8 @@ export interface Unit {
   create?: string;
   byEar?: boolean;
   rhythmOnly?: boolean;
+  /** A gentle warm-up step: it can be sung but never earns or costs ladder progress. */
+  unscored?: boolean;
   lessonId?: string;
 }
 export interface Curriculum {
