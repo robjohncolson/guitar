@@ -1,3 +1,36 @@
+# Reviewer notes (Dev, 2026-11-28) — read these first; they override the plan where they differ
+
+The plan's author could not read file contents. Before editing any file in a step, open it and use the real exported names and signatures. Do not invent APIs.
+
+## Decisions taken
+- D1 = A. Conversion happens at build/author time. Committed `.piece.txt` files are the source of truth, and they are cross-checked against the source MIDI in tests. There is no runtime importer.
+- D2 = A. Add an additive/formant "ooh/aah" choir timbre to PieceVoice (`src/piece/voice.ts`). Leave the existing piano and guitar waves byte-for-byte unchanged. Add no audio files.
+- D3 = B. Autotuned or pitch-corrected recordings are deferred. Raw takes are never played back as the choir.
+- D4 = A. Choral completions live in `piece.trainer.v1` v3 plus optional defaults in `piece.input.v1`. Bump to v4 only if it is truly needed. A bump must write `.backup.v3` first, go through `src/storage/migrate.ts`, and come with a migrate test. It must never overwrite an unreadable save.
+- D5 = A. The `voices:` header with `name@staff:hand` already exists, and every `ScoreNote` already carries `.voice`. Add an optional `kind: choral` header in `src/piece/notation.ts`; today unknown headers only produce a warning. `src/piece/choral.ts` extracts one monophonic line per named voice. `melodyFromScore` and the existing piano/guitar packs must not change behaviour.
+- D6 = A. Choir is its own section under Singing: rounds, then Old 100th, then the hymns, then BWV 269.
+
+## Guardrails (firm)
+- AGENTS.md applies: no streaks, notifications, daily chains, or loss/deficit framing. Copy states gains only, e.g. "2 of 4 parts sung".
+- Microphone listening thresholds are frozen. Do not touch `src/piece/listen.ts` thresholds, `src/trainer/grader.ts`, LENIENCY, or the guitar/piano timing windows.
+- Grading uses the existing CREPE path (`voice-grade.ts`). YIN (`src/audio/ear.ts`) is only a labelled fallback and never grades. If CREPE is unavailable, or the take is silent or interrupted, refuse to score.
+- Syllables are la, solfege, or note names only. Never show or store lyrics. Choral packs contain no `W:`/`w:` lines and no `lyric` fields.
+- No new runtime dependencies and no runtime network calls. `package.json` and `package-lock.json` stay untouched.
+- Use the existing black-and-pastel theme tokens (Singing lavender accent). Don't hard-code new colours that fail light/dark contrast.
+- Show no live per-note grades. Never auto-start the mic on a piece or part switch; singing starts only from an explicit tap.
+
+## Sources and conversion (steps 2, 6–9)
+- Verified source files and `manifest.json` (URLs, licences, measured ranges) are in `C:\Users\rober\scratch\choral-sources\`, in the folders `wikimedia\`, `open-hymnal\` and `mutopia\`. Use these files and do not fetch anything else. Never use music21 corpus, KernScores, CPDL, or the 1931 ELHB settings.
+- Transcribe from the source MIDI (Open Hymnal tracks are ordered S, A, T, B) and use ABC or LilyPond only to confirm spelling and bar lines. Never write notes from memory. Convert one verse, or one or two cycles of a canon.
+- Copy each source MIDI used into `tests/fixtures/choral/` and add it to `tests/fixtures/NOTICE.md`. `tests/piece-choral-packs.test.ts` must cross-check every part (pitch plus onset, within the trimmed span) against its MIDI track with `readMidi` from `src/piece/midi.ts`, the same way `tests/piece-notation.test.ts` does for Gymnopédie.
+- Every pack has these headers: `title`, `composer`, `source` (with URL), `licence`, `redistributable: yes`, `verified: sources`, `pitch-mode: sounding`, and `kind: choral`. Each one has an entry in `src/piece/packs/CHORAL-LICENSE.md`.
+- Every part must be monophonic: no chords and no overlapping notes inside a voice.
+
+## Process for each step
+- Implement only the requested step. Do not `git commit` or `git push`; the reviewer commits. Run `npx vitest run --maxWorkers=2` and `npx prettier --check .` before stopping.
+
+---
+
 > Visibility note: Only the repository file listing at commit 985bee6e7d8c2cc3488a328748fc3d2f9d39b326 and the specifications in choral-gemini-prompt.md are visible here—the raw contents of the files inside the zip cannot be read directly. All file paths below are verified against the 985bee6 tree, and each step instructs the implementer to inspect exact signatures in those files before editing.
 >
 
