@@ -308,7 +308,7 @@ try {
   r = await check(fenced(GOOD.replace('rh: c5:1', `rh: ${'x'.repeat(400)}`)));
   const layout = await evaluate(`(() => {
     const body = document.querySelector('#piece-drawer .drawer-body');
-    const small = [...document.querySelectorAll('#piece-add button, #piece-add input:not(.add-file-input), #piece-add summary, #piece-add label.add-file')]
+    const small = [...document.querySelectorAll('#piece-add button, #piece-add input:not(.add-file-input):not(.sr-only), #piece-add summary, #piece-add label.add-file')]
       .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44)
       .map((e) => e.id || e.dataset.act || e.tagName);
     return { page: [document.documentElement.scrollWidth, innerWidth], drawer: [body.scrollWidth, body.clientWidth], small };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { siteNav } from '../src/ui/nav';
@@ -47,6 +47,30 @@ const reachableFrom = (entry: string): Set<string> => {
   }
   return seen;
 };
+
+/**
+ * The files the page loads before it can do anything: static imports and re-exports only. A dynamic import is its own
+ * chunk, fetched when the feature that owns it asks; type-only imports vanish in the build.
+ */
+const staticallyReachableFrom = (entry: string): Set<string> => {
+  const seen = new Set<string>();
+  const pending = [entry];
+  while (pending.length) {
+    const file = pending.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!/\.tsx?$/.test(file)) continue;
+    const code = readFileSync(file, 'utf8')
+      .replace(/import\s+type\s+[^;]*?;/gs, '')
+      .replace(/\bimport\s*\(\s*['"][^'"]+['"]\s*\)/g, '');
+    for (const specifier of importedSpecifiers(code)) {
+      const next = resolveLocal(file, specifier);
+      if (next) pending.push(next);
+    }
+  }
+  return seen;
+};
+const shippedPath = (file: string) => file.replace(/\\/g, '/');
 
 describe('one Clean Take page', () => {
   it('loads the unified app from index.html and never the retired Trainer entry', () => {
@@ -117,5 +141,31 @@ describe('one Clean Take page', () => {
       'src/piece/midi.ts',
     ])
       expect(shipped.has(resolve(root, file)), file).toBe(false);
+  });
+
+  it('loads TensorFlow.js only when a take asks for the pitch ear, so a piano boot downloads none of it', () => {
+    const boot = staticallyReachableFrom(resolve(root, 'src/entries/piece.ts')),
+      page = staticallyReachableFrom(resolve(root, 'src/piece/main.ts'));
+    // Sanity checks: the boot graph and the page it loads on demand are both really walked.
+    expect(boot.has(resolve(root, 'src/account/boot.ts'))).toBe(true);
+    expect(page.has(resolve(root, 'src/piece/audio.ts'))).toBe(true);
+    for (const graph of [boot, page])
+      expect([...graph].map(shippedPath).some((file) => file.includes('node_modules/@tensorflow/'))).toBe(false);
+    // The ear (and the CREPE model behind it) is reached only through audio.ts's dynamic import, never loaded at boot.
+    expect(boot.has(resolve(root, 'src/audio/ear.ts'))).toBe(false);
+    expect(page.has(resolve(root, 'src/audio/ear.ts'))).toBe(false);
+    expect(text('src/piece/audio.ts')).toMatch(/import\(['"]\.\.\/audio\/ear['"]\)/);
+  });
+
+  it('ships only redistributable bundled pieces and keeps the private-pack build guard', () => {
+    const dir = resolve(root, 'src/piece/packs'),
+      packs = readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .map(shippedPath)
+        .filter((file) => file.endsWith('.piece.txt') && !file.startsWith('local/'));
+    expect(packs.length).toBeGreaterThan(0);
+    for (const file of packs)
+      // A piece marked "redistributable: no" belongs in the git-ignored local folder, never in the shipped build.
+      expect(readFileSync(resolve(dir, file), 'utf8'), file).toMatch(/^redistributable:\s*yes\s*$/m);
+    expect(text('vite.config.ts')).toContain("name: 'keep-private-packs-out'");
   });
 });
