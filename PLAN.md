@@ -48,9 +48,25 @@ Commit `b1003e9` consolidated Clean Take into a single page at `/` (`src/piece/`
 - CREPE stays required for recorded pitch grading. YIN stays a labeled, load-failure-only fallback, as AGENTS.md says.
 - No mic take starts without a clear user action.
 - Existing localStorage progress (the v2 Pieces save, the guitar.trainer.v1 backup, and piece.trainer.v1.backup.v1) must survive. Any schema change goes through the versioned loader, backup, and quarantine path with old-format fixture tests.
-- Accounts and sync stay off. No backend, paid API, or new hosted service. No dependency changes unless a step is marked DECISION NEEDED with the reason.
+- Accounts and sync stay off. No backend, paid API, or new hosted service. No dependency changes at all (package.json and package-lock.json stay untouched); never run `npm ci` or `npm install <pkg>`.
 - "Linus and Lucy" is private and must never appear in a public build, route, manifest, or shipped fixture.
 - All existing tests (807 passing) keep passing after every step. npm run verify passes after every step.
+- Guitar and keyboard (piano) grading must not be loosened: do not edit `src/trainer/grader.ts`, `src/piece/listen.ts` thresholds, `LENIENCY`, timing windows, or any guitar/piano tolerance. Singing tolerance lives only in new voice-specific code.
+- The singing live pitch trace (Step 12) is a labeled visual guide only. It never produces a grade, score, star, or tempo-ladder credit; CREPE alone grades recorded takes.
+- No shipped lyrics: lyrics come only from material the user adds. Never commit lyrics into bundled packs or shipped fixtures.
+- Each step touches only the files it lists (plus tests). Do not start the next step. Do not commit; the reviewer commits.
+
+---
+
+## Reviewer decisions (recorded before implementation)
+
+These DECISION NEEDED items were resolved by the reviewer using the plan's own recommendation, because each is reversible and within the Guardrails:
+
+- **Step 4 — Option A.** Keep the legacy test-only modules and all existing tests; add the import-graph guard so they never enter `dist/`. No test retirement in this plan.
+- **Step 8 — Option A.** Bump `piece.trainer.v1` from v2 to v3 only through `loadVersioned`, which writes `piece.trainer.v1.backup.v2` before upgrading. Old-format v1 and v2 fixture tests are required. `guitar.trainer.v1` and `piece.trainer.v1.backup.v1` stay untouched.
+- **Step 12 — Option A.** A lightweight time-domain pitch tap drives the live visual trace only, labeled "pitch guide (not graded)". CREPE grades every recorded take; YIN remains only the labeled load-failure fallback.
+- **Open Question 4.** Voice tolerance presets are Relaxed ±50¢, Standard ±35¢ (default), and Strict ±20¢, stored as singing-only settings.
+- **Open Question 5.** No change: first-time visitors still land on Guitar Foundations. An instrument chooser on the welcome card is deferred.
 
 ---
 
