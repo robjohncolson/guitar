@@ -78,6 +78,12 @@ Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for t
 - "Linus and Lucy" is private. It must never appear in a public build, route, manifest, or test fixture that ships.
 - Weak-spot and repeat controls must not start a microphone take without a clear user action.
 - All 743 existing tests must keep passing at every step.
+- Reviewer additions (Dev, before execution):
+  - Follow every product contract in AGENTS.md. CREPE stays the default pitch ear; YIN may only appear as the explicitly labeled `FALLBACK: YIN` path, never as a default.
+  - Never run `npm ci`. Do not add, remove or upgrade dependencies (`package.json` / `package-lock.json`) unless the step says so and the owner approved it (see Step 15).
+  - Bumping a stored schema version (Step 2) is one-way for older builds: an older deploy reads a newer `version` as read-only. Every version bump must write `.backup.v<N>` first and must not delete or rewrite `guitar.trainer.v1`.
+  - When a step changes a behavior that AGENTS.md or README.md describes (for example Step 1 changes when spot practice and the loop start a take), update that sentence in the same step.
+  - Touch only the files the step lists, plus tests and the docs rule above. Do not commit; the reviewer commits each step.
 
 ---
 
@@ -105,6 +111,7 @@ Clean Take currently ships two separate Vite pages (`/` via `src/trainer/` for t
 - **Risk or rollback**: Low. Purely removes unintended auto-starts; revert the 4 handler changes in `src/piece/main.ts` if any smoke script expects auto-start (and update `scripts/piece-smoke.mjs` in Step 8 if it clicks `#piece-loop-start` expecting playback).
 
 #### Step 2: Add versioned migration from `guitar.trainer.v1` into `piece.trainer.v1` (v1 -> v2)
+- **DEPENDS ON STEP 4 DECISION (reviewer note)**: how a saved Trainer `Skill` (`bpm`, `support`, `clean` out of 2, `mastered`) maps onto a Pieces unit (`rung` on `LADDER`, `certified`, `learned`) depends on whether Foundations uses the unified ladder (Option A) or keeps the Trainer's BPM progression (Option B). Do not run this step until that decision is made. Also decide whether the one-time import happens now or when the Trainer page is retired (Step 9): while both pages exist, the Trainer page keeps writing `guitar.trainer.v1`, so an early copy goes stale.
 - **Goal**: Migrate existing standalone guitar-course progress (`guitar.trainer.v1`) safely into `piece.trainer.v1` using `src/storage/migrate.ts` (`loadVersioned`, `.backup.v1`, `.quarantine`), preserving every lesson's progress, history, and calibration.
 - **Files**:
   - `src/piece/foundations-migrate.ts` (new, pure migration module)
