@@ -49,6 +49,8 @@ export interface Unit {
   optional?: boolean;
   /** Foundations lesson text and behavior (see `src/piece/foundations.ts`); absent on piano pieces. */
   technique?: string;
+  /** One short line shown on the stage while a step is practised (Vocal Foundations uses it for a singing cue). */
+  cue?: string;
   create?: string;
   byEar?: boolean;
   rhythmOnly?: boolean;
