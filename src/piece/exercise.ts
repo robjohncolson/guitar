@@ -31,7 +31,7 @@ export interface XEvent {
 export interface Exercise {
   id: string;
   title: string;
-  instrument: 'piano' | 'guitar';
+  instrument: 'piano' | 'guitar' | 'voice';
   beatsPerBar: number;
   beats: number;
   keySig: number;
@@ -43,6 +43,8 @@ export interface Exercise {
   shapes?: { beat: number; name: string; frets: string; fingers: string }[];
   /** Foundations: cues hide during a take because the lesson is learned by ear. */
   byEar?: boolean;
+  /** Singing: how far the melody was moved, in semitones, so it sits in the singer's range. */
+  transposedSemitones?: number;
   /** Foundations lesson id (from `src/trainer/curriculum.ts`), which also selects that course's grading. */
   lessonId?: string;
 }
