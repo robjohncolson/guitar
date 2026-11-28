@@ -38,6 +38,8 @@ const notesOf = (events: XEvent[], from: number, period: number, timbre: Sound['
 /**
  * Below 50 BPM a quiet eighth-note click helps keep the slow beat. Support 2 keeps only the bar's first click.
  * backing: notes the app plays during the scored window (the other hand, or the melody under a guitar part).
+ * reference: a starting pitch to sound before the count-in (Singing's optional reference tone); it is never a target
+ * note, never scored, and is left out of demonstrations and calibration.
  */
 export function planExercise(
   ex: Exercise,
@@ -47,6 +49,7 @@ export function planExercise(
   support = 0,
   demonstrate = false,
   backing: XEvent[] = [],
+  reference?: number,
 ): PiecePlan {
   const period = 60 / bpm,
     start = now + 0.4,
@@ -70,6 +73,18 @@ export function planExercise(
     demo = !creative && (kind === 'demo' || demonstrate),
     demoLength = demo ? ex.beats * period : 0;
   if (demo) sounds.push(...notesOf(ex.events, start, period, timbre, 0.7));
+  // A sung starting pitch comes before the count-in. Sounding it over a demonstration would blur the melody, so a
+  // demonstration already carries the starting pitch and the cue is dropped.
+  const referenceLength = reference !== undefined && !demo ? Math.min(1.5, Math.max(0.5, period)) : 0;
+  if (referenceLength)
+    sounds.push({
+      at: start,
+      kind: 'note',
+      midi: reference,
+      length: referenceLength * 0.9,
+      level: 0.55,
+      timbre: 'piano',
+    });
   if (kind === 'demo')
     return {
       kind,
@@ -86,7 +101,7 @@ export function planExercise(
   // backing notes and no fading support, matching the guitar course's planSession.
   const clicks = creative ? 0 : support,
     backingEvents = creative ? [] : backing;
-  const countAt = start + demoLength + (demo ? 1.5 * period : 0),
+  const countAt = start + referenceLength + demoLength + (demo ? 1.5 * period : 0),
     playAt = countAt + ex.beatsPerBar * period,
     end = playAt + ex.beats * period;
   const sub = bpm < 50;

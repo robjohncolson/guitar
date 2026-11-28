@@ -22,6 +22,8 @@ import { AudioClock } from './clock';
 import { planExercise, type PieceKind, type PiecePlan, type Sound } from './plan';
 import { PieceVoice } from './voice';
 import { PianoSampler } from './sampler';
+import { extractVocalContour, gradeVoice } from './voice-grade';
+import { DEFAULT_VOICE } from './voice-range';
 import type { Exercise, XEvent } from './exercise';
 import type { AnalysisRequest } from './analysis.worker';
 
@@ -53,6 +55,74 @@ interface Capture {
 /** Longest a demo, keys take or Wait for me run is held back (ms) for piano recordings that are still arriving. */
 const PIANO_WAIT = 3000;
 
+/**
+ * The live pitch guide's band, in hertz: a sung note from a low bass to a high soprano. This tap is a rough, cheap
+ * time-domain reading for the visual trace only. It is never a grade: CREPE alone reads recorded takes.
+ */
+const TAP_LOW_HZ = 65;
+const TAP_HIGH_HZ = 1100;
+
+/**
+ * Reads a pitch from a time-domain window by normalised autocorrelation, for the live visual pitch guide. Returns MIDI
+ * 0 and confidence 0 when the window is silent or has no clear period. Deliberately small: it runs about every frame
+ * beside the audio clock, so it must never stutter the take's scheduling. Never used for grading.
+ */
+export function tapPitch(samples: Float32Array, rate: number): { midi: number; confidence: number } {
+  const step = rate > 24000 ? 2 : 1,
+    reduced = new Float32Array(Math.floor(samples.length / step));
+  for (let i = 0; i < reduced.length; i++)
+    reduced[i] = step === 1 ? samples[i] : (samples[i * step] + samples[i * step + 1]) / 2;
+  const sr = rate / step,
+    n = Math.min(reduced.length, Math.round(sr * 0.05));
+  if (n < 32) return { midi: 0, confidence: 0 };
+  let energy = 0;
+  for (let i = 0; i < n; i++) energy += reduced[i] * reduced[i];
+  if (energy / n < 1e-6) return { midi: 0, confidence: 0 };
+  const minLag = Math.max(2, Math.floor(sr / TAP_HIGH_HZ)),
+    maxLag = Math.min(n - 2, Math.ceil(sr / TAP_LOW_HZ));
+  if (maxLag <= minLag) return { midi: 0, confidence: 0 };
+  const scores = new Float32Array(maxLag + 1);
+  let best = 0,
+    bestLag = minLag;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let sum = 0,
+      before = 0,
+      after = 0;
+    for (let i = 0; i < n - lag; i++) {
+      const a = reduced[i],
+        b = reduced[i + lag];
+      sum += a * b;
+      before += a * a;
+      after += b * b;
+    }
+    const score = sum / Math.sqrt(before * after + 1e-12);
+    scores[lag] = score;
+    if (score > best) {
+      best = score;
+      bestLag = lag;
+    }
+  }
+  if (best <= 0) return { midi: 0, confidence: 0 };
+  // A strong overtone can make twice the period look just as periodic (an octave down). The shortest local peak that is
+  // nearly as good as the best is the true period, so take that one rather than a broad shoulder of the same peak.
+  let lag = minLag;
+  while (
+    lag <= maxLag &&
+    !(scores[lag] >= best * 0.9 && scores[lag] >= scores[lag - 1] && scores[lag] >= scores[lag + 1])
+  )
+    lag++;
+  if (lag > maxLag) lag = bestLag;
+  // Parabolic interpolation around the peak sharpens the reading between whole samples.
+  const left = scores[lag - 1] ?? scores[lag],
+    right = scores[lag + 1] ?? scores[lag],
+    bend = left - 2 * scores[lag] + right,
+    offset = bend ? (0.5 * (left - right)) / bend : 0,
+    period = lag + Math.max(-0.5, Math.min(0.5, offset)),
+    hz = sr / period;
+  if (!(hz >= TAP_LOW_HZ && hz <= TAP_HIGH_HZ)) return { midi: 0, confidence: 0 };
+  return { midi: 69 + 12 * Math.log2(hz / 440), confidence: Math.max(0, Math.min(1, scores[lag])) };
+}
+
 /** One AudioContext per page. Demonstrations and scoring never overlap; Stop releases the microphone and all sound. */
 export class PieceAudio {
   context?: AudioContext;
@@ -77,6 +147,15 @@ export class PieceAudio {
   click = true;
   deviceKey = '';
   checkPitch = true;
+  /** Singing: how far from the target pitch still counts as in tune, in cents (VOICE_TOLERANCES). */
+  voiceToleranceCents = DEFAULT_VOICE.toleranceCents;
+  /** Singing: sound the melody's starting pitch before the count-in. */
+  referenceTone = true;
+  /** The live pitch guide's last reading, in MIDI (0 when nothing is heard). Never a grade. */
+  liveMidi = 0;
+  liveConfidence = 0;
+  /** A quick range check is listening through the live tap; nothing is recorded, graded or saved. */
+  rangeCheck = false;
   /** mic: listen to an acoustic instrument. keys: grade the computer keyboard or MIDI presses; no microphone. */
   input: 'mic' | 'keys' = 'mic';
   /** Piano sound: the sampled grand, or the simple built-in voice. A take keeps the sound it started with. */
@@ -103,6 +182,9 @@ export class PieceAudio {
   private worker?: Worker;
   private stream?: MediaStream;
   private source?: MediaStreamAudioSourceNode;
+  /** The live pitch guide's tap on the same microphone stream: voice takes and quick range checks only. */
+  private tap?: AnalyserNode;
+  private tapData?: Float32Array<ArrayBuffer>;
   private recorder?: AudioWorkletNode;
   private silent?: GainNode;
   private playback?: AudioBufferSourceNode;
@@ -158,6 +240,11 @@ export class PieceAudio {
     this.source = undefined;
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = undefined;
+    this.tap?.disconnect();
+    this.tap = undefined;
+    this.tapData = undefined;
+    this.liveMidi = 0;
+    this.liveConfidence = 0;
     this.recorder?.disconnect();
     this.recorder?.port.close();
     this.recorder = undefined;
@@ -172,6 +259,7 @@ export class PieceAudio {
     this.capture = undefined;
     this.current = undefined;
     this.level = 0;
+    this.rangeCheck = false;
     this.closeMic();
     this.voice?.stop();
     this.sampler?.stop();
@@ -197,8 +285,8 @@ export class PieceAudio {
     this.playbackGain = undefined;
   }
   /**
-   * CREPE (and TensorFlow.js) load only for guitar steps that check pitch. If the code cannot be fetched, the next need
-   * tries again.
+   * CREPE (and TensorFlow.js) load only for guitar or singing steps that check pitch. If the code cannot be fetched,
+   * the next need tries again.
    */
   private async loadEar(): Promise<Ear> {
     this.earLoading ??= import('../audio/ear')
@@ -224,12 +312,15 @@ export class PieceAudio {
       });
     return this.earLoading;
   }
-  /** Begin loading the pitch ear when a guitar step that checks pitch is opened, so its first take need not wait. */
+  /** Begin loading the pitch ear when a guitar or singing step that checks pitch is opened, so its first take need not wait. */
   prepareFor(exercise: Exercise | undefined): void {
-    if (exercise?.instrument === 'guitar' && exercise.events.some((e) => e.grade === 'pitch'))
+    if (
+      (exercise?.instrument === 'guitar' || exercise?.instrument === 'voice') &&
+      exercise.events.some((e) => e.grade === 'pitch')
+    )
       this.loadEar().catch((error: unknown) => console.error('Pitch ear loading failed:', error));
   }
-  private async microphone(generation: number, calibrating = false): Promise<boolean> {
+  private async microphone(generation: number, calibrating = false, tap = false): Promise<boolean> {
     const context = this.context!;
     // Calibration listens for the app's own clicks, so echo cancellation (which removes them) stays off whatever the input mode.
     const stream = await navigator.mediaDevices.getUserMedia(
@@ -262,6 +353,12 @@ export class PieceAudio {
       this.silent.connect(context.destination);
       this.source = context.createMediaStreamSource(stream);
       this.source.connect(this.recorder);
+      // The live pitch guide listens on the same stream, for singing only, and never records anything itself.
+      if (tap) {
+        this.tap = context.createAnalyser();
+        this.tap.fftSize = 2048;
+        this.source.connect(this.tap);
+      }
       this.recorder.port.onmessage = (event) => {
         if (generation === this.generation) this.receive(event.data as LoopEvent);
       };
@@ -313,18 +410,31 @@ export class PieceAudio {
       }
       this.lockPiano();
       const needsPitch =
-        kind === 'practice' && exercise.instrument === 'guitar' && exercise.events.some((e) => e.grade === 'pitch');
+        kind === 'practice' &&
+        (exercise.instrument === 'guitar' || exercise.instrument === 'voice') &&
+        exercise.events.some((e) => e.grade === 'pitch');
       if (needsPitch) {
         const ear = await this.loadEar();
         if (generation !== this.generation) return;
         // Recorded-take grading needs real CREPE (ear.ts refuses recorded analysis in the labelled FALLBACK: YIN mode), so a
         // pitch-checked take is refused up front instead of recording a take that cannot be graded.
         if (!this.model.startsWith('CREPE ready'))
-          throw new Error('CREPE is not ready. Reload to retry; plucked-note checks need the real pitch model.');
+          throw new Error('CREPE is not ready. Reload to retry; pitch checks need the real pitch model.');
         void ear;
       }
       const keys = kind === 'practice' && this.input === 'keys' && exercise.instrument === 'piano';
-      if (kind !== 'demo' && !keys && !(await this.microphone(generation, kind === 'calibration'))) return;
+      if (
+        kind !== 'demo' &&
+        !keys &&
+        !(await this.microphone(generation, kind === 'calibration', exercise.instrument === 'voice'))
+      )
+        return;
+      // Singing's optional starting pitch: the melody's first sung note, sounded before the count-in. A demonstration
+      // already carries it (planExercise drops the cue then).
+      const reference =
+        this.referenceTone && exercise.instrument === 'voice' && (kind === 'practice' || kind === 'creative')
+          ? exercise.events.find((e) => e.grade !== 'none')?.notes[0]?.midi
+          : undefined;
       this.plan = planExercise(
         exercise,
         bpm,
@@ -333,6 +443,7 @@ export class PieceAudio {
         support,
         demonstrate,
         backing,
+        reference,
       );
       // The calibrated offset is the round trip minus the output latency reported then; browsers (Android Chrome in
       // particular) revise that figure, so re-base it on the latency reported now or every attack shifts by the change.
@@ -576,6 +687,59 @@ export class PieceAudio {
     const at = this.context.currentTime + outputDelay(this.context) + 0.05;
     this.voice.play(midi, at, Math.min(6, Math.max(0.2, length)), 0.6, 'guitar');
   }
+  /** Singing's starting pitch: a warm piano note (the grand when its recordings are ready). Never recorded or graded. */
+  async playReference(midi: number, length = 1.2): Promise<void> {
+    this.context = await enableContext(this.context);
+    this.make();
+    const context = this.context!,
+      at = context.currentTime + outputDelay(context) + 0.05,
+      long = Math.min(4, Math.max(0.3, length));
+    if (!(this.grand() && this.sampler!.play(midi, at, long, 0.55))) this.voice!.play(midi, at, long, 0.55, 'piano');
+  }
+  /**
+   * Open the microphone for a quick range check. The live tap reads pitch for the guide; nothing is recorded, graded or
+   * saved, and Stop ends it like any other listening run.
+   */
+  async startRangeCheck(): Promise<boolean> {
+    this.stop();
+    this.error = '';
+    const generation = this.generation;
+    try {
+      this.context = await enableContext(this.context);
+      if (generation !== this.generation) return false;
+      this.rangeCheck = true;
+      const listening = await this.microphone(generation, false, true);
+      if (!listening) this.rangeCheck = false;
+      return listening;
+    } catch (error) {
+      this.rangeCheck = false;
+      this.error = error instanceof Error ? error.message : String(error);
+      return false;
+    }
+  }
+  /**
+   * Reads the live pitch tap once, for the visual guide only. It runs during a singing take or a user-started range check
+   * and is silent otherwise; `liveMidi` and `liveConfidence` are never used for a grade, score or ladder credit.
+   */
+  sampleLivePitch(): void {
+    const tap = this.tap;
+    if (!tap || !this.context) {
+      this.liveMidi = 0;
+      this.liveConfidence = 0;
+      return;
+    }
+    const singing = this.current?.exercise.instrument === 'voice' && this.plan?.kind !== 'demo';
+    if (!this.rangeCheck && !singing) {
+      this.liveMidi = 0;
+      this.liveConfidence = 0;
+      return;
+    }
+    this.tapData ??= new Float32Array(tap.fftSize);
+    tap.getFloatTimeDomainData(this.tapData);
+    const { midi, confidence } = tapPitch(this.tapData, this.context.sampleRate);
+    this.liveMidi = midi;
+    this.liveConfidence = confidence;
+  }
   keyUp(midi: number): void {
     this.held.delete(midi);
     const open =
@@ -707,6 +871,26 @@ export class PieceAudio {
             clicks: this.mode === 'speakers' && this.click,
           },
         });
+      } else if (current.exercise.instrument === 'voice') {
+        // Singing is graded only from CREPE's reading of the recorded take. The live tap above is a visual guide and
+        // never reaches this grade, the score or the ladder.
+        const ear = await this.loadEar();
+        const contour = await extractVocalContour(
+          capture.samples,
+          rate,
+          playAt,
+          plan.end - plan.playAt,
+          (frame) => ear.analyze(frame),
+          ear.batchReady ? (frames) => ear.analyzeMany(frames) : undefined,
+        );
+        result = gradeVoice(
+          current.exercise,
+          current.bpm,
+          contour,
+          { coverage, clipped: clipped / Math.max(1, capture.samples.length), interrupted },
+          current.offset,
+          this.voiceToleranceCents,
+        );
       } else {
         const pitched = current.exercise.events.some((e) => e.grade === 'pitch');
         const ear = pitched ? await this.loadEar() : undefined;
