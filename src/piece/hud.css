@@ -521,13 +521,10 @@ main.piece .comfort-note {
     font-size: 36px;
   }
 }
-@media (max-width: 399px) {
+/* A compact phone: the ladder wraps into rows and keeps every rung wide enough for a thumb. */
+@media (max-width: 420px) {
   main.piece .ladder {
     --rung-gap: 2px;
-  }
-}
-@media (max-width: 383px) {
-  main.piece .ladder {
     display: grid;
     grid-template-columns: repeat(4, minmax(44px, 1fr));
     row-gap: 10px;

@@ -121,7 +121,7 @@ kbd {
   color: #d2d7cc;
   margin-right: 4px;
 }
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   main {
     padding: 24px 18px;
   }

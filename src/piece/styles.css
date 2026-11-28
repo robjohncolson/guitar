@@ -272,6 +272,23 @@
     gap: 10px;
   }
 }
+/* A compact phone: the loop form and the comfort/review rows tighten their gaps and wrap inside the screen at 360 px. */
+@media (max-width: 420px) {
+  .loop-form {
+    gap: 6px 8px;
+    padding: 8px;
+  }
+  .comfort-actions,
+  .review-actions {
+    gap: 8px;
+    min-width: 0;
+  }
+  .review-actions button,
+  .review-actions a {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
