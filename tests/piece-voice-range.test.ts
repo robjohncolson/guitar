@@ -6,6 +6,7 @@ import {
   VOICE_PRESET_IDS,
   VOICE_TOLERANCES,
   defaultVoiceSettings,
+  isSteadyVoice,
   normalizeVoiceSettings,
   transposeExercise,
   transposeSemitones,
@@ -91,6 +92,28 @@ describe('transposition into a singer’s range', () => {
       expect(low, preset).toBeGreaterThanOrEqual(range.lowMidi);
       expect(high, preset).toBeLessThanOrEqual(range.highMidi);
     }
+  });
+});
+
+describe('a steady voice, as a presence cue only', () => {
+  it('is heard when a confident reading holds within 60¢ across the recent frames', () => {
+    expect(isSteadyVoice([60, 60.1, 59.9, 60.2], 0.8)).toBe(true);
+    expect(isSteadyVoice([57, 57.3, 56.9, 57.2, 57.1, 57], 0.55)).toBe(true);
+  });
+
+  it('is not heard when the tone wobbles by more than 60¢', () => {
+    expect(isSteadyVoice([60, 61, 59.9, 60.1], 0.9)).toBe(false);
+    expect(isSteadyVoice([60, 60.61, 60.1, 60.2], 0.9)).toBe(false);
+  });
+
+  it('is not heard on a low-confidence reading, however steady', () => {
+    expect(isSteadyVoice([60, 60, 60, 60], 0.54)).toBe(false);
+    expect(isSteadyVoice([60, 60, 60, 60], Number.NaN)).toBe(false);
+  });
+
+  it('waits for enough recent frames', () => {
+    expect(isSteadyVoice([], 0.99)).toBe(false);
+    expect(isSteadyVoice([60, 60.1, 60.2], 0.99)).toBe(false);
   });
 });
 

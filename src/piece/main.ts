@@ -79,6 +79,7 @@ import { countInPhaseText, drawVoiceLane, type VoicePoint } from './voice-lane';
 import { defaultSyllableMode, type SyllableMode } from './syllables';
 import {
   defaultVoiceSettings,
+  isSteadyVoice,
   VOICE_PRESETS,
   VOICE_PRESET_IDS,
   VOICE_TOLERANCES,
@@ -574,6 +575,21 @@ let voiceCheck: VoiceCheck | undefined,
   voiceRangeSaid = '';
 /** The live pitch guide's points for this take. A guide only: never a grade, a star or a ladder step. */
 let voiceTrace: VoicePoint[] = [];
+/**
+ * The last few confident live pitches, for the calm "Hearing a steady voice" cue during a range check and the unscored
+ * warm-ups. A presence indicator only: it never compares against a target note and earns nothing.
+ */
+const STEADY_VOICE_WINDOW = 6;
+let steadyVoiceSamples: number[] = [];
+const rememberSteadyVoice = (): void => {
+  if (audio.liveConfidence < 0.55 || !Number.isFinite(audio.liveMidi) || audio.liveMidi <= 0) return;
+  steadyVoiceSamples.push(audio.liveMidi);
+  if (steadyVoiceSamples.length > STEADY_VOICE_WINDOW) steadyVoiceSamples.shift();
+};
+const hearsSteadyVoice = () => isSteadyVoice(steadyVoiceSamples, audio.liveConfidence);
+const forgetSteadyVoice = () => {
+  steadyVoiceSamples = [];
+};
 const medianOf = (values: number[]) => {
   if (!values.length) return 0;
   const sorted = values.slice().sort((a, b) => a - b);
@@ -633,6 +649,7 @@ function resetLive(): void {
   runFrom = undefined;
   wrong.clear();
   voiceTrace = [];
+  forgetSteadyVoice();
 }
 function startWait(): void {
   if (active() || !usingKeys() || unit.kind === 'listen') return;
@@ -1070,14 +1087,18 @@ function updateVoiceCheck(): void {
     text('voice-check-status', '');
     el('voice-check-start').hidden = false;
     el('voice-check-stop').hidden = true;
+    setHidden('voice-steady', true);
     return;
   }
   text('voice-check-status', check.message);
   el('voice-check-start').hidden = check.listening;
   el('voice-check-stop').hidden = !check.listening;
+  if (!check.listening) setHidden('voice-steady', true);
 }
 /** Ends a quick range check. Only a listening check holds the microphone, and Stop releases it at once. */
 function cancelVoiceCheck(stopMic = true): void {
+  forgetSteadyVoice();
+  setHidden('voice-steady', true);
   const check = voiceCheck;
   if (!check) return;
   if (stopMic && check.listening) audio.stop();
@@ -1117,6 +1138,8 @@ function rangeCheckFrame(): void {
   const check = voiceCheck;
   if (!check?.listening) return;
   audio.sampleLivePitch();
+  rememberSteadyVoice();
+  setHidden('voice-steady', !hearsSteadyVoice());
   const now = performance.now();
   if (
     now - check.started >= 120 &&
@@ -3336,6 +3359,13 @@ const disable = (id: string, value: boolean) => {
     (node(id) as HTMLButtonElement).disabled = value;
   }
 };
+const setHidden = (id: string, hidden: boolean) => {
+  const key = `${id}:hidden`;
+  if (shown.get(key) !== String(hidden)) {
+    shown.set(key, String(hidden));
+    node(id).hidden = hidden;
+  }
+};
 let frameNow = 0,
   laneSignature = '',
   laneExercise: Exercise | undefined,
@@ -3357,6 +3387,8 @@ function paint(): void {
   // a star or a tempo-ladder step. The recorded take is read by CREPE when it ends.
   if (instrument === 'voice') {
     audio.sampleLivePitch();
+    // A range check records its own samples in rangeCheckFrame; here the unscored warm-ups feed the same window.
+    if (!voiceCheck?.listening) rememberSteadyVoice();
     const singing = audio.plan?.kind === 'practice' ? audio.plan : undefined;
     if (singing && frameNow >= singing.playAt && frameNow <= singing.end) {
       voiceTrace.push({
@@ -3366,7 +3398,9 @@ function paint(): void {
       });
       if (voiceTrace.length > 6000) voiceTrace.shift();
     }
-  }
+    // A calm presence cue on the unscored warm-up only: no target note, no score, no pass or fail.
+    setHidden('stage-voice-steady', !(singing && unit.unscored && hearsSteadyVoice()));
+  } else setHidden('stage-voice-steady', true);
   // These buttons follow only whether a take runs; updating them on every frame would repeat 26 lookups for nothing.
   if (lastRunning !== running) {
     lastRunning = running;

@@ -103,6 +103,15 @@ export function transposeSemitones(midis: number[], range: VoiceRange): number {
   return Math.round((low + high) / 2 - (min + max) / 2);
 }
 
+/**
+ * Whether the microphone currently hears a steady tone: a confident reading held within 60¢ across the recent frames.
+ * A presence cue only — it is never a grade, a target note, a star or a ladder step.
+ */
+export function isSteadyVoice(recentMidis: readonly number[], confidence: number): boolean {
+  if (!(confidence >= 0.55) || recentMidis.length < 4) return false;
+  return Math.max(...recentMidis) - Math.min(...recentMidis) <= 0.6;
+}
+
 /** The same take, every pitch moved by `semitones`. A zero shift returns the exercise unchanged. */
 export function transposeExercise(ex: Exercise, semitones: number): Exercise {
   const shift = Math.round(semitones);
