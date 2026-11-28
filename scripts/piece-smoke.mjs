@@ -57,12 +57,23 @@ try {
   `,
   });
   await send('Page.navigate', { url: `${origin}/piece.html` });
-  await until("document.getElementById('piece-title')?.textContent === 'Gymnopédie No. 1'", 30000);
-  const counts = await evaluate(
-    "({ units: document.querySelectorAll('#course-list [data-unit]').length, today: document.querySelectorAll('#today-list [data-unit]').length })",
+  // Since Foundations became the top built-in course, a fresh browser opens it. Choose it through the picker explicitly.
+  await until("document.getElementById('piece-title')?.textContent === 'Guitar Foundations'", 30000);
+  await evaluate(
+    "{ const s = document.getElementById('piece-select'); s.value = 'foundations'; s.dispatchEvent(new Event('change')); }",
   );
-  assert.ok(counts.units > 80, `course has ${counts.units} units`);
-  assert.ok(counts.today >= 3);
+  await until("document.getElementById('piece-title')?.textContent === 'Guitar Foundations'");
+  assert.equal(
+    await evaluate("document.querySelectorAll('#course-list [data-unit]').length"),
+    13,
+    'Foundations has 13 lessons',
+  );
+  assert.equal(
+    await evaluate("document.querySelectorAll('#course-list .course-stage').length"),
+    6,
+    'Foundations has 6 stages',
+  );
+  assert.match(await evaluate("document.getElementById('piece-verified').textContent"), /6 stages/);
   await evaluate(
     "document.getElementById('piece-settings').open = true; __piece.calibration = true; document.getElementById('piece-calibrate').click()",
   );
@@ -70,7 +81,7 @@ try {
   await evaluate('__piece.calibration = false');
   const stored = await evaluate("JSON.parse(localStorage.getItem('piece.trainer.v1'))");
   assert.equal(stored.calibrated, true);
-  console.log(JSON.stringify({ phase: 'calibrated', offset: stored.offset }));
+  console.log(JSON.stringify({ phase: 'calibrated on Foundations', offset: stored.offset }));
   // Independent score of bars 1-4, left hand: [beat, midis, beats held].
   const intro = [
     [0, [43], 3],
@@ -82,11 +93,12 @@ try {
     [9, [38], 3],
     [10, [57, 61, 66], 2],
   ].map((x) => [...x, 'piano']);
-  const take = async (scenario, setup) => {
+  const take = async (scenario, setup, during, button = 'piece-start') => {
     const before = await evaluate("document.getElementById('piece-trace').href");
     await evaluate(
-      `__piece.scenario = ${JSON.stringify(scenario)}; ${setup ?? ''}; document.getElementById('piece-start').click()`,
+      `__piece.scenario = ${JSON.stringify(scenario)}; ${setup ?? ''}; document.getElementById('${button}').click()`,
     );
+    if (during) await during();
     await until(
       `document.getElementById('piece-trace').href.startsWith('blob:') && document.getElementById('piece-trace').href !== ${JSON.stringify(before)}`,
       120000,
@@ -135,6 +147,162 @@ try {
     await until("document.getElementById('piece-stop').disabled && !document.getElementById('piece-start').disabled");
     await pause(1000);
   };
+  const openPiece = async (id, title) => {
+    await evaluate(
+      `{ const s = document.getElementById('piece-select'); s.value = ${JSON.stringify(id)}; s.dispatchEvent(new Event('change')); }`,
+    );
+    await until(`document.getElementById('piece-title')?.textContent === ${JSON.stringify(title)}`, 30000);
+  };
+  // Foundations, the 13-lesson guitar course inside Pieces: real CREPE, the guitar course's own articulation rule, a
+  // rhythm-only strum, a by-ear lesson, the fading cues and an unscored "Make it yours" take.
+  await select('pulse', 100);
+  await until("document.getElementById('unit-title').textContent === 'Leave some space'");
+  await until("document.getElementById('piece-model').textContent === 'Pitch ear ready'", 60000);
+  assert.equal(
+    await evaluate("document.getElementById('piece-create').hidden"),
+    false,
+    'Foundations has Make it yours',
+  );
+  assert.match(await evaluate("document.getElementById('unit-create').textContent"), /^Make it yours: /);
+  await until("!document.getElementById('piece-place').hidden", 15000);
+  const pulseScore = [0, 2, 4, 6].map((beat) => [beat, [45], 0.75, 'guitar']);
+  const placed = await take(
+    'clean',
+    `__piece.score = ${JSON.stringify(pulseScore)}; __piece.period = 0.6`,
+    undefined,
+    'piece-place',
+  );
+  const placedVerdicts = placed.result.events.flatMap((e) => e.notes.map((n) => n.verdict));
+  console.log(
+    JSON.stringify({
+      phase: 'Foundations placement with CREPE',
+      bpm: placed.bpm,
+      model: await evaluate("document.getElementById('piece-model').textContent"),
+      trusted: placed.result.trusted,
+      score: placed.result.score,
+      timing: placed.result.timing,
+      marks: placed.result.events.map((e) => e.mark),
+      verdicts: placedVerdicts,
+    }),
+  );
+  assert.equal(placed.result.trusted, true);
+  assert.equal(placed.result.score, 1);
+  assert.equal(placed.result.timing, 1);
+  assert.ok(
+    placedVerdicts.every((v) => v === 'heard'),
+    'CREPE heard every single-note lesson pluck',
+  );
+  await evaluate("document.getElementById('piece-comfortable').click()");
+  await until("JSON.parse(localStorage.getItem('piece.trainer.v1')).units['foundations|pulse']?.rung === 6", 15000);
+  // That clean placement take was the first at the certification step, so the moving cues fade straight away.
+  await until("JSON.parse(localStorage.getItem('piece.trainer.v1')).units['foundations|pulse']?.support === 1", 15000);
+  await until("document.getElementById('piece-guidance').textContent === 'From memory'");
+  await until("!document.getElementById('piece-guided').hidden", 10000);
+  await evaluate("document.getElementById('piece-guided').click()");
+  await until("JSON.parse(localStorage.getItem('piece.trainer.v1')).units['foundations|pulse']?.support === 0", 10000);
+  await until("document.getElementById('piece-feedback').textContent.includes('Moving cues are back')");
+  await select('rests', 60);
+  await until("document.getElementById('unit-title').textContent === 'Make the silence'");
+  const restsScore = [
+    [0, [45], 0.75, 'guitar'],
+    [1, [48], 0.75, 'guitar'],
+    [4, [45], 0.75, 'guitar'],
+    [5, [48], 0.75, 'guitar'],
+  ];
+  const rests = await take('clean', `__piece.score = ${JSON.stringify(restsScore)}; __piece.period = 1`);
+  console.log(
+    JSON.stringify({
+      phase: 'Foundations rests',
+      trusted: rests.result.trusted,
+      score: rests.result.score,
+      articulation: rests.result.articulation,
+      marks: rests.result.events.map((e) => e.mark),
+    }),
+  );
+  assert.equal(rests.result.trusted, true);
+  assert.equal(rests.result.articulation, 1);
+  assert.equal(rests.result.score, 1);
+  await answer('piece-comfortable');
+  await select('strum', 60);
+  await until("document.getElementById('unit-title').textContent === 'A quiet strumming groove'");
+  const strumScore = [0, 1, 1.5, 2.5, 3, 4, 5, 5.5, 6.5, 7].map((beat) => [beat, [45], 0.15, 'strum']);
+  const strummed = await take('clean', `__piece.score = ${JSON.stringify(strumScore)}; __piece.period = 1`);
+  console.log(
+    JSON.stringify({
+      phase: 'Foundations strum (rhythm only)',
+      trusted: strummed.result.trusted,
+      score: strummed.result.score,
+      timing: strummed.result.timing,
+      pitch: strummed.result.pitch,
+      marks: strummed.result.events.map((e) => e.mark),
+    }),
+  );
+  assert.equal(strummed.result.trusted, true);
+  assert.equal(strummed.result.pitch, null, 'A strum is graded on timing only');
+  assert.ok(strummed.result.timing >= 0.9);
+  await answer('piece-comfortable');
+  await select('ear', 60);
+  await until("document.getElementById('unit-title').textContent === 'Listen, remember, answer'");
+  assert.equal(await evaluate("document.getElementById('piece-guidance').textContent"), 'From memory');
+  const earScore = [
+    [0, [55], 0.75, 'guitar'],
+    [2, [57], 0.75, 'guitar'],
+    [4, [59], 0.75, 'guitar'],
+    [6, [57], 0.75, 'guitar'],
+  ];
+  const ear = await take('clean', `__piece.score = ${JSON.stringify(earScore)}; __piece.period = 1`, () =>
+    until("document.getElementById('unit-phrase').style.visibility === 'hidden'", 40000),
+  );
+  console.log(
+    JSON.stringify({
+      phase: 'Foundations by-ear lesson',
+      trusted: ear.result.trusted,
+      score: ear.result.score,
+      timing: ear.result.timing,
+      guidance: await evaluate("document.getElementById('piece-guidance').textContent"),
+      marks: ear.result.events.map((e) => e.mark),
+    }),
+  );
+  assert.equal(ear.result.trusted, true);
+  assert.equal(ear.result.score, 1);
+  await answer('piece-comfortable');
+  const historyBefore = await evaluate("JSON.parse(localStorage.getItem('piece.trainer.v1')).history.length");
+  const creative = await take(
+    'clean',
+    `__piece.score = ${JSON.stringify(earScore)}; __piece.period = 1`,
+    undefined,
+    'piece-create',
+  );
+  const creativeWav = await evaluate(
+    "fetch(document.getElementById('piece-download').href).then(r=>r.arrayBuffer()).then(b=>({length:b.byteLength,rate:new DataView(b).getUint32(24,true)}))",
+  );
+  console.log(
+    JSON.stringify({
+      phase: 'Foundations Make it yours',
+      result: creative.result,
+      review: await evaluate("!document.getElementById('piece-review').hidden"),
+      note: await evaluate("document.getElementById('piece-review-note').textContent"),
+      wav: creativeWav,
+    }),
+  );
+  assert.equal(creative.result, undefined, 'A creative take is not scored');
+  assert.equal(creative.piece, 'foundations');
+  assert.equal(await evaluate("document.getElementById('piece-result').hidden"), true);
+  assert.equal(await evaluate("document.getElementById('piece-review').hidden"), false);
+  assert.match(await evaluate("document.getElementById('piece-review-note').textContent"), /Free play/);
+  assert.ok(creativeWav.length > 44 && creativeWav.rate > 0, 'Creative take has a WAV download');
+  assert.equal(
+    await evaluate("JSON.parse(localStorage.getItem('piece.trainer.v1')).history.length"),
+    historyBefore,
+    'A creative take changed progress',
+  );
+  // The piano and guitar sections below are the Gymnopédie piece: choose it through the picker, as a player would.
+  await openPiece('gymnopedie-1', 'Gymnopédie No. 1');
+  const counts = await evaluate(
+    "({ units: document.querySelectorAll('#course-list [data-unit]').length, today: document.querySelectorAll('#today-list [data-unit]').length })",
+  );
+  assert.ok(counts.units > 80, `course has ${counts.units} units`);
+  assert.ok(counts.today >= 3);
   await select('L:1-4', 66);
   await evaluate(`__piece.score = ${JSON.stringify(intro)}; __piece.period = 60 / 66`);
   const clean = await take('clean');
@@ -200,7 +368,9 @@ try {
   assert.equal(p1.attempts, 1);
   assert.equal(p1.best, 0.5);
   await browser.screenshot('smoke-artifacts/piece-piano.png');
-  // Guitar: a muted strum pattern graded by timing only, then a shape with each string's pitch checked by real CREPE.
+  // Guitar: the same piece, chosen again through the picker so this section never depends on what the piano section left selected.
+  await openPiece('gymnopedie-1', 'Gymnopédie No. 1');
+  // A muted strum pattern graded by timing only, then a shape with each string's pitch checked by real CREPE.
   await evaluate("document.getElementById('inst-accompany').click()");
   await until("document.getElementById('inst-accompany').getAttribute('aria-pressed') === 'true'");
   await select('g-pattern:muted', 66);
@@ -256,6 +426,7 @@ try {
     'piece-add',
     'piece-last',
     'piece-journal',
+    'piece-backup',
     'piece-keys',
   ])
     await evaluate(`document.getElementById('${panel}').open = true`);

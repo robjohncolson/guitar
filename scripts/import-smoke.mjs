@@ -64,6 +64,11 @@ try {
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
   await send('Page.navigate', { url: `${origin}/piece.html` });
+  // The page opens the built-in Foundations course now: choose the piece this panel's checks use, as a player would.
+  await until("document.getElementById('piece-select')?.options.length > 1", 30000);
+  await evaluate(
+    "{ const s = document.getElementById('piece-select'); s.value = 'gymnopedie-1'; s.dispatchEvent(new Event('change')); }",
+  );
   await until("document.getElementById('piece-title')?.textContent === 'Gymnopédie No. 1'", 30000);
 
   const q = (s) => JSON.stringify(s);
