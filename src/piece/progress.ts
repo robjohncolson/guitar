@@ -1,4 +1,6 @@
-import { loadVersioned, type Loaded, type StorageLike } from '../storage/migrate';
+import { defaultStore, loadVersioned, type Loaded, type StorageLike } from '../storage/migrate';
+import { parseProgress, progressKey as trainerProgressKey } from '../trainer/progress';
+import { importTrainerProgress } from './foundations-migrate';
 import { WEAK_MAX, type WeakSpot } from './spot';
 import type { Curriculum, Unit } from './curriculum';
 
@@ -41,7 +43,8 @@ export interface TodayPlan {
   rows: { id: string; reason: string; slot: PlanSlot }[];
 }
 export interface PieceProgress {
-  version: 1;
+  /** 2 since the one-time copy of the standalone guitar course; version 1 records are read and migrated on load. */
+  version: 2;
   units: Record<string, UnitProgress>;
   goals: Record<string, number>;
   history: PieceTake[];
@@ -118,7 +121,7 @@ export function parsePieceProgress(
   fallbackCalibration?: { offset: number; calibrated: boolean; calibrationKey: string },
 ): PieceProgress {
   const result: PieceProgress = {
-    version: 1,
+    version: 2,
     units: {},
     goals: {},
     history: [],
@@ -136,7 +139,8 @@ export function parsePieceProgress(
   };
   try {
     const value = JSON.parse(raw ?? '{}');
-    if (!value || value.version !== 1) return result;
+    // Version 2 is current; a version 1 save holds exactly the same fields and is read through the same rules.
+    if (!value || (value.version !== 1 && value.version !== 2)) return result;
     result.offset = bounded(value.offset, -0.3, 0.5, 0);
     if (typeof value.latency === 'number') result.latency = bounded(value.latency, 0, 1, 0);
     result.calibrated = value.calibrated === true;
@@ -273,19 +277,50 @@ export function parsePieceProgress(
   return result;
 }
 
-/** Reads the saved progress through the versioned loader: old saves are migrated with a backup, unreadable ones are quarantined. */
+/** The old guitar-course record, read only: the one-time copy never writes, moves or deletes it. */
+const trainerRaw = (store: StorageLike | undefined): string | null => {
+  try {
+    return store?.getItem(trainerProgressKey) ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Reads the saved progress through the versioned loader: old saves are migrated with a backup, unreadable ones are
+ * quarantined. A version 1 Pieces save is first copied once from the standalone guitar course (version 1 -> 2).
+ */
 export function readPieceProgress(
   fallbackCalibration?: { offset: number; calibrated: boolean; calibrationKey: string },
   store?: StorageLike,
 ): Loaded<PieceProgress> {
-  return loadVersioned<PieceProgress>(
+  const s = store ?? defaultStore();
+  const loaded = loadVersioned<PieceProgress>(
     pieceProgressKey,
     {
-      currentVersion: 1,
+      currentVersion: 2,
+      migrations: {
+        1: (value) => ({
+          ...importTrainerProgress(value as unknown as PieceProgress, parseProgress(trainerRaw(s))),
+          version: 2,
+        }),
+      },
       parse: (value) => parsePieceProgress(value == null ? null : JSON.stringify(value), fallbackCalibration),
     },
     store,
   );
+  // No Pieces save yet: someone who only used the old guitar page still gets the one-time copy. Nothing is written
+  // here; the first save stores it as version 2, after which this branch no longer runs.
+  const old = loaded.status === 'missing' ? trainerRaw(s) : null;
+  if (old === null) return loaded;
+  return {
+    ...loaded,
+    value: parsePieceProgress(
+      JSON.stringify(importTrainerProgress(loaded.value, parseProgress(old))),
+      fallbackCalibration,
+    ),
+    changed: true,
+  };
 }
 
 export const dayOf = (time: number) => {

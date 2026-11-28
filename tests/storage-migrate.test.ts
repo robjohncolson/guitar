@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadVersioned, type StorageLike } from '../src/storage/migrate';
+import { FOUNDATIONS_ID } from '../src/piece/foundations-migrate';
 import { readPieceProgress } from '../src/piece/progress';
 import { readProgress } from '../src/trainer/progress';
 
@@ -115,7 +116,7 @@ describe('versioned local storage', () => {
 });
 
 describe('saved progress through the loader', () => {
-  it('keeps existing piece progress readable', () => {
+  it('keeps existing piece progress readable and carries it to version 2', () => {
     const store = new Store();
     store.setItem(
       KEY,
@@ -127,7 +128,8 @@ describe('saved progress through the loader', () => {
       }),
     );
     const loaded = readPieceProgress(undefined, store);
-    expect(loaded.status).toBe('ok');
+    expect(loaded.status).toBe('migrated');
+    expect(loaded.value.version).toBe(2);
     expect(loaded.value.units['x|LR:1-4']).toMatchObject({ rung: 2, attempts: 3, best: 0.8 });
     expect(loaded.value.dailyGoal).toBe(9);
     expect(loaded.value.selected.piece).toBe('x');
@@ -144,5 +146,172 @@ describe('saved progress through the loader', () => {
     expect(loaded.value.selected).toBe('pulse');
     expect(loaded.value.offset).toBeCloseTo(0.05);
     expect(loaded.value.calibrated).toBe(true);
+  });
+});
+
+describe('one-time copy of guitar-course progress', () => {
+  const GUITAR = 'guitar.trainer.v1',
+    PIECE_V1 = JSON.stringify({
+      version: 1,
+      units: { 'other|listen': { rung: 1, attempts: 1, best: 0.6 } },
+      goals: { other: 72 },
+      history: [{ date: 500, piece: 'other', unit: 'listen', bpm: 60, score: 0.8, trusted: true }],
+      log: [{ day: '2026-11-20', takes: 2, clean: 1, seconds: 120 }],
+      selected: { piece: 'other', unit: 'listen', instrument: 'piano' },
+      offset: 0,
+      calibrated: false,
+    }),
+    GUITAR_V1 = JSON.stringify({
+      version: 1,
+      selected: 'pulse',
+      offset: 0.05,
+      calibrated: true,
+      calibrationKey: 'device-a',
+      skills: {
+        pulse: {
+          bpm: 70,
+          best: 60,
+          support: 1,
+          clean: 2,
+          hard: 0,
+          attempts: 5,
+          mastered: false,
+          due: 0,
+          last: 1000,
+          interval: 0,
+        },
+        rests: {
+          bpm: 90,
+          best: 90,
+          support: 2,
+          clean: 0,
+          hard: 0,
+          attempts: 7,
+          mastered: true,
+          due: 5000,
+          last: 2000,
+          interval: 4,
+        },
+      },
+      history: [
+        { date: 1000, lesson: 'pulse', bpm: 60, score: 0.9, trusted: true },
+        { date: 2000, lesson: 'rests', bpm: 90, score: 0.85, trusted: true },
+      ],
+    });
+
+  it('copies the old course once into a version 2 Pieces record and keeps both saved texts', () => {
+    const store = new Store();
+    store.setItem(KEY, PIECE_V1);
+    store.setItem(GUITAR, GUITAR_V1);
+    const loaded = readPieceProgress(undefined, store);
+
+    expect(loaded.status).toBe('migrated');
+    expect(loaded.readOnly).toBe(false);
+    expect(loaded.value.version).toBe(2);
+    expect(JSON.parse(store.getItem(KEY)!).version).toBe(2);
+    expect(store.getItem(`${KEY}.backup.v1`)).toBe(PIECE_V1);
+    // The old course record is read, never written, moved or deleted.
+    expect(store.getItem(GUITAR)).toBe(GUITAR_V1);
+
+    expect(loaded.value.units['other|listen']).toMatchObject({ rung: 1, attempts: 1, best: 0.6 });
+    expect(loaded.value.units[`${FOUNDATIONS_ID}|pulse`]).toMatchObject({
+      rung: 2,
+      learned: false,
+      support: 1,
+      attempts: 5,
+      due: 0,
+      interval: 0,
+    });
+    expect(loaded.value.units[`${FOUNDATIONS_ID}|rests`]).toMatchObject({
+      rung: 6,
+      learned: true,
+      support: 2,
+      attempts: 7,
+      due: 5000,
+      interval: 4,
+    });
+    expect(loaded.value.history.map((take) => take.date)).toEqual([500, 1000, 2000]);
+    expect(loaded.value.history[1]).toMatchObject({ piece: FOUNDATIONS_ID, unit: 'pulse', bpm: 60 });
+    expect(loaded.value.history[2]).toMatchObject({ piece: FOUNDATIONS_ID, unit: 'rests', bpm: 90 });
+    expect(loaded.value.log).toEqual([{ day: '2026-11-20', takes: 2, clean: 1, seconds: 120 }]);
+    // Pieces had no timing offset, so the learner's old course measurement is adopted.
+    expect(loaded.value).toMatchObject({ offset: 0.05, calibrated: true, calibrationKey: 'device-a' });
+  });
+
+  it('does not copy the old course again on a second load', () => {
+    const store = new Store();
+    store.setItem(KEY, PIECE_V1);
+    store.setItem(GUITAR, GUITAR_V1);
+    readPieceProgress(undefined, store);
+    const saved = store.getItem(KEY)!;
+    store.writes = [];
+
+    const second = readPieceProgress(undefined, store);
+
+    expect(second.status).toBe('ok');
+    expect(second.value.version).toBe(2);
+    expect(second.value.history).toHaveLength(3);
+    expect(store.writes).toEqual([]);
+    expect(store.getItem(KEY)).toBe(saved);
+    expect(store.getItem(`${KEY}.backup.v1`)).toBe(PIECE_V1);
+  });
+
+  it('quarantines unreadable Pieces text and leaves the old course untouched', () => {
+    const store = new Store();
+    const raw = '{"version":1,';
+    store.setItem(KEY, raw);
+    store.setItem(GUITAR, GUITAR_V1);
+    const loaded = readPieceProgress(undefined, store);
+
+    expect(loaded.status).toBe('corrupt');
+    expect(loaded.readOnly).toBe(false);
+    expect(store.getItem(KEY)).toBe(raw);
+    expect(store.getItem(`${KEY}.quarantine`)).toBe(raw);
+    expect(store.getItem(GUITAR)).toBe(GUITAR_V1);
+  });
+
+  it('leaves a newer schema read-only', () => {
+    const store = new Store();
+    const raw = JSON.stringify({ version: 99, units: {} });
+    store.setItem(KEY, raw);
+    store.setItem(GUITAR, GUITAR_V1);
+    store.writes = [];
+    const loaded = readPieceProgress(undefined, store);
+
+    expect(loaded.status).toBe('future');
+    expect(loaded.readOnly).toBe(true);
+    expect(store.getItem(KEY)).toBe(raw);
+    expect(store.writes).toEqual([]);
+    expect(store.getItem(GUITAR)).toBe(GUITAR_V1);
+  });
+
+  it('copies the old course for a learner who has no Pieces save yet, without writing anything', () => {
+    const store = new Store();
+    store.setItem(GUITAR, GUITAR_V1);
+    store.writes = [];
+
+    const loaded = readPieceProgress(undefined, store);
+
+    expect(loaded.status).toBe('missing');
+    expect(loaded.readOnly).toBe(false);
+    expect(loaded.value.version).toBe(2);
+    expect(loaded.value.units['foundations|pulse']).toBeDefined();
+    expect(loaded.value.units['foundations|rests']?.learned).toBe(true);
+    expect(loaded.value.history.filter((h) => h.piece === 'foundations')).toHaveLength(2);
+    expect(store.writes).toEqual([]);
+    expect(store.getItem(KEY)).toBeNull();
+    expect(store.getItem(GUITAR)).toBe(GUITAR_V1);
+  });
+
+  it('migrates cleanly when the old course has nothing saved', () => {
+    const store = new Store();
+    store.setItem(KEY, PIECE_V1);
+    const loaded = readPieceProgress(undefined, store);
+
+    expect(loaded.status).toBe('migrated');
+    expect(loaded.value.version).toBe(2);
+    expect(loaded.value.units[`${FOUNDATIONS_ID}|pulse`]).toBeUndefined();
+    expect(loaded.value.units['other|listen']).toMatchObject({ rung: 1 });
+    expect(store.getItem(GUITAR)).toBeNull();
   });
 });

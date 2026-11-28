@@ -57,7 +57,30 @@ try {
   `,
   });
   await send('Page.navigate', { url: `${origin}/piece.html` });
+  await until("document.readyState === 'complete' && location.pathname.endsWith('/piece.html')", 30000);
+  // Step 9a: an old-format guitar-course record and a version 1 Pieces save are copied once by the real boot path.
+  await evaluate(`
+    localStorage.setItem('guitar.trainer.v1', JSON.stringify({ version: 1, selected: 'pulse', skills: {
+      pulse: { bpm: 70, best: 60, support: 1, clean: 2, hard: 0, attempts: 5, mastered: false, due: 0, last: 1000, interval: 0 }
+    }, history: [] }));
+    localStorage.setItem('piece.trainer.v1', JSON.stringify({ version: 1, units: {} }));
+  `);
+  await send('Page.reload');
+  await until("JSON.parse(localStorage.getItem('piece.trainer.v1') || '{}').version === 2", 30000);
+  assert.equal(
+    await evaluate("JSON.parse(localStorage.getItem('piece.trainer.v1')).units['foundations|pulse']?.rung"),
+    2,
+    'the old guitar-course record was copied into a Foundations step',
+  );
+  assert.ok(await evaluate("localStorage.getItem('guitar.trainer.v1')"), 'the old guitar-course record is kept');
+  assert.ok(await evaluate("localStorage.getItem('piece.trainer.v1.backup.v1')"), 'the version 1 copy is kept');
   // Since Foundations became the top built-in course, a fresh browser opens it. Choose it through the picker explicitly.
+  await until("document.getElementById('piece-title')?.textContent === 'Guitar Foundations'", 30000);
+  const migratedRow = await evaluate("document.querySelector('#course-list [data-unit=\"pulse\"]')?.textContent ?? ''");
+  assert.match(migratedRow, /70 BPM/, 'the Foundations lesson shows the migrated tempo');
+  // Back to a clean browser for the rest of the run.
+  await evaluate('localStorage.clear()');
+  await send('Page.reload');
   await until("document.getElementById('piece-title')?.textContent === 'Guitar Foundations'", 30000);
   await evaluate(
     "{ const s = document.getElementById('piece-select'); s.value = 'foundations'; s.dispatchEvent(new Event('change')); }",

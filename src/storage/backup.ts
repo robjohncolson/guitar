@@ -106,8 +106,8 @@ function readPiece(value: unknown): SavedPieceProgress | undefined {
   if (value.selected !== undefined && !isRecord(value.selected)) return undefined;
   if (value.dailyGoal !== undefined && typeof value.dailyGoal !== 'number') return undefined;
   const version = value.version,
-    // `parsePieceProgress` in this build speaks version 1. A version 2 record carries exactly the same fields, so it is
-    // checked through the same parser and its own version is put back for the write-back.
+    // A version 2 record carries exactly the same fields as version 1, so both are checked through the same parser and
+    // the record's own version is put back for the write-back.
     versionOne = JSON.stringify({ ...value, version: 1 });
   return versioned(
     'piece.trainer.v1',
