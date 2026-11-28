@@ -63,7 +63,7 @@ try {
   await send('Browser.grantPermissions', { origin, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-  await send('Page.navigate', { url: `${origin}/piece.html` });
+  await send('Page.navigate', { url: `${origin}/` });
   // The page opens the built-in Foundations course now: choose the piece this panel's checks use, as a player would.
   await until("document.getElementById('piece-select')?.options.length > 1", 30000);
   await evaluate(

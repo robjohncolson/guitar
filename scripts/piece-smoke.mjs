@@ -56,8 +56,8 @@ try {
     };
   `,
   });
-  await send('Page.navigate', { url: `${origin}/piece.html` });
-  await until("document.readyState === 'complete' && location.pathname.endsWith('/piece.html')", 30000);
+  await send('Page.navigate', { url: `${origin}/` });
+  await until("document.readyState === 'complete' && location.pathname.endsWith('/')", 30000);
   // Step 9a: an old-format guitar-course record and a version 1 Pieces save are copied once by the real boot path.
   await evaluate(`
     localStorage.setItem('guitar.trainer.v1', JSON.stringify({ version: 1, selected: 'pulse', skills: {

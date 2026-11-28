@@ -1,5 +1,4 @@
 import '../styles.css';
-import '../trainer/styles.css';
 import './styles.css';
 import './hud.css';
 import './stage.css';
