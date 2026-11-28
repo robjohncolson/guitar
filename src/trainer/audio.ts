@@ -1,3 +1,8 @@
+/**
+ * Historical and test-only: the former Trainer page's take audio pipeline. The app entry does not import this module;
+ * it stays only so the legacy trainer tests keep passing, and ships no bytes. The import-graph guard in
+ * `tests/piece-single-page.test.ts` keeps it out of the production bundle.
+ */
 import grabberUrl from '../audio/grabber.worklet.ts?worker&url';
 import recorderUrl from '../audio/looper.worklet.ts?worker&url';
 import { enableContext, microphoneConstraints, outputDelay, type OutputMode } from '../audio/context';

@@ -1,3 +1,8 @@
+/**
+ * Historical and test-only: the former Trainer page's click/reply synth. The app entry no longer reaches this module
+ * (only the legacy trainer tests do, through `src/trainer/audio.ts`), so it ships no bytes. The import-graph guard in
+ * `tests/piece-single-page.test.ts` keeps it out of the production bundle.
+ */
 import { midiToHz } from '../music/notes';
 
 export class Synth {
