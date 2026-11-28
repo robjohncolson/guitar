@@ -1,5 +1,33 @@
 # PLAN.md — Clean Take Polish, Design Tokens, Singing Syllables, PWA & Real-Audio Fixtures
 
+## Reviewer notes (Grok Bot, 2026-11-28) — decisions and guardrail additions
+
+These notes override anything below that conflicts with them.
+
+Decisions taken (all reversible; the plan's recommendation unless stated):
+- Step 1: Option A. Test-only scrypt cost override gated on `process.env.VITEST`; production `N=32768` unchanged and still asserted once at full cost.
+- Step 2: Option A. Retire the 5 unshipped legacy modules and 3 legacy suites; move the calibration tests to `tests/trainer-calibration.test.ts` first. Keep `src/piece/midi.ts`.
+- Step 6: Option A. One-tap smart jump between Guitar Foundations, Vocal Foundations and Piano; disabled during a take; switching never starts the mic.
+- Step 10: Option A. The 4th "Lyrics" pill appears only when the active user-imported piece has `W:` lines. Default syllable mode is "la" for pieces and movable-do Solfege for interval and ear lessons. No lyrics ship.
+- Step 13: Option A. Hand-written `public/sw.js` and `public/manifest.webmanifest`, no plugin or package. Network-first for navigations and `index.html`, so deploys are never stuck behind a stale shell. Cache-first only for hashed `assets/`, `piano/` and `models/crepe-tiny/`. Same-origin GET only. Registration is production-only, non-blocking, and never touches the mic.
+- Step 15: The harness accepts mono PCM16 WAV at any sample rate; the README recommends 16 kHz mono (smaller, CREPE resamples to 16 kHz anyway) and allows 44.1/48 kHz. Recording is a HUMAN STEP for Robert. Build only the README, manifest and harness; every clip test skips when its WAV is missing, so `npm run verify` stays green.
+- Step 16 (optional light theme): deferred. Not implemented in this run.
+
+Text lost in the share-page conversion: the share page stripped HTML tags, leaving empty backtick spans (` `). Read them as:
+- Finding 5: the instrument buttons live inside the drawer's settings section (`<details>`/drawer markup in `src/piece/view.ts`).
+- Step 3: `index.html` `<meta name="theme-color" content="#121216">` and the `<title>`/meta description.
+- Step 6: a `<div class="stage-inst" role="group" aria-label="Instrument">` with `<button id="stage-inst-guitar|piano|voice">` (Guitar / Piano / Singing), placed in the stage section right above `.hud`, outside the drawer.
+- Step 7: `<details id="piece-details-disclosure" class="result-details"><summary>See timing & note details</summary> … </details>`, closed by default.
+- Step 13: `<link rel="manifest" href="manifest.webmanifest">` and `<meta name="theme-color" content="#121216">` (relative paths).
+- Step 14: `<div id="piece-backup-nudge" hidden>` with the text, `<button id="piece-nudge-export">Export backup</button>` and `<button id="piece-nudge-later">Not now</button>`.
+
+Added guardrails:
+- `package.json` and `package-lock.json` are not touched. No `npm install` or `npm ci`.
+- Do not edit `server/` beyond the Step 1 test hook, the frozen mic thresholds, `src/trainer/grader.ts`, `LENIENCY`, or guitar/piano timing windows.
+- No new `piece.trainer.v1` or `guitar.trainer.v1` schema version in this plan; new prefs go in `piece.input.v1` as optional fields with safe defaults.
+- Backup nudge copy stays calm and factual: no loss framing, no streaks, no browser notifications, at most once a week, in-app only.
+- "Linus and Lucy" never ships, including as a fixture or example.
+
 ## Summary
 
 Commit `581664a` shipped Singing, Vocal Foundations, and the stage/drawer declutter pass on top of the unified `/` app (`src/piece/`). This plan prepares the next iteration for step-by-step execution (`"Read PLAN.md, implement step N only, run the tests, stop"` with a reviewer inspecting each diff):
