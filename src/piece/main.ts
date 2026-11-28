@@ -106,7 +106,7 @@ import {
   type NextLine,
   type TakeFacts,
 } from './loop';
-import { earText, ladderHtml, metricsHtml, scoreHtml } from './hud';
+import { earText, ladderHtml, metricsHtml, scoreHtml, starsHtml } from './hud';
 import {
   countUp,
   keyWin,
@@ -118,6 +118,7 @@ import {
   starMoment,
   starNews,
   starTitle,
+  starsFor,
   takeRun,
 } from './game';
 import { audioNotice, notice as noticeFor, type Notice, type NoticeDetail, type NoticeSource } from './notice';
@@ -134,9 +135,8 @@ import {
   type Backup,
   type RestoreMode,
 } from '../storage/backup';
-import { mountAddPanel } from './add-panel';
 import { isDraft, pickerLabel, pieceMeta, readMine } from './mine';
-import { courseListHtml, mountJourney, stepStarsHtml } from './journey-view';
+import type { JourneyState } from './journey-view';
 import { finishView, pieceCourses, titleIn, Visit } from './summary';
 
 pieceShell();
@@ -832,6 +832,38 @@ function selectUnit(id: string): void {
   paintToday();
   persist();
 }
+/** The fields the course list needs; the same shape journey-view.ts uses for its own rows. */
+type CourseRowState = {
+  units: readonly Unit[];
+  get: (id: string) => UnitProgress | undefined;
+  now: number;
+  current?: string;
+  label: (u: Unit) => string;
+};
+/** A step's stars as every list draws them, sameAs resolved, or nothing for a step that has none. */
+function stepStarsMarkup(
+  units: readonly Unit[],
+  u: Unit,
+  get: (id: string) => UnitProgress | undefined,
+  now: number,
+): string {
+  const stars = starsFor(units, u, get, now);
+  return stars ? starsHtml(stars) : '';
+}
+/** A step's row as the List view shows it (kept here so the list paints without loading the journey map). */
+function courseRowHtml(u: Unit, s: CourseRowState): string {
+  return `<button class="course-lesson${u.sameAs ? ' covered' : ''}" data-unit="${escape(u.id)}" aria-current="${u.id === s.current}"><span>${escape(u.title)}${!u.sameAs && !ready(u, s.get) ? ' <span class="muted">· later</span>' : ''}${u.optional ? ' <span class="muted">· optional</span>' : ''}</span><span>${stepStarsMarkup(s.units, u, s.get, s.now)}${escape(s.label(u))}</span></button>`;
+}
+/** The List view: every step under its stage's heading, in course order. */
+function courseListHtml(stages: readonly string[], s: CourseRowState): string {
+  return stages
+    .map((name, i) => {
+      const members = s.units.filter((u) => u.stage === i);
+      if (!members.length) return '';
+      return `<div class="course-stage">${i + 1} · ${escape(name)}</div>${members.map((u) => courseRowHtml(u, s)).join('')}`;
+    })
+    .join('');
+}
 function paintCourse(): void {
   const list = units(),
     now = Date.now(),
@@ -842,7 +874,7 @@ function paintCourse(): void {
       : '<p class="map-empty muted">No step has been practised yet. Each cell fills in from saved takes: a clean take at a tempo step lights its cell, and the map only ever shows progress saved in this browser.</p>';
   el('course-count').textContent =
     `· all ${list.filter((u) => !u.sameAs).length} steps · ${starCount(pieceStars(list, get))}`;
-  if (unit) el('unit-stars').innerHTML = stepStarsHtml(list, unit, get, now);
+  if (unit) el('unit-stars').innerHTML = stepStarsMarkup(list, unit, get, now);
   el('course-list').innerHTML = courseListHtml(stagesNow(), row);
   if (isFoundations()) {
     // The six-stage course: each lesson is its own stop, grouped by stage, instead of a map of written bars.
@@ -2122,7 +2154,34 @@ el('course-list').onclick = (event) => {
     selectUnit(b.dataset.unit!);
   }
 };
-const journey = mountJourney();
+// The Journey map (journey.ts/journey-view.ts) is loaded the first time the Course panel opens, so its layout code is
+// not parsed on boot. The List view is painted above without it, and the map draws the latest state once it arrives.
+type JourneyMount = { paint: (state: () => JourneyState) => void };
+let journeyMount: JourneyMount | undefined,
+  journeyLatest: (() => JourneyState) | undefined,
+  journeyLoading: Promise<void> | undefined;
+const journey: JourneyMount = {
+  paint: (state) => {
+    journeyLatest = state;
+    journeyMount?.paint(state);
+  },
+};
+function loadJourney(): Promise<void> {
+  journeyLoading ??= import('./journey-view')
+    .then(({ mountJourney }) => {
+      journeyMount = mountJourney();
+      if (journeyLatest) journeyMount.paint(journeyLatest);
+    })
+    .catch(() => {
+      // Leaving the map empty is honest; a later open tries again.
+      journeyLoading = undefined;
+    });
+  return journeyLoading;
+}
+const coursePanel = el<HTMLDetailsElement>('piece-course');
+coursePanel.addEventListener('toggle', () => {
+  if (coursePanel.open) void loadJourney();
+});
 el('today-list').onclick = (event) => {
   const b = (event.target as HTMLElement).closest<HTMLElement>('[data-unit]');
   if (b && !active()) {
@@ -2480,29 +2539,64 @@ el('piece-calibrate').onclick = () => {
   void audio.start(exercise, 'calibration', 60, 'calibration');
 };
 // Add your own piece (add-panel.ts): it stores his pieces itself and asks the page only to open, relabel or close one.
-mountAddPanel({
-  open: (id) => {
-    progress.selected.unit = '';
-    loadPack(id);
-  },
-  current: () => pack,
-  relabel: (id) => {
-    const fresh = packs().find((p) => p.id === id);
-    if (fresh && pack.id === id) {
-      pack = fresh;
-      const verified = pieceMeta(fresh.text).verified;
-      if (verified) score.meta.verified = verified;
-      paintVerified();
-    }
-    paintPicker();
-  },
-  removed: (id) => {
-    clearPieceProgress(progress, id);
-    visit.forget(id);
-    persist();
-    if (pack.id === id) loadPack(packs()[0].id);
-    else paintPicker();
-  },
+// The panel is fetched the first time it is opened, so its instructions, checker and account-free code are not parsed on
+// boot. Its markup is inserted before the panel opens, so it is never shown half-built.
+const addPanel = el<HTMLDetailsElement>('piece-add'),
+  addPanelSummary = addPanel.querySelector('summary')!;
+let addPanelMounted = false,
+  addPanelLoading: Promise<void> | undefined;
+function loadAddPanel(): Promise<void> {
+  addPanelLoading ??= import('./add-panel')
+    .then(({ addPanelMarkup, mountAddPanel }) => {
+      if (addPanelMounted) return;
+      const body = el('piece-add-body');
+      body.innerHTML = addPanelMarkup(false);
+      body.removeAttribute('aria-busy');
+      mountAddPanel({
+        open: (id) => {
+          progress.selected.unit = '';
+          loadPack(id);
+        },
+        current: () => pack,
+        relabel: (id) => {
+          const fresh = packs().find((p) => p.id === id);
+          if (fresh && pack.id === id) {
+            pack = fresh;
+            const verified = pieceMeta(fresh.text).verified;
+            if (verified) score.meta.verified = verified;
+            paintVerified();
+          }
+          paintPicker();
+        },
+        removed: (id) => {
+          clearPieceProgress(progress, id);
+          visit.forget(id);
+          persist();
+          if (pack.id === id) loadPack(packs()[0].id);
+          else paintPicker();
+        },
+      });
+      addPanelMounted = true;
+    })
+    .catch(() => {
+      // A failed fetch leaves the placeholder; a later open tries again.
+      addPanelLoading = undefined;
+      const body = el('piece-add-body');
+      body.removeAttribute('aria-busy');
+      body.textContent = 'This panel could not be loaded. Close and open it again to try once more.';
+    });
+  return addPanelLoading;
+}
+addPanelSummary.addEventListener('click', (event) => {
+  if (addPanel.open || addPanelMounted) return;
+  event.preventDefault();
+  el('piece-add-body').setAttribute('aria-busy', 'true');
+  void loadAddPanel().then(() => {
+    addPanel.open = true;
+  });
+});
+addPanel.addEventListener('toggle', () => {
+  if (addPanel.open) void loadAddPanel();
 });
 el('piece-finish').onclick = () => {
   audio.stop();

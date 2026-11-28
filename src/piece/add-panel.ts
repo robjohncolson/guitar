@@ -2,17 +2,7 @@ import './add-panel.css';
 import { importGuide } from './import-guide';
 import { checkAnswer, MAX_BYTES, pitchMode, problemsMessage, type Checked } from './import';
 import { compareReadings, differencesMessage } from './compare';
-import {
-  addPiece,
-  confirmPiece,
-  MAX_PIECES,
-  pieceMeta,
-  readMine,
-  removePiece,
-  textBytes,
-  writeMine,
-  type Mine,
-} from './mine';
+import { addPiece, confirmPiece, MAX_PIECES, pieceMeta, readMine, removePiece, writeMine, type Mine } from './mine';
 import {
   addedHtml,
   askHtml,
@@ -25,8 +15,6 @@ import {
   listHtml,
   problemListHtml,
 } from './add-view';
-import { mountPieceAccount } from '../account/pieces';
-import { accountsEnabled } from '../account/config';
 
 /**
  * "Add your own piece": instructions to carry to any AI chat, the answer brought back, a check that says plainly what is
@@ -80,7 +68,6 @@ export function addPanelMarkup(accounts: boolean): string {
     <section class="add-step" aria-labelledby="add-h4"><h3 id="add-h4" tabindex="-1"><span class="add-num" aria-hidden="true">4</span>Your pieces</h3>
       <p class="add-hint">A new piece is a draft until you have listened to it with <em>Hear the whole piece</em> and pressed <em>It sounds right</em>.</p>
       <div id="add-list" class="add-list"></div><p class="add-status"></p></section>
-    <div id="piece-account-list"></div>
   </div>`;
 }
 
@@ -375,7 +362,6 @@ export function mountAddPanel(hooks: AddPanelHooks): { paint: () => void } {
   let armed = '';
   function paint(): void {
     list.innerHTML = listHtml(readMine(), pieceMeta, armed);
-    account.paint();
   }
   const find = (id: string): Mine | undefined => readMine().find((m) => m.id === id);
   const named = (piece: Mine | undefined, id: string) => (piece && titleOf(piece.text)) ?? id;
@@ -523,21 +509,6 @@ export function mountAddPanel(hooks: AddPanelHooks): { paint: () => void } {
       }
     }
   });
-
-  const account = accountsEnabled
-    ? mountPieceAccount({
-        container: el('piece-account-list'),
-        readMine,
-        titleOf: (text) => titleOf(text) ?? 'Untitled piece',
-        refresh: () => paint(),
-        addMine: (m) => {
-          const mine = readMine();
-          if (mine.length >= MAX_PIECES && !mine.some((x) => x.id === m.id)) return false;
-          if (textBytes(m.text) > MAX_BYTES) return false;
-          return writeMine([...mine.filter((x) => x.id !== m.id), m]);
-        },
-      })
-    : { paint: () => undefined };
   paint();
   return { paint };
 }

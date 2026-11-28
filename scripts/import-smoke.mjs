@@ -367,16 +367,21 @@ try {
   // audio.prepare), and a played note fetches its own recording when it is not loaded yet, so on a busy machine they can
   // arrive after the quiet wait above. Only those exact files on this origin are left out: any other address, path or
   // query (anything that could carry pasted text) still fails the check.
+  // The panel's own code is now fetched when it first opens (main.ts), so its two chunks are also not the panel sending
+  // anything: they are this origin's files, with no query string, and only their exact names are allowed.
   const errors = await evaluate('__smoke.errors');
   assert.deepEqual(errors, []);
   assert.deepEqual(browser.errors, []);
   const ownPiano = new RegExp(
     `^${new URL('piano/', `${origin}/`).href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:manifest\\.json|[A-G]b?\\d\\.mp3)$`,
   );
+  const ownPanel = new RegExp(
+    `^${new URL('assets/', `${origin}/`).href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:add-panel|add-view)-[\\w-]+\\.(?:js|css)$`,
+  );
   const ownIcon = new URL('favicon.svg', `${origin}/`).href;
   const requests = browser.requests
     .slice(quietRequests)
-    .filter((u) => !/^(blob|data):/.test(u) && u !== ownIcon && !ownPiano.test(u));
+    .filter((u) => !/^(blob|data):/.test(u) && u !== ownIcon && !ownPiano.test(u) && !ownPanel.test(u));
   assert.deepEqual(requests, [], 'network requests from the panel');
   console.log(JSON.stringify({ phase: 'complete', width, height, phases: phases.length, errors: 0 }));
 } catch (error) {
