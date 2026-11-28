@@ -22,9 +22,15 @@ export type BackupKey = (typeof BACKUP_KEYS)[number];
 export const NEVER_BACKUP_KEYS = ['piece.reader.v1', 'guitar.sync.v1'] as const;
 /** Input preferences are device settings, kept here so a backup can carry them without opening piece/main.ts. */
 export type InputPreferences = Record<string, unknown>;
+/**
+ * A Pieces record this build can restore. Before the Foundations copy runs, saves carry version 1; after it the same
+ * fields carry version 2. A version 2 record is kept as version 2 in a restored copy, so an older build still reads it
+ * as read-only instead of overwriting it.
+ */
+export type SavedPieceProgress = Omit<PieceProgress, 'version'> & { version: 1 | 2 };
 export type BackupData = {
   'guitar.trainer.v1'?: Progress;
-  'piece.trainer.v1'?: PieceProgress;
+  'piece.trainer.v1'?: SavedPieceProgress;
   'piece.imported.v1'?: Mine[];
   'piece.input.v1'?: InputPreferences;
 };
@@ -65,11 +71,16 @@ const tempStore = (key: string, raw: string): StorageLike => ({
   getItem: (name) => (name === key ? raw : null),
   setItem: () => undefined,
 });
-const versioned = <T>(key: BackupKey, raw: string, parse: (raw: string | null) => T): T | undefined => {
+const versioned = <T>(
+  key: BackupKey,
+  raw: string,
+  parse: (raw: string | null) => T,
+  currentVersion = BACKUP_VERSION,
+): T | undefined => {
   try {
     const loaded = loadVersioned<T>(
       key,
-      { currentVersion: BACKUP_VERSION, parse: (value) => parse(value == null ? null : JSON.stringify(value)) },
+      { currentVersion, parse: (value) => parse(value == null ? null : JSON.stringify(value)) },
       tempStore(key, raw),
     );
     return loaded.status === 'ok' || loaded.status === 'migrated' ? loaded.value : undefined;
@@ -86,15 +97,24 @@ function readTrainer(value: unknown): Progress | undefined {
   return versioned('guitar.trainer.v1', JSON.stringify(value), parseProgress);
 }
 
-function readPiece(value: unknown): PieceProgress | undefined {
-  if (!isRecord(value) || value.version !== BACKUP_VERSION) return undefined;
+function readPiece(value: unknown): SavedPieceProgress | undefined {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) return undefined;
   for (const part of ['units', 'goals', 'bests', 'today', 'weakSpots'] as const)
     if (value[part] !== undefined && !isRecord(value[part])) return undefined;
   for (const part of ['history', 'log'] as const)
     if (value[part] !== undefined && !Array.isArray(value[part])) return undefined;
   if (value.selected !== undefined && !isRecord(value.selected)) return undefined;
   if (value.dailyGoal !== undefined && typeof value.dailyGoal !== 'number') return undefined;
-  return versioned('piece.trainer.v1', JSON.stringify(value), (raw) => parsePieceProgress(raw));
+  const version = value.version,
+    // `parsePieceProgress` in this build speaks version 1. A version 2 record carries exactly the same fields, so it is
+    // checked through the same parser and its own version is put back for the write-back.
+    versionOne = JSON.stringify({ ...value, version: 1 });
+  return versioned(
+    'piece.trainer.v1',
+    JSON.stringify(value),
+    () => ({ ...parsePieceProgress(versionOne), version }),
+    version,
+  );
 }
 
 function readPieces(value: unknown): Mine[] | undefined {
@@ -221,15 +241,22 @@ export const backupText = (backup: Backup): string => `${JSON.stringify(backup, 
 export const backupFilename = (date: Date = new Date()): string =>
   `clean-take-backup-${date.toISOString().slice(0, 10)}.json`;
 
+/** Foundations steps live in the Pieces record under `<FOUNDATIONS_ID>|<lesson>` ids. */
+const FOUNDATIONS_PREFIX = 'foundations|';
+
 export function summaryOf(backup: Backup): BackupSummary {
   const piece = backup.data['piece.trainer.v1'],
     trainer = backup.data['guitar.trainer.v1'];
+  // A guitar lesson saved either in the old course record or as a Foundations step in Pieces is counted once.
+  const lessonIds = new Set<string>(trainer ? Object.keys(trainer.skills) : []);
+  for (const id of Object.keys(piece?.units ?? {}))
+    if (id.startsWith(FOUNDATIONS_PREFIX)) lessonIds.add(id.slice(FOUNDATIONS_PREFIX.length));
   return {
     exportedAt: backup.exportedAt,
     pieces: backup.data['piece.imported.v1']?.length ?? 0,
     steps: piece ? Object.keys(piece.units).length : 0,
     days: piece ? piece.log.length : 0,
-    lessons: trainer ? Object.keys(trainer.skills).length : 0,
+    lessons: lessonIds.size,
     parts: BACKUP_KEYS.filter((key) => backup.data[key] !== undefined),
   };
 }
@@ -322,7 +349,7 @@ function mergeDays(local: DayLog[], incoming: DayLog[]): DayLog[] {
   return [...days.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-LOG_DAYS);
 }
 
-function mergePiece(local: PieceProgress, incoming: PieceProgress): PieceProgress {
+function mergePiece(local: SavedPieceProgress, incoming: SavedPieceProgress): SavedPieceProgress {
   const units = { ...local.units },
     bests = { ...local.bests };
   for (const [id, unit] of Object.entries(incoming.units)) {
@@ -337,6 +364,8 @@ function mergePiece(local: PieceProgress, incoming: PieceProgress): PieceProgres
     local.history.length > 0 || Object.keys(local.units).length > 0 || Boolean(local.selected.piece);
   return {
     ...local,
+    // A merged copy is at least as new as either side, so a version 2 record is never written back as version 1.
+    version: Math.max(local.version, incoming.version) as 1 | 2,
     units,
     bests,
     // The learner's own goals and today's fixed checklist win; the backup fills in what this browser has no copy of.
@@ -407,7 +436,7 @@ export function restoreBackup(backup: Backup, mode: RestoreMode, store?: BackupS
           next = mergeTrainer(before as Progress, part as Progress);
           break;
         case 'piece.trainer.v1':
-          next = mergePiece(before as PieceProgress, part as PieceProgress);
+          next = mergePiece(before as SavedPieceProgress, part as SavedPieceProgress);
           break;
         case 'piece.imported.v1': {
           const merged = mergePieces(before as Mine[], part as Mine[]);

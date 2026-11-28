@@ -128,6 +128,79 @@ describe('offline JSON backup', () => {
     expect(JSON.parse(oldTarget.getItem('piece.trainer.v1')!).weakSpots).toEqual({});
   });
 
+  it('restores a legacy backup with both v1 records unchanged, in Merge and Replace', () => {
+    const trainerData = trainer();
+    const pieceData = piece({
+      units: { 'one|R:1-4': { ...initialUnit(), rung: 2, best: 0.8, last: 1000, attempts: 4 } },
+      goals: { one: 72 },
+      history: [{ date: 1000, piece: 'one', unit: 'R:1-4', bpm: 60, score: 0.85, trusted: true }],
+      log: [{ day: '2026-11-20', takes: 3, clean: 2, seconds: 240 }],
+    });
+    const text = JSON.stringify({
+      format: 'clean-take-backup',
+      version: 1,
+      exportedAt: '2026-11-27T12:00:00.000Z',
+      data: { 'guitar.trainer.v1': trainerData, 'piece.trainer.v1': pieceData },
+    });
+    const read = readBackup(text);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    for (const mode of ['merge', 'replace'] as const) {
+      const target = new Store();
+      expect(restoreBackup(read.backup, mode, target).ok).toBe(true);
+      expect(JSON.parse(target.getItem('guitar.trainer.v1')!)).toEqual(trainerData);
+      expect(JSON.parse(target.getItem('piece.trainer.v1')!)).toEqual(pieceData);
+    }
+  });
+
+  it('accepts a version 2 Pieces record and restores it as version 2', () => {
+    const unit = { ...initialUnit(), rung: 3, attempts: 2, last: 2000 };
+    const pieceData = { ...piece({ units: { 'foundations|pulse': unit } }), version: 2 };
+    const text = JSON.stringify({
+      format: 'clean-take-backup',
+      version: 1,
+      exportedAt: '2026-11-27T12:00:00.000Z',
+      data: { 'guitar.trainer.v1': trainer(), 'piece.trainer.v1': pieceData },
+    });
+    const read = readBackup(text);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    // The same lesson sits in the old course record and in a Foundations step: the summary counts it once.
+    expect(read.summary.steps).toBe(1);
+    expect(read.summary.lessons).toBe(1);
+    for (const mode of ['merge', 'replace'] as const) {
+      const target = new Store();
+      expect(restoreBackup(read.backup, mode, target).ok).toBe(true);
+      const restored = JSON.parse(target.getItem('piece.trainer.v1')!) as PieceProgress & { version: number };
+      expect(restored.version).toBe(2);
+      expect(restored.units['foundations|pulse']).toEqual(unit);
+    }
+  });
+
+  it('refuses a Pieces record from a newer schema without writing anything', () => {
+    const store = new Store();
+    store.setItem('guitar.trainer.v1', JSON.stringify(trainer()));
+    const before = snapshot(store);
+    const text = JSON.stringify({
+      format: 'clean-take-backup',
+      version: 1,
+      exportedAt: '2026-11-27T12:00:00.000Z',
+      data: { 'piece.trainer.v1': { ...piece(), version: 3 } },
+    });
+    const result = importBackup(text, 'replace', store);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toContain('Pieces progress');
+    expect(snapshot(store)).toEqual(before);
+  });
+
+  it('never exports the reader key or sync bookkeeping, even when nothing else is saved', () => {
+    const source = new Store();
+    source.setItem('piece.reader.v1', JSON.stringify({ address: 'https://example.test', key: 'secret' }));
+    source.setItem('guitar.sync.v1', JSON.stringify({ user: 'someone', keys: {} }));
+    const { backup } = createBackup(source);
+    expect(backup.data).toEqual({});
+  });
+
   it('rejects malformed, future and foreign files without writing anything', () => {
     const store = new Store();
     store.setItem('guitar.trainer.v1', JSON.stringify(trainer()));
