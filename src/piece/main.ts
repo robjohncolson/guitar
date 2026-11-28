@@ -2884,7 +2884,11 @@ const disable = (id: string, value: boolean) => {
 };
 let frameNow = 0,
   laneSignature = '',
-  laneExercise: Exercise | undefined;
+  laneExercise: Exercise | undefined,
+  // Buttons whose disabled state follows the take only change on these transitions, not on every frame.
+  lastRunning: boolean | undefined,
+  statusKey = '',
+  status: ReturnType<typeof statusChip> | undefined;
 function paint(): void {
   requestAnimationFrame(paint);
   paintNotice();
@@ -2894,38 +2898,42 @@ function paint(): void {
     running = active(),
     p = spot ? { ...current(), support: 0 as const } : current();
   frameNow = audio.laneNow;
-  disable('piece-stop', !running);
-  for (const id of [
-    'piece-start',
-    'piece-demo',
-    'piece-calibrate',
-    'piece-output',
-    'piece-use-offset',
-    'piece-next',
-    'piece-next-stage',
-    'piece-listen',
-    'piece-select',
-    'inst-piano',
-    'inst-guitar',
-    'inst-accompany',
-    'piece-goal',
-    'input-mic',
-    'input-keys',
-    'piece-wait',
-    'piece-bpm',
-    'piece-menu',
-    'piece-create',
-    'piece-tap',
-    'piece-today-chip',
-    'piece-status-chip',
-    'piece-free-open',
-    'piece-card-review',
-    'piece-card-demo',
-    'piece-card-wait',
-    'piece-bpm-down',
-    'piece-bpm-up',
-  ])
-    disable(id, running);
+  // These buttons follow only whether a take runs; updating them on every frame would repeat 26 lookups for nothing.
+  if (lastRunning !== running) {
+    lastRunning = running;
+    disable('piece-stop', !running);
+    for (const id of [
+      'piece-start',
+      'piece-demo',
+      'piece-calibrate',
+      'piece-output',
+      'piece-use-offset',
+      'piece-next',
+      'piece-next-stage',
+      'piece-listen',
+      'piece-select',
+      'inst-piano',
+      'inst-guitar',
+      'inst-accompany',
+      'piece-goal',
+      'input-mic',
+      'input-keys',
+      'piece-wait',
+      'piece-bpm',
+      'piece-menu',
+      'piece-create',
+      'piece-tap',
+      'piece-today-chip',
+      'piece-status-chip',
+      'piece-free-open',
+      'piece-card-review',
+      'piece-card-demo',
+      'piece-card-wait',
+      'piece-bpm-down',
+      'piece-bpm-up',
+    ])
+      disable(id, running);
+  }
   disable('piece-card-hear', !audio.take || running);
   if (!el('piece-result').hidden && !pending && choice === undefined && !running && !reveal)
     el('piece-result').hidden = true;
@@ -2953,17 +2961,17 @@ function paint(): void {
     layoutNow = false;
     layoutLane();
   }
-  const status = statusChip({
-    keys: usingKeys(),
-    midi: keyInput.midiDevices > 0,
-    tooLoud,
-    calibrated: progress.calibrated,
-  });
-  text('piece-status-long', status.long);
-  text('piece-status-short', status.short);
-  if (shown.get('status:warn') !== String(status.warn)) {
-    shown.set('status:warn', String(status.warn));
-    el('piece-status-chip').classList.toggle('warn', status.warn);
+  const chip = { keys: usingKeys(), midi: keyInput.midiDevices > 0, tooLoud, calibrated: progress.calibrated },
+    chipKey = `${chip.keys}|${chip.midi}|${chip.tooLoud}|${chip.calibrated}`;
+  if (!status || chipKey !== statusKey) {
+    statusKey = chipKey;
+    status = statusChip(chip);
+    text('piece-status-long', status.long);
+    text('piece-status-short', status.short);
+    if (shown.get('status:warn') !== String(status.warn)) {
+      shown.set('status:warn', String(status.warn));
+      el('piece-status-chip').classList.toggle('warn', status.warn);
+    }
   }
   const finished =
     !running &&
