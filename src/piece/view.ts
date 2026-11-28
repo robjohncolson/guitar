@@ -53,10 +53,22 @@ export function takeAction(take: { kind: PieceKind; result?: unknown }): 'free' 
 
 /**
  * Whether a Sound & timing row belongs to the instrument now in use. A row with no data-inst is shared by every
- * instrument; piano-only and guitar-only rows carry their instrument's name in data-inst. Singing will add "voice".
+ * instrument; piano-only, guitar-only and singing-only rows carry their instrument's name in data-inst.
  */
-export function settingVisible(inst: string | undefined, instrument: 'piano' | 'guitar'): boolean {
+export function settingVisible(inst: string | undefined, instrument: 'piano' | 'guitar' | 'voice'): boolean {
   return inst === undefined || inst === instrument;
+}
+
+/** A voice range as the singer reads it, lower note first, e.g. `A2–F4`. */
+export function voiceRangeLabel(lowMidi: number, highMidi: number): string {
+  return `${noteName(Math.min(lowMidi, highMidi))}–${noteName(Math.max(lowMidi, highMidi))}`;
+}
+
+/** The piece's shift into a singer's range, in the words the settings group uses. */
+export function transposeLabel(semitones: number): string {
+  const shift = Math.round(semitones);
+  if (!shift) return 'At written pitch';
+  return `Transposed ${shift > 0 ? '+' : '−'}${Math.abs(shift)} semitone${Math.abs(shift) === 1 ? '' : 's'}`;
 }
 
 export function pieceShell(): void {
@@ -107,13 +119,24 @@ export function pieceMarkup(): string {
         <details id="piece-practice-tools" class="practice-tools" hidden><summary>Practice tools</summary><div id="piece-loop-bars" class="loop-bars" hidden><p id="piece-loop-note" class="loop-note muted" hidden></p><button id="piece-loop-open" type="button" class="link-btn" aria-expanded="false" aria-controls="piece-loop-form">Loop bars</button><div id="piece-loop-form" class="loop-form" role="group" aria-label="Loop a bar range" hidden><label class="inline-check">From bar <select id="piece-loop-from"></select></label><label class="inline-check">to bar <select id="piece-loop-to"></select></label><label class="inline-check"><input id="piece-loop-repeat" type="checkbox"> <span id="piece-loop-repeat-text">Repeat takes</span></label><button id="piece-loop-start" type="button">Set loop</button><button id="piece-loop-stop" type="button" class="loop-stop" hidden>Stop loop</button></div></div></details>
       </details>
       <details id="piece-setup" class="piece-setup"><summary>Piece &amp; instrument <span id="piece-setup-summary" class="muted">Piano · Microphone</span></summary>
-        <div class="piece-controls"><label>Piece <select id="piece-select"></select></label><div class="instrument-toggle" role="group" aria-label="Instrument"><button id="inst-piano" type="button" aria-pressed="true">Piano</button><button id="inst-guitar" type="button" aria-pressed="false">Guitar</button><button id="inst-accompany" type="button" aria-pressed="false">Accompany</button></div><div class="instrument-toggle" id="input-toggle" role="group" aria-label="Play with"><button id="input-mic" type="button" aria-pressed="true">Microphone</button><button id="input-keys" type="button" aria-pressed="false">Keyboard · MIDI</button></div><label class="inline-check"><input type="checkbox" id="piece-backing"> <span id="piece-backing-label">Play the other hand with me</span></label></div>
+        <div class="piece-controls"><label>Piece <select id="piece-select"></select></label><div class="instrument-toggle" role="group" aria-label="Instrument"><button id="inst-piano" type="button" aria-pressed="true">Piano</button><button id="inst-guitar" type="button" aria-pressed="false">Guitar</button><button id="inst-voice" type="button" aria-pressed="false">Singing</button><button id="inst-accompany" type="button" aria-pressed="false">Accompany</button></div><div class="instrument-toggle" id="input-toggle" role="group" aria-label="Play with"><button id="input-mic" type="button" aria-pressed="true">Microphone</button><button id="input-keys" type="button" aria-pressed="false">Keyboard · MIDI</button></div><label class="inline-check"><input type="checkbox" id="piece-backing"> <span id="piece-backing-label">Play the other hand with me</span></label></div>
         <details id="piece-about" class="drawer-sub"><summary>About this piece</summary><p id="piece-summary" class="intro"></p><div id="piece-about-body"></div><button id="piece-listen" type="button">Hear the whole piece</button></details>
       </details>
       <details id="piece-settings"><summary>Sound &amp; timing <span id="piece-setup-hint"></span></summary>
         <div class="trainer-status"><span id="piece-mic">Mic off</span><span id="piece-model"></span><span id="piece-calibration">Timing not calibrated</span><span id="piece-verified"></span></div>
         <p>Use headphones so the click and the app's notes stay out of the microphone. Put the laptop on the piano's music desk or a chair beside it, mic facing the strings, the same place every time.</p>
         <div id="piece-tuner" class="tuner" data-inst="guitar" hidden><span>Open strings · reference tones</span><div id="string-tones" role="group" aria-label="Open-string reference tones"></div></div>
+        <div id="voice-settings" class="voice-settings" data-inst="voice" hidden>
+          <label>Voice range <select id="voice-range"><option value="bass">Bass · E2–E4</option><option value="baritone">Baritone · A2–F4</option><option value="tenor">Tenor · C3–A4</option><option value="alto">Alto · F3–D5</option><option value="mezzo">Mezzo · A3–F5</option><option value="soprano">Soprano · C4–A5</option><option value="custom">Custom · measured by you</option></select> <span id="voice-range-notes" class="muted"></span></label>
+          <p id="voice-transpose" class="muted"></p>
+          <div class="voice-check">
+            <button id="voice-range-check" type="button">Quick range check</button>
+            <div id="voice-check-flow" class="voice-check-flow" hidden><p id="voice-check-status" role="status"></p><div class="voice-check-actions"><button id="voice-check-start" type="button">Start</button><button id="voice-check-stop" type="button" hidden>Stop</button><button id="voice-check-cancel" type="button" class="text-button">Cancel</button></div></div>
+            <p id="voice-range-status" class="muted" role="status"></p>
+          </div>
+          <label>Pitch tolerance <select id="voice-tolerance"><option value="50">Relaxed · ±50¢</option><option value="35">Standard · ±35¢</option><option value="20">Strict · ±20¢</option></select> <span class="muted">singing only; piano and guitar keep their own timing windows</span></label>
+          <label class="inline-check"><input type="checkbox" id="voice-ref-tone" checked> Play the starting pitch before the count-in</label>
+        </div>
         <label>Goal tempo for this piece <input id="piece-goal" type="number" min="30" max="200" step="1"> <span id="piece-goal-help" class="muted"></span></label>
         <label>Demo &amp; take volume <input id="piece-volume" type="range" min="0" max="1" step=".01" value=".5"><output id="piece-volume-value">50%</output></label>
         <label><input id="piece-click" type="checkbox" checked> Metronome during practice</label>

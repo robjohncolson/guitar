@@ -8,6 +8,7 @@ import { buildCurriculum, exerciseFor, STAGES, type Curriculum, type Unit } from
 import { arrange, guitarExerciseFor, guitarUnits, GUITAR_STAGES, melodyBacking, type Arrangement } from './guitar';
 import { fromBars, sliceExercise, type Exercise, type XEvent } from './exercise';
 import { arrangePiece, guitarPieceUnits, otherLayer, pieceExercise, PIECE_STAGES, type PieceArrangement } from './solo';
+import { singingExercise, singingUnits, SINGING_STAGES } from './singing';
 import {
   advanceUnit,
   canPlace,
@@ -63,7 +64,18 @@ import {
   settingVisible,
   showMoment,
   takeAction,
+  transposeLabel,
+  voiceRangeLabel,
 } from './view';
+import { drawVoiceLane, type VoicePoint } from './voice-lane';
+import {
+  defaultVoiceSettings,
+  VOICE_PRESETS,
+  VOICE_PRESET_IDS,
+  VOICE_TOLERANCES,
+  type VoicePreset,
+  type VoiceSettings,
+} from './voice-range';
 import { KeyInput, keyLabels, layoutFor, reaches } from './keys';
 import { noteKey, WaitRun } from './wait';
 import { chordSpans, prettyChord } from './analysis';
@@ -257,8 +269,9 @@ let pack: Pack,
   arrangement: Arrangement,
   gUnits: Unit[] = [],
   pieceArr: PieceArrangement,
-  pUnits: Unit[] = [];
-let instrument: 'piano' | 'guitar' = progress.selected.instrument === 'voice' ? 'piano' : progress.selected.instrument,
+  pUnits: Unit[] = [],
+  sUnits: Unit[] = [];
+let instrument: 'piano' | 'guitar' | 'voice' = progress.selected.instrument,
   unit: Unit,
   exercise: Exercise,
   manualBpm: number | undefined;
@@ -329,6 +342,7 @@ const inputPrefs = (() => {
       guitar: v.guitar === 'accompany' ? ('accompany' as const) : ('piece' as const),
       leniency: (v.leniency in LENIENCY ? v.leniency : 'relaxed') as Leniency,
       firstDemo: v.firstDemo !== false,
+      refTone: v.refTone !== false,
     };
   } catch {
     return {
@@ -339,12 +353,15 @@ const inputPrefs = (() => {
       guitar: 'piece' as const,
       leniency: 'relaxed' as Leniency,
       firstDemo: true,
+      refTone: true,
     };
   }
 })();
 audio.leniency = inputPrefs.leniency;
 setLeniency(inputPrefs.leniency);
 audio.piano = inputPrefs.piano;
+audio.referenceTone = inputPrefs.refTone;
+audio.voiceToleranceCents = (progress.voice ?? defaultVoiceSettings()).toleranceCents;
 const saveInput = () => {
   try {
     localStorage.setItem(INPUT, JSON.stringify(inputPrefs));
@@ -446,9 +463,11 @@ function paintLaneHelp(): void {
   el('lane-help').textContent =
     instrument === 'piano'
       ? `Left hand blue · right hand green · numbers are suggested fingers${usingKeys() ? ` · your keys light amber · letters are computer keys (Z row and Q row), left/right arrows change octave · ${midi}${out ? ` · ${out} note${out > 1 ? 's' : ''} out of reach of the keys (dimmed) will be played for you` : ''}` : ''}`
-      : pieceCourse() && bothLayers
-        ? 'Thin string at the top · blue is bass, green is melody · numbers are frets'
-        : `Thin string at the top · numbers are frets${exercise.capo ? ` from the capo at ${exercise.capo}` : ''} · brackets are strums or pinches`;
+      : instrument === 'voice'
+        ? 'Pitch runs up the lane · green target notes show the melody · your voice is the amber line while you sing · a guide only, recorded takes are graded after you stop'
+        : pieceCourse() && bothLayers
+          ? 'Thin string at the top · blue is bass, green is melody · numbers are frets'
+          : `Thin string at the top · numbers are frets${exercise.capo ? ` from the capo at ${exercise.capo}` : ''} · brackets are strums or pinches`;
   laneLine = (el('lane-help').textContent ?? '').split(' · ').slice(0, 2).join(' · ');
 }
 const heard = new Set<string>(),
@@ -456,7 +475,15 @@ const heard = new Set<string>(),
   visit = new Visit(progress.units);
 
 const courseTag = () =>
-  isFoundations() ? '' : instrument === 'piano' ? '' : pieceCourse() ? '#guitar-piece' : '#guitar';
+  isFoundations()
+    ? ''
+    : instrument === 'piano'
+      ? ''
+      : instrument === 'voice'
+        ? '#voice'
+        : pieceCourse()
+          ? '#guitar-piece'
+          : '#guitar';
 /** Foundations is a guitar-only built-in course with its own six stages. */
 function isFoundations(): boolean {
   return pack?.id === FOUNDATIONS_ID;
@@ -464,9 +491,25 @@ function isFoundations(): boolean {
 const foundationLesson = (u: Unit) =>
   isFoundations() ? lessons.find((lesson) => lesson.id === (u.lessonId ?? u.id)) : undefined;
 const stagesNow = () =>
-  isFoundations() ? FOUNDATIONS_STAGES : instrument === 'piano' ? STAGES : pieceCourse() ? PIECE_STAGES : GUITAR_STAGES;
+  isFoundations()
+    ? FOUNDATIONS_STAGES
+    : instrument === 'piano'
+      ? STAGES
+      : instrument === 'voice'
+        ? SINGING_STAGES
+        : pieceCourse()
+          ? PIECE_STAGES
+          : GUITAR_STAGES;
 const units = () =>
-  isFoundations() ? curriculum.units : instrument === 'piano' ? curriculum.units : pieceCourse() ? pUnits : gUnits;
+  isFoundations()
+    ? curriculum.units
+    : instrument === 'piano'
+      ? curriculum.units
+      : instrument === 'voice'
+        ? sUnits
+        : pieceCourse()
+          ? pUnits
+          : gUnits;
 const key = (id: string) => progressId(`${pack.id}${courseTag()}`, id);
 const get = (id: string): UnitProgress | undefined => progress.units[key(id)];
 const current = () => get(unit.id) ?? initialUnit();
@@ -479,6 +522,35 @@ const placeTarget = () => {
 const placeBpm = () => rungBpm(unit, { ...current(), rung: placeTarget() });
 const placeable = () => unit.kind !== 'listen' && !spot && !wait && canPlace(unit, current(), placeTarget());
 const active = () => Boolean(wait || audio.plan || audio.busy || audio.playing || !player.paused);
+/** Singing's saved settings: range and tolerance travel in `piece.trainer.v1` through backups. */
+const voiceSettings = (): VoiceSettings => progress.voice ?? defaultVoiceSettings();
+const voiceRange = () => {
+  const v = voiceSettings();
+  return { lowMidi: v.lowMidi, highMidi: v.highMidi };
+};
+const toleranceKey = (cents: number) =>
+  (Object.keys(VOICE_TOLERANCES) as (keyof typeof VOICE_TOLERANCES)[]).find((k) => VOICE_TOLERANCES[k] === cents) ??
+  'standard';
+/** Spot practice and placement read a unit's bars the piano way; Singing's melody steps are phrases, so they do too. */
+const spotInstrument = (): 'piano' | 'guitar' => (instrument === 'voice' ? 'piano' : instrument);
+/** A quick range check: the learner's own Start press opens the microphone; opening the flow never does. */
+type VoiceCheck = {
+  step: 'low' | 'high';
+  listening: boolean;
+  samples: number[];
+  started: number;
+  lowMidi?: number;
+  message: string;
+};
+let voiceCheck: VoiceCheck | undefined,
+  voiceRangeSaid = '';
+/** The live pitch guide's points for this take. A guide only: never a grade, a star or a ladder step. */
+let voiceTrace: VoicePoint[] = [];
+const medianOf = (values: number[]) => {
+  if (!values.length) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+};
 // Live feedback for keys: which notes have been played (so only they glow) and when each wrong key went down.
 let wait: WaitRun | undefined;
 const wrong = new Map<number, number>();
@@ -532,6 +604,7 @@ function resetLive(): void {
   streak = 0;
   runFrom = undefined;
   wrong.clear();
+  voiceTrace = [];
 }
 function startWait(): void {
   if (active() || !usingKeys() || unit.kind === 'listen') return;
@@ -629,7 +702,7 @@ function loadPack(id: string): void {
     return;
   }
   // Foundations locks the guitar in place while it is open; another piece gets the learner's own instrument back.
-  if (wasFoundations) instrument = progress.selected.instrument === 'voice' ? 'piano' : progress.selected.instrument;
+  if (wasFoundations) instrument = progress.selected.instrument;
   const load = pickPack(all, id);
   if (!load) {
     // Nothing readable at all: say why, keep whatever was open in place, and still fill the picker.
@@ -649,6 +722,7 @@ function loadPack(id: string): void {
   gUnits = guitarUnits(score, arrangement, goal());
   pieceArr = arrangePiece(score);
   pUnits = guitarPieceUnits(score, pieceArr, goal());
+  sUnits = singingUnits(score, goal());
   progress.selected.piece = pack.id;
   pressCourse();
   paintPicker(all);
@@ -754,11 +828,13 @@ function prepareEar(): void {
 const stepExercise = () =>
   isFoundations()
     ? foundationsExercise(unit)
-    : instrument === 'piano'
-      ? exerciseFor(score, unit)
-      : pieceCourse()
-        ? pieceExercise(score, pieceArr, unit)
-        : guitarExerciseFor(score, arrangement, unit);
+    : instrument === 'voice'
+      ? singingExercise(score, unit, voiceRange())
+      : instrument === 'piano'
+        ? exerciseFor(score, unit)
+        : pieceCourse()
+          ? pieceExercise(score, pieceArr, unit)
+          : guitarExerciseFor(score, arrangement, unit);
 function selectUnit(id: string): void {
   const dropped = Boolean(pending);
   audio.stop();
@@ -766,6 +842,7 @@ function selectUnit(id: string): void {
   clearRepeat();
   stopWait();
   resetLive();
+  voiceCheck = undefined;
   endReveal();
   endMoment(false);
   pending = undefined;
@@ -794,7 +871,15 @@ function selectUnit(id: string): void {
   el('unit-why').textContent =
     `${unit.why}${unit.difficulty?.reasons.length ? ` Watch for: ${unit.difficulty.reasons.join(', ')}.` : ''}${missing.length ? ` Suggested first: ${missing.slice(0, 3).join('; ')}.` : ''}${capNote(unit) ? ` ${capNote(unit)}` : ''}`;
   const part = (hand: 'L' | 'R') =>
-    pieceCourse() ? (hand === 'L' ? ' bass' : ' melody') : hand === 'L' ? ' left' : ' right';
+    instrument === 'voice'
+      ? ''
+      : pieceCourse()
+        ? hand === 'L'
+          ? ' bass'
+          : ' melody'
+        : hand === 'L'
+          ? ' left'
+          : ' right';
   el('unit-text').textContent = exercise.events
     .map((e) => {
       const at = barAt(exercise, e.beat);
@@ -823,11 +908,14 @@ function selectUnit(id: string): void {
   el('piece-listen').hidden = isFoundations();
   applyInput();
   const backing = el<HTMLInputElement>('piece-backing');
-  const other = pieceCourse()
-    ? unit.hands.length === 1 && unit.bars.length > 0 && unit.kind !== 'drill'
-    : instrument === 'guitar'
-      ? ['section', 'performance'].includes(unit.kind)
-      : unit.hands.length === 1 && unit.bars.length > 0 && unit.kind !== 'drill';
+  const other =
+    instrument === 'voice'
+      ? false
+      : pieceCourse()
+        ? unit.hands.length === 1 && unit.bars.length > 0 && unit.kind !== 'drill'
+        : instrument === 'guitar'
+          ? ['section', 'performance'].includes(unit.kind)
+          : unit.hands.length === 1 && unit.bars.length > 0 && unit.kind !== 'drill';
   backing.parentElement!.hidden = !other;
   backing.checked = other && instrument === 'guitar' && !pieceCourse();
   paintWait();
@@ -840,10 +928,121 @@ function selectUnit(id: string): void {
   el('piece-start').textContent = unit.kind === 'listen' ? 'Listen' : 'Start practice';
   el('piece-result').hidden = true;
   notice = undefined;
+  paintVoiceDetails();
   if (dropped) say('unanswered');
   paintCourse();
   paintToday();
   persist();
+}
+/** The Singing settings group: range, transposition readout, tolerance, reference tone and the range-check flow. */
+function paintVoiceDetails(): void {
+  const v = voiceSettings();
+  el<HTMLSelectElement>('voice-range').value = v.preset;
+  el<HTMLSelectElement>('voice-tolerance').value = String(v.toleranceCents);
+  el<HTMLInputElement>('voice-ref-tone').checked = inputPrefs.refTone;
+  text('voice-range-notes', voiceRangeLabel(v.lowMidi, v.highMidi));
+  const shift = instrument === 'voice' ? (exercise?.transposedSemitones ?? 0) : 0;
+  text(
+    'voice-transpose',
+    instrument === 'voice'
+      ? shift
+        ? `${transposeLabel(shift)} to fit ${voiceRangeLabel(v.lowMidi, v.highMidi)}`
+        : `At written pitch · fits ${voiceRangeLabel(v.lowMidi, v.highMidi)}`
+      : '',
+  );
+  text('voice-range-status', voiceRangeSaid);
+  updateVoiceCheck();
+}
+/** The range-check flow's words and buttons. It is open only after the learner asked for it. */
+function updateVoiceCheck(): void {
+  const check = voiceCheck;
+  el('voice-check-flow').hidden = !check;
+  if (!check) {
+    text('voice-check-status', '');
+    el('voice-check-start').hidden = false;
+    el('voice-check-stop').hidden = true;
+    return;
+  }
+  text('voice-check-status', check.message);
+  el('voice-check-start').hidden = check.listening;
+  el('voice-check-stop').hidden = !check.listening;
+}
+/** Ends a quick range check. Only a listening check holds the microphone, and Stop releases it at once. */
+function cancelVoiceCheck(stopMic = true): void {
+  const check = voiceCheck;
+  if (!check) return;
+  if (stopMic && check.listening) audio.stop();
+  voiceCheck = undefined;
+  updateVoiceCheck();
+}
+/**
+ * The one place a range check opens the microphone: the learner's own Start press. Opening the flow, switching to
+ * Singing or changing a setting never does.
+ */
+function startVoiceCheck(): void {
+  const check = voiceCheck;
+  if (!check || check.listening || active()) return;
+  check.message = 'Listening… hold one comfortable note.';
+  check.samples = [];
+  check.started = 0;
+  updateVoiceCheck();
+  void audio.startRangeCheck().then((listening) => {
+    if (voiceCheck !== check) return;
+    if (!listening) {
+      check.listening = false;
+      check.message = audio.error || 'The microphone could not open. Try again when it is ready.';
+      updateVoiceCheck();
+      return;
+    }
+    check.listening = true;
+    check.started = performance.now();
+    check.samples = [];
+    updateVoiceCheck();
+  });
+}
+/**
+ * Reads the live pitch guide during a range check and settles each step on one steady, comfortable note. The reading is
+ * only used to choose a range; it is never a grade, a score or a ladder step.
+ */
+function rangeCheckFrame(): void {
+  const check = voiceCheck;
+  if (!check?.listening) return;
+  audio.sampleLivePitch();
+  const now = performance.now();
+  if (
+    now - check.started >= 120 &&
+    audio.liveConfidence >= 0.55 &&
+    Number.isFinite(audio.liveMidi) &&
+    audio.liveMidi > 0
+  )
+    check.samples.push(audio.liveMidi);
+  if (now - check.started < 1100 || check.samples.length < 8) {
+    if (now - check.started < 5000) return;
+  }
+  const sung = Math.round(medianOf(check.samples));
+  audio.stop();
+  check.listening = false;
+  check.samples = [];
+  if (!sung) {
+    check.message = 'No steady note was heard. Press Start and hold one comfortable note.';
+    updateVoiceCheck();
+    return;
+  }
+  if (check.step === 'low') {
+    check.lowMidi = sung;
+    check.step = 'high';
+    check.message = `Saved ${noteName(sung)} as your lowest note. Press Start to sing your highest comfortable note.`;
+    updateVoiceCheck();
+    return;
+  }
+  const low = Math.min(check.lowMidi ?? sung, sung),
+    high = Math.max(check.lowMidi ?? sung, sung),
+    v = voiceSettings();
+  progress.voice = { preset: 'custom', lowMidi: low, highMidi: high, toleranceCents: v.toleranceCents };
+  persist();
+  voiceRangeSaid = `Range saved: ${voiceRangeLabel(low, high)}.`;
+  voiceCheck = undefined;
+  selectUnit(unit.id);
 }
 /** The fields the course list needs; the same shape journey-view.ts uses for its own rows. */
 type CourseRowState = {
@@ -902,6 +1101,12 @@ function paintCourse(): void {
     return;
   }
   journey.paint(() => ({ ...row, score, plan: new Set(todayPlan().map((r) => r.unit.id)) }));
+  if (instrument === 'voice') {
+    // Singing's map is the course itself, not hands on the keyboard: every step is a phrase of the melody.
+    el('map-count').textContent = `· ${SINGING_STAGES.length} stages`;
+    el('map-body').innerHTML = mapEmpty + courseListHtml(SINGING_STAGES, row);
+    return;
+  }
   // The headline progress: a map of the piece from saved progress only.
   const map = pieceMap(score, list, get, now, instrument, unit?.id);
   el('map-count').textContent = `· ${map.headline}`;
@@ -1071,6 +1276,7 @@ function otherPart(): XEvent[] {
 /** place: a placement take aimed at that tempo step. */
 async function start(kind: 'practice' | 'demo' | 'creative', place?: number): Promise<void> {
   clearRepeat();
+  cancelVoiceCheck();
   if (
     place !== undefined &&
     (kind !== 'practice' || wait || spot || unit.kind === 'listen' || !canPlace(unit, current(), place))
@@ -1396,7 +1602,8 @@ audio.onTake = (take) => {
     });
   el('piece-details').textContent =
     `${problems.join(' · ')}${result.extraNotes.length ? ` · possible extra note${result.extraNotes.length > 1 ? 's' : ''} near ${[...new Set(result.extraNotes.map((x) => noteName(x.midi, take.exercise.keySig)))].join(', ')}` : ''}${result.trusted ? '' : ` · ${result.reason}`}${Math.abs(result.tuning) >= 8 ? ` · your piano reads about ${Math.round(result.tuning)} cents from A440; checks allowed for it` : ''}`;
-  const hint = !isSpot && spotOffered(instrument, unit) ? pickSpot(take.exercise, result, timed(take)) : undefined;
+  const hint =
+    !isSpot && spotOffered(spotInstrument(), unit) ? pickSpot(take.exercise, result, timed(take)) : undefined;
   if (!isSpot && trusted && hint && hint !== 'choose')
     progress.weakSpots[courseKey()] = rememberWeakSpot(progress.weakSpots[courseKey()] ?? [], unit.id, hint, now);
   el('piece-spot-hint').hidden = !hint || hint === 'choose';
@@ -1657,7 +1864,7 @@ function answer(comfortable: boolean): void {
     if (place !== undefined) return;
     const result = taken?.result,
       pick =
-        result && (!comfortable || (result.trusted && result.score < 0.65)) && spotOffered(instrument, unit)
+        result && (!comfortable || (result.trusted && result.score < 0.65)) && spotOffered(spotInstrument(), unit)
           ? pickSpot(taken.exercise, result, timed(taken))
           : undefined;
     if (pick) {
@@ -1776,7 +1983,7 @@ function scheduleRepeat(): void {
 }
 /** The Loop bars control: any A–B range of the step, by play-order position, with an optional repeat. */
 function paintRange(running: boolean): void {
-  const offered = Boolean(unit) && spotOffered(instrument, unit),
+  const offered = Boolean(unit) && spotOffered(spotInstrument(), unit),
     short = Boolean(unit) && !offered && !spot && unit.kind !== 'listen' && unit.bars.length < 2,
     visible = Boolean(unit) && (offered || Boolean(spot) || short);
   if (shown.get('range:hidden') !== String(!visible)) {
@@ -1951,19 +2158,26 @@ el('piece-guided').onclick = () => {
 const pressCourse = () => {
   const locked = isFoundations();
   el('inst-piano').hidden = locked;
+  el('inst-voice').hidden = locked;
   el('inst-accompany').hidden = locked;
   el('inst-piano').setAttribute('aria-pressed', String(instrument === 'piano'));
   el('inst-guitar').setAttribute('aria-pressed', String(pieceCourse()));
+  el('inst-voice').setAttribute('aria-pressed', String(instrument === 'voice'));
   el('inst-accompany').setAttribute('aria-pressed', String(instrument === 'guitar' && !pieceCourse()));
   paintSettings();
 };
-const chooseCourse = (next: 'piano' | 'piece' | 'accompany') => {
+const chooseCourse = (next: 'piano' | 'piece' | 'accompany' | 'voice') => {
   if (active() || isFoundations()) return;
   const same =
-    next === 'piano' ? instrument === 'piano' : instrument === 'guitar' && (next === 'piece') === pieceCourse();
+    next === 'voice'
+      ? instrument === 'voice'
+      : next === 'piano'
+        ? instrument === 'piano'
+        : instrument === 'guitar' && (next === 'piece') === pieceCourse();
   if (same) return;
-  instrument = next === 'piano' ? 'piano' : 'guitar';
-  if (next !== 'piano') inputPrefs.guitar = next;
+  cancelVoiceCheck();
+  instrument = next === 'voice' ? 'voice' : next === 'piano' ? 'piano' : 'guitar';
+  if (next === 'piece' || next === 'accompany') inputPrefs.guitar = next;
   saveInput();
   progress.selected.instrument = instrument;
   progress.selected.unit = '';
@@ -1972,6 +2186,7 @@ const chooseCourse = (next: 'piano' | 'piece' | 'accompany') => {
 };
 el('inst-piano').onclick = () => chooseCourse('piano');
 el('inst-guitar').onclick = () => chooseCourse('piece');
+el('inst-voice').onclick = () => chooseCourse('voice');
 el('inst-accompany').onclick = () => chooseCourse('accompany');
 el('piece-start').onclick = () => {
   void start('practice');
@@ -2118,6 +2333,7 @@ function stopEverything(said: 'stopped' | 'hidden'): void {
     waiting = Boolean(wait);
   stopWait();
   audio.stop();
+  cancelVoiceCheck(false);
   player.pause();
   if (take) say(said);
   else if (waiting) say('wait-stopped');
@@ -2498,8 +2714,68 @@ el<HTMLInputElement>('piece-goal').onchange = () => {
   curriculum = buildCurriculum(score, value);
   gUnits = guitarUnits(score, arrangement, value);
   pUnits = guitarPieceUnits(score, pieceArr, value);
+  sUnits = singingUnits(score, value);
   selectUnit(unit.id);
 };
+el<HTMLSelectElement>('voice-range').onchange = () => {
+  if (active()) {
+    paintVoiceDetails();
+    return;
+  }
+  const picked = el<HTMLSelectElement>('voice-range').value as VoicePreset,
+    preset = VOICE_PRESET_IDS.includes(picked) ? picked : 'baritone',
+    fixed = VOICE_PRESETS[preset],
+    current = voiceSettings();
+  progress.voice = {
+    preset,
+    lowMidi: fixed ? fixed.lowMidi : current.lowMidi,
+    highMidi: fixed ? fixed.highMidi : current.highMidi,
+    toleranceCents: current.toleranceCents,
+  };
+  persist();
+  if (instrument === 'voice') selectUnit(unit.id);
+  else paintVoiceDetails();
+};
+el<HTMLSelectElement>('voice-tolerance').onchange = () => {
+  const cents = Number(el<HTMLSelectElement>('voice-tolerance').value);
+  if (!Object.values(VOICE_TOLERANCES).some((allowed) => allowed === cents)) {
+    paintVoiceDetails();
+    return;
+  }
+  // Singing only: the piano and guitar timing windows are not touched.
+  progress.voice = { ...voiceSettings(), toleranceCents: cents };
+  audio.voiceToleranceCents = cents;
+  persist();
+  paintVoiceDetails();
+};
+el<HTMLInputElement>('voice-ref-tone').onchange = () => {
+  inputPrefs.refTone = el<HTMLInputElement>('voice-ref-tone').checked;
+  audio.referenceTone = inputPrefs.refTone;
+  saveInput();
+};
+el('voice-range-check').onclick = () => {
+  if (active()) return;
+  voiceRangeSaid = '';
+  voiceCheck = {
+    step: 'low',
+    listening: false,
+    samples: [],
+    started: 0,
+    message: 'Press Start to sing your lowest comfortable note.',
+  };
+  updateVoiceCheck();
+};
+el('voice-check-start').onclick = () => startVoiceCheck();
+el('voice-check-stop').onclick = () => {
+  const check = voiceCheck;
+  if (!check) return;
+  audio.stop();
+  check.listening = false;
+  check.samples = [];
+  check.message = 'Stopped. Press Start when you are ready.';
+  updateVoiceCheck();
+};
+el('voice-check-cancel').onclick = () => cancelVoiceCheck();
 el<HTMLSelectElement>('piece-output').onchange = () => {
   audio.stop();
   audio.mode = el<HTMLSelectElement>('piece-output').value === 'speakers' ? 'speakers' : 'headphones';
@@ -2911,6 +3187,7 @@ let frameNow = 0,
   status: ReturnType<typeof statusChip> | undefined;
 function paint(): void {
   requestAnimationFrame(paint);
+  rangeCheckFrame();
   paintNotice();
   if (!exercise) return;
   const plan = audio.plan,
@@ -2918,6 +3195,20 @@ function paint(): void {
     running = active(),
     p = spot ? { ...current(), support: 0 as const } : current();
   frameNow = audio.laneNow;
+  // Singing's live pitch guide reads the same microphone stream as the take. It is a guide only: never a grade,
+  // a star or a tempo-ladder step. The recorded take is read by CREPE when it ends.
+  if (instrument === 'voice') {
+    audio.sampleLivePitch();
+    const singing = audio.plan?.kind === 'practice' ? audio.plan : undefined;
+    if (singing && frameNow >= singing.playAt && frameNow <= singing.end) {
+      voiceTrace.push({
+        beat: (frameNow - singing.playAt) / singing.period,
+        midi: audio.liveMidi,
+        confidence: audio.liveConfidence,
+      });
+      if (voiceTrace.length > 6000) voiceTrace.shift();
+    }
+  }
   // These buttons follow only whether a take runs; updating them on every frame would repeat 26 lookups for nothing.
   if (lastRunning !== running) {
     lastRunning = running;
@@ -2934,6 +3225,7 @@ function paint(): void {
       'piece-select',
       'inst-piano',
       'inst-guitar',
+      'inst-voice',
       'inst-accompany',
       'piece-goal',
       'input-mic',
@@ -2951,6 +3243,12 @@ function paint(): void {
       'piece-card-wait',
       'piece-bpm-down',
       'piece-bpm-up',
+      'voice-range',
+      'voice-range-check',
+      'voice-tolerance',
+      'voice-ref-tone',
+      'voice-check-start',
+      'voice-check-stop',
     ])
       // Foundations keeps each lesson's own goal tempo, so its goal field stays disabled even while nothing runs.
       disable(id, id === 'piece-goal' ? running || isFoundations() : running);
@@ -3068,9 +3366,11 @@ function paint(): void {
   );
   text(
     'piece-model',
-    instrument === 'guitar' && exercise.events.some((e) => e.grade === 'pitch')
-      ? earText(audio.model)
-      : 'Piano listening: on this device',
+    instrument === 'piano'
+      ? 'Piano listening: on this device'
+      : exercise.events.some((e) => e.grade === 'pitch')
+        ? earText(audio.model)
+        : 'Timing only: no pitch model needed',
   );
   text(
     'piece-calibration',
@@ -3145,7 +3445,7 @@ function paint(): void {
         : 'Timing not calibrated';
   text(
     'piece-setup-summary',
-    `${instrument === 'piano' ? 'Piano' : pieceCourse() ? 'Guitar' : 'Guitar chords'} · ${usingKeys() ? `Keyboard${keyInput.midiDevices ? ' · MIDI' : ''}` : 'Microphone'}${worst ? ` · ${worst}` : ''}`,
+    `${instrument === 'piano' ? 'Piano' : instrument === 'voice' ? 'Singing' : pieceCourse() ? 'Guitar' : 'Guitar chords'} · ${usingKeys() ? `Keyboard${keyInput.midiDevices ? ' · MIDI' : ''}` : 'Microphone'}${worst ? ` · ${worst}` : ''}`,
   );
   let phase = audio.busy
     ? audio.analysis || 'Preparing audio…'
@@ -3229,7 +3529,7 @@ function paint(): void {
     level: plan?.kind === 'practice' && audio.micActive ? audio.level : undefined,
     quiet: Boolean(plan) && (plan!.kind !== 'practice' || audio.input !== 'keys'),
   };
-  const signature = `${spot ? spot.id : unit.id}|${instrument}|${p.support}|${hide}|${result ? audio.take?.id : ''}|${[...audio.held].join()}|${keyInput.layout.lower},${keyInput.layout.upper}|${usingKeys()}|${reduced.matches}|${look.lively}`;
+  const signature = `${spot ? spot.id : unit.id}|${instrument}|${p.support}|${hide}|${result ? audio.take?.id : ''}|${[...audio.held].join()}|${keyInput.layout.lower},${keyInput.layout.upper}|${usingKeys()}|${reduced.matches}|${look.lively}|${instrument === 'voice' ? voiceTrace.length : 0}`;
   if (!moving && laneExercise === exercise && signature === laneSignature) return;
   laneExercise = exercise;
   laneSignature = signature;
@@ -3249,6 +3549,8 @@ function paint(): void {
       look,
       sweep,
     );
+  else if (instrument === 'voice')
+    drawVoiceLane(lane, exercise, shownPlan, frameNow, p.support, voiceTrace, result, reduced.matches);
   else
     drawStrings(
       lane,

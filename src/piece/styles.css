@@ -362,6 +362,71 @@ main.piece .drawer details details > :not(summary) {
   border-radius: 0 8px 8px 0;
   margin-left: -1px;
 }
+.voice-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid #334436;
+  border-radius: 10px;
+  background: #1a241d;
+}
+.voice-settings > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.voice-settings select {
+  min-height: 44px;
+}
+#voice-transpose {
+  margin: 0;
+  font-size: 12px;
+}
+.voice-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.voice-check > p {
+  margin: 0;
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.voice-check-flow {
+  display: flex;
+  flex-direction: column;
+  flex-basis: 100%;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #3a493c;
+  border-radius: 8px;
+  background: #141b17;
+}
+.voice-check-flow p {
+  margin: 0;
+  font-size: 13px;
+  color: #d4e0c7;
+}
+.voice-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 430px) {
+  .voice-settings {
+    padding: 12px;
+  }
+  .voice-settings select,
+  .voice-check button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
 .unit-why {
   font-size: 13px;
   line-height: 1.6;
