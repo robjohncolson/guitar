@@ -171,6 +171,36 @@ main.piece .stage {
   border-radius: 0;
   background: var(--bg);
 }
+/* The stage's one-tap instrument switcher: three pastel pills above the HUD, outside the drawer. */
+main.piece .stage-inst {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 16px 8px;
+}
+main.piece .stage-inst button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+main.piece .stage-inst button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-fill);
+}
+main.piece .stage-inst button:not([aria-pressed='true']):hover {
+  border-color: var(--outline);
+}
+main.piece .stage-inst button:disabled {
+  opacity: 0.5;
+}
 main.piece .hud {
   position: relative;
   padding: 4px 16px 4px;
@@ -1049,6 +1079,9 @@ main.piece:not(.calm) .drawer[open] {
     gap: 4px;
     padding: 0 4px;
   }
+  main.piece .stage-inst {
+    padding: 6px 12px 8px;
+  }
   main.piece .hud {
     padding: 4px 12px;
   }
@@ -1115,10 +1148,15 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
-    grid-template-areas: 'hud next' 'head head' 'lane lane' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
+    grid-template-areas: 'inst inst' 'hud next' 'head head' 'lane lane' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
     grid-template-rows: auto 1fr;
     column-gap: 24px;
     align-items: start;
+  }
+  main.piece .stage-inst {
+    grid-area: inst;
+    width: min(100%, 420px);
+    padding: 8px 0 6px;
   }
   main.piece .dock {
     display: contents;

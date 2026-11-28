@@ -27,6 +27,8 @@ import { glLight, type LightLayer } from './lightgl';
 import { runCounter, runPlace, type RunMemo, type RunShow } from './game';
 import { siteNav } from '../ui/nav';
 import { DARK_THEME, canvasPalette } from './theme';
+import { FOUNDATIONS_ID } from './foundations-migrate';
+import { VOCAL_FOUNDATIONS_ID } from './vocal-foundations';
 
 const ICON_MENU =
   '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
@@ -75,6 +77,43 @@ export function transposeLabel(semitones: number): string {
   return `Transposed ${shift > 0 ? '+' : '−'}${Math.abs(shift)} semitone${Math.abs(shift) === 1 ? '' : 's'}`;
 }
 
+/** The piece the stage switcher returns to when a built-in course sends the learner to Piano. */
+export const DEFAULT_PIECE_ID = 'gymnopedie-1';
+
+export interface InstrumentTarget {
+  /** The pack to open. */
+  pack: string;
+  instrument: 'guitar' | 'piano' | 'voice';
+}
+
+/**
+ * Where the stage switcher's three tabs lead, as one pure decision (Option A). Guitar opens the guitar course on the
+ * active piece, Singing the singing course on it, and Piano the piano course on it. From Guitar Foundations, Singing
+ * opens Vocal Foundations and Piano the last ordinary piece (Gymnopédie No. 1 when none is known); from Vocal
+ * Foundations, Guitar opens Guitar Foundations and Piano the same last piece. It never opens a take or the microphone.
+ */
+export function switchInstrumentTarget(
+  target: 'guitar' | 'piano' | 'voice',
+  currentPiece: string,
+  lastPiece: string,
+): InstrumentTarget {
+  const piece = currentPiece || DEFAULT_PIECE_ID;
+  if (target === 'guitar')
+    return {
+      pack: piece === VOCAL_FOUNDATIONS_ID ? FOUNDATIONS_ID : piece,
+      instrument: 'guitar',
+    };
+  if (target === 'voice')
+    return {
+      pack: piece === FOUNDATIONS_ID ? VOCAL_FOUNDATIONS_ID : piece,
+      instrument: 'voice',
+    };
+  const builtIn = piece === FOUNDATIONS_ID || piece === VOCAL_FOUNDATIONS_ID,
+    remembered =
+      lastPiece && lastPiece !== FOUNDATIONS_ID && lastPiece !== VOCAL_FOUNDATIONS_ID ? lastPiece : DEFAULT_PIECE_ID;
+  return { pack: builtIn ? remembered : piece, instrument: 'piano' };
+}
+
 export function pieceShell(): void {
   document.querySelector('#app')!.innerHTML = pieceMarkup();
 }
@@ -84,6 +123,7 @@ export function pieceMarkup(): string {
   return `<main class="trainer piece">
     <header class="trainer-header topbar"><button id="piece-menu" type="button" class="icon-btn" aria-label="Open menu" aria-haspopup="dialog" aria-controls="piece-drawer" aria-expanded="false">${ICON_MENU}</button><div class="brand"><h1 id="piece-title">Learn a piece</h1><span id="piece-composer" class="composer"></span></div><button id="piece-today-chip" type="button" class="chip" aria-haspopup="dialog" aria-controls="piece-drawer" aria-expanded="false">${ICON_RING}<span id="piece-today-long" class="long"></span><span id="piece-today-short" class="short"></span></button><button id="piece-status-chip" type="button" class="chip status-chip" aria-haspopup="dialog" aria-controls="piece-drawer" aria-expanded="false"><span class="dot" aria-hidden="true"></span><span id="piece-status-long" class="long"></span><span id="piece-status-short" class="short"></span></button></header>
     <section class="lesson-card stage" aria-labelledby="unit-title">
+      <div class="stage-inst" role="group" aria-label="Instrument"><button id="stage-inst-guitar" type="button" aria-pressed="false">Guitar</button><button id="stage-inst-piano" type="button" aria-pressed="true">Piano</button><button id="stage-inst-voice" type="button" aria-pressed="false">Singing</button></div>
       <div class="hud">
         <div class="hud-passage"><span id="unit-stage" class="eyebrow"></span><div class="passage-row"><h2 id="unit-title"></h2><span id="unit-stars" class="unit-stars"></span><details id="piece-about-step" class="about-step"><summary aria-label="About this step">${ICON_INFO}</summary><div class="about-body"><p id="unit-goal"></p><p id="unit-why" class="unit-why"></p><p id="unit-technique" class="unit-technique" hidden></p><p id="unit-create" class="unit-technique" hidden></p><div id="unit-phrase" class="phrase-preview" aria-label="Phrase notes"></div><div id="lane-help"></div><p id="piece-about-muted" class="about-muted"></p></div></details></div><p id="unit-caption" class="unit-caption"></p></div>
         <div class="hud-tempo" id="piece-tempo">

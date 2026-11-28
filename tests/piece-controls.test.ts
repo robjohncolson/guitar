@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { canAutoRepeat, pieceMarkup, settingVisible, transposeLabel, voiceRangeLabel } from '../src/piece/view';
+import {
+  canAutoRepeat,
+  DEFAULT_PIECE_ID,
+  pieceMarkup,
+  settingVisible,
+  switchInstrumentTarget,
+  transposeLabel,
+  voiceRangeLabel,
+} from '../src/piece/view';
 import { LENIENCY } from '../src/piece/grade';
 import { VOICE_TOLERANCES } from '../src/piece/voice-range';
 
@@ -28,6 +36,70 @@ it('never starts a take on its own from the weak-spot, bar-loop or back-to-step 
     expect(block(from, to), from).not.toMatch(/start\('practice'\)/);
   // And the repeat timer is guarded by the same pure decision.
   expect(block('function scheduleRepeat', 'function paintRange')).toMatch(/canAutoRepeat\(usingKeys\(\)\)/);
+});
+
+describe('Stage instrument switcher', () => {
+  const FOUNDATIONS = 'foundations',
+    VOCAL = 'vocal-foundations',
+    PIECE = 'gymnopedie-1',
+    source = () => readFileSync(new URL('../src/piece/main.ts', import.meta.url), 'utf8');
+
+  it('jumps one tap between the built-in courses and the last piece', () => {
+    expect(switchInstrumentTarget('guitar', VOCAL, PIECE)).toEqual({ pack: FOUNDATIONS, instrument: 'guitar' });
+    expect(switchInstrumentTarget('voice', FOUNDATIONS, PIECE)).toEqual({ pack: VOCAL, instrument: 'voice' });
+    expect(switchInstrumentTarget('piano', FOUNDATIONS, 'moonlight')).toEqual({
+      pack: 'moonlight',
+      instrument: 'piano',
+    });
+    expect(switchInstrumentTarget('piano', VOCAL, 'moonlight')).toEqual({
+      pack: 'moonlight',
+      instrument: 'piano',
+    });
+    // Nothing remembered yet, or a built-in course was the last "piece": Gymnopédie No. 1.
+    for (const last of ['', FOUNDATIONS, VOCAL])
+      expect(switchInstrumentTarget('piano', FOUNDATIONS, last)).toEqual({
+        pack: DEFAULT_PIECE_ID,
+        instrument: 'piano',
+      });
+    // A built-in course already on its own instrument stays there.
+    expect(switchInstrumentTarget('guitar', FOUNDATIONS, PIECE)).toEqual({ pack: FOUNDATIONS, instrument: 'guitar' });
+    expect(switchInstrumentTarget('voice', VOCAL, PIECE)).toEqual({ pack: VOCAL, instrument: 'voice' });
+  });
+
+  it('switches instrument on the active piece without changing the piece', () => {
+    for (const target of ['guitar', 'piano', 'voice'] as const)
+      expect(switchInstrumentTarget(target, PIECE, 'moonlight')).toEqual({ pack: PIECE, instrument: target });
+    expect(switchInstrumentTarget('guitar', 'my-song', '')).toEqual({ pack: 'my-song', instrument: 'guitar' });
+  });
+
+  it('puts the three pills above the HUD and outside the drawer', () => {
+    const page = pieceMarkup(),
+      group =
+        '<div class="stage-inst" role="group" aria-label="Instrument"><button id="stage-inst-guitar" type="button" aria-pressed="false">Guitar</button><button id="stage-inst-piano" type="button" aria-pressed="true">Piano</button><button id="stage-inst-voice" type="button" aria-pressed="false">Singing</button></div>',
+      start = page.indexOf(group),
+      hud = page.indexOf('<div class="hud">'),
+      drawer = page.indexOf('<dialog id="piece-drawer"');
+    expect(start).toBeGreaterThan(-1);
+    expect(start).toBeLessThan(hud);
+    expect(hud).toBeLessThan(drawer);
+    expect(page.indexOf('stage-inst-', drawer)).toBe(-1);
+  });
+
+  it('never starts the microphone from the stage switcher', () => {
+    const text = source(),
+      sw = text.slice(text.indexOf('const stageSwitch ='), text.indexOf("el('stage-inst-guitar').onclick"));
+    expect(sw).toContain('cancelVoiceCheck()');
+    expect(sw).not.toMatch(/audio\.start|start\('practice'\)|startRangeCheck/);
+    // The learner's own Start press stays the page's only range-check start.
+    expect(text.match(/audio\.startRangeCheck\(/g) ?? []).toHaveLength(1);
+    // Every pill is locked while a take runs, beside the drawer's own instrument buttons.
+    const locked = text.slice(
+      text.indexOf('if (lastRunning !== running)'),
+      text.indexOf("disable('piece-card-hear'", text.indexOf('if (lastRunning !== running)')),
+    );
+    for (const id of ['stage-inst-guitar', 'stage-inst-piano', 'stage-inst-voice'])
+      expect(locked, id).toContain(`'${id}'`);
+  });
 });
 
 describe('Singing controls', () => {

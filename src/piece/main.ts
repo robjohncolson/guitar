@@ -70,6 +70,7 @@ import {
   setLaneHeight,
   settingVisible,
   showMoment,
+  switchInstrumentTarget,
   takeAction,
   transposeLabel,
   voiceRangeLabel,
@@ -350,6 +351,7 @@ const inputPrefs = (() => {
       leniency: (v.leniency in LENIENCY ? v.leniency : 'relaxed') as Leniency,
       firstDemo: v.firstDemo !== false,
       refTone: v.refTone !== false,
+      piece: typeof v.piece === 'string' ? v.piece : '',
     };
   } catch {
     return {
@@ -361,6 +363,7 @@ const inputPrefs = (() => {
       leniency: 'relaxed' as Leniency,
       firstDemo: true,
       refTone: true,
+      piece: '',
     };
   }
 })();
@@ -745,6 +748,9 @@ function loadPack(id: string): void {
   pUnits = guitarPieceUnits(score, pieceArr, goal());
   sUnits = singingUnits(score, goal());
   progress.selected.piece = pack.id;
+  // The stage switcher returns here from a built-in course, so remember the last ordinary piece in piece.input.v1.
+  inputPrefs.piece = pack.id;
+  saveInput();
   pressCourse();
   paintPicker(all);
   el('piece-title').textContent = score.meta.title;
@@ -2233,6 +2239,9 @@ const pressCourse = () => {
   el('inst-guitar').setAttribute('aria-pressed', String(pieceCourse()));
   el('inst-voice').setAttribute('aria-pressed', String(instrument === 'voice'));
   el('inst-accompany').setAttribute('aria-pressed', String(instrument === 'guitar' && !pieceCourse()));
+  el('stage-inst-guitar').setAttribute('aria-pressed', String(instrument === 'guitar'));
+  el('stage-inst-piano').setAttribute('aria-pressed', String(instrument === 'piano'));
+  el('stage-inst-voice').setAttribute('aria-pressed', String(instrument === 'voice'));
   paintSettings();
 };
 const chooseCourse = (next: 'piano' | 'piece' | 'accompany' | 'voice') => {
@@ -2257,6 +2266,33 @@ el('inst-piano').onclick = () => chooseCourse('piano');
 el('inst-guitar').onclick = () => chooseCourse('piece');
 el('inst-voice').onclick = () => chooseCourse('voice');
 el('inst-accompany').onclick = () => chooseCourse('accompany');
+/**
+ * The one-tap stage switcher: guitar, piano or singing on the active piece, and a smart jump from either built-in
+ * course (Option A). It is locked during a take, calls `cancelVoiceCheck()` to end a listening range check, and never
+ * starts a take or opens the microphone by itself.
+ */
+const stageSwitch = (target: 'guitar' | 'piano' | 'voice') => {
+  if (active()) return;
+  const next = switchInstrumentTarget(target, pack?.id ?? '', inputPrefs.piece),
+    same = next.pack === pack?.id && next.instrument === instrument && (target !== 'guitar' || pieceCourse());
+  if (same) return;
+  cancelVoiceCheck();
+  if (target === 'guitar') inputPrefs.guitar = 'piece';
+  saveInput();
+  progress.selected.instrument = next.instrument;
+  progress.selected.unit = '';
+  // A built-in course locks its own instrument, so leaving it reloads the piece the target asks for.
+  if (next.pack !== pack?.id) {
+    loadPack(next.pack);
+    return;
+  }
+  instrument = next.instrument;
+  pressCourse();
+  selectUnit(landing());
+};
+el('stage-inst-guitar').onclick = () => stageSwitch('guitar');
+el('stage-inst-piano').onclick = () => stageSwitch('piano');
+el('stage-inst-voice').onclick = () => stageSwitch('voice');
 el('piece-start').onclick = () => {
   void start('practice');
 };
@@ -3300,6 +3336,9 @@ function paint(): void {
       'inst-guitar',
       'inst-voice',
       'inst-accompany',
+      'stage-inst-guitar',
+      'stage-inst-piano',
+      'stage-inst-voice',
       'piece-goal',
       'input-mic',
       'input-keys',
