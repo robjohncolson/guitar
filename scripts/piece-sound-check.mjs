@@ -80,7 +80,7 @@ async function page(name, config, run) {
       deviceScaleFactor: 1,
       mobile: false,
     });
-    await s.send('Page.navigate', { url: `${origin}/piece.html` });
+    await s.send('Page.navigate', { url: `${origin}/` });
     await s.until(
       "document.getElementById('piece-title')?.textContent === 'Gymnopédie No. 1' && document.querySelectorAll('#today-list [data-unit]').length >= 3",
       45000,

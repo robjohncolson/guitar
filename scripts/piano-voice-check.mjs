@@ -250,7 +250,7 @@ let a, b;
 try {
   for (let i = 0; i < 200; i++) {
     try {
-      if ((await fetch(`${origin}/piece.html`)).ok) break;
+      if ((await fetch(`${origin}/`)).ok) break;
     } catch {
       /* starting */
     }
@@ -259,7 +259,7 @@ try {
   // Part 1: offline renders.
   a = await chromeSession();
   await a.send('Page.addScriptToEvaluateOnNewDocument', { source: hooks });
-  await a.send('Page.navigate', { url: `${origin}/piece.html` });
+  await a.send('Page.navigate', { url: `${origin}/` });
   await a.until("document.getElementById('piece-title')?.textContent === 'Gymnopédie No. 1'", 60000);
   let r;
   for (let tries = 0; tries < 3 && !r; tries++) {
@@ -326,7 +326,7 @@ try {
   b = await chromeSession();
   await b.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await b.send('Page.addScriptToEvaluateOnNewDocument', { source: hooks });
-  await b.send('Page.navigate', { url: `${origin}/piece.html` });
+  await b.send('Page.navigate', { url: `${origin}/` });
   const ready = "document.getElementById('piece-title')?.textContent === 'Gymnopédie No. 1'";
   await b.until(ready, 60000);
   await b.evaluate(

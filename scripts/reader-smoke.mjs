@@ -179,7 +179,7 @@ try {
   // The real service is never called: the key checks below run at DeepSeek's own address, and the browser refuses any
   // request to it, should one ever be made (the address check at the end would name it).
   await send('Network.setBlockedURLs', { urls: ['*api.deepseek.com*', '*.deepseek.com*'] });
-  await send('Page.navigate', { url: `${origin}/piece.html` });
+  await send('Page.navigate', { url: `${origin}/` });
   await until("document.getElementById('piece-title')?.textContent === 'Gymnopédie No. 1'", 30000);
 
   const q = (s) => JSON.stringify(s);

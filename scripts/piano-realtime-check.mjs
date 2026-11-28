@@ -73,7 +73,7 @@ const hooks = (cfg, delay) => `(() => {
 async function open(cfg, delay = 0) {
   const s = await chromeSession();
   await s.send('Page.addScriptToEvaluateOnNewDocument', { source: hooks(cfg, delay) });
-  await s.send('Page.navigate', { url: `${origin}/piece.html` });
+  await s.send('Page.navigate', { url: `${origin}/` });
   await s.until(
     "document.getElementById('piece-title')?.textContent === 'Gymnopédie No. 1' && window.__pieceDev",
     60000,
@@ -189,7 +189,7 @@ let failed = false;
 try {
   for (let i = 0; i < 400; i++) {
     try {
-      if ((await fetch(`${origin}/piece.html`)).ok) break;
+      if ((await fetch(`${origin}/`)).ok) break;
     } catch {
       /* starting */
     }
