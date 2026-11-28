@@ -11,6 +11,26 @@ export default defineConfig({
     target: 'es2022',
     // Ships the licences of every bundled dependency (TensorFlow.js and its MIT-licensed parts) with the site.
     license: { fileName: 'third-party-licenses.md' },
+    rolldownOptions: {
+      output: {
+        // Keep TensorFlow.js (the pitch ear behind src/audio/ear.ts) and pdf.js (the reader's PDF pages) in their own
+        // async chunks. Both are only reached through dynamic imports, so the main entry never statically references
+        // either package: a Piano session downloads neither.
+        codeSplitting: {
+          groups: [
+            // Vite's own preload helper is shared by the entry and every async chunk. Keep it in a tiny chunk of its
+            // own; otherwise Rolldown may place it in a vendor chunk, which would make the entry load that vendor
+            // statically (and TensorFlow.js or pdf.js with it).
+            { name: 'preload-helper', test: /preload-helper/, priority: 30 },
+            // Only the vendor package, not src/audio/ear.ts: TensorFlow.js is reached only through the ear's own
+            // dynamic import. Grouping the ear's source files here would merge their shared helpers (tap-tempo,
+            // note names) into this chunk, and the lazily imported entry would then pull it in on the first paint.
+            { name: 'crepe-ear', test: /node_modules[\\/]@tensorflow[\\/]/, priority: 20 },
+            { name: 'pdfjs', test: /node_modules[\\/]pdfjs-dist[\\/]/, priority: 20 },
+          ],
+        },
+      },
+    },
   },
   // Audio-analysis tests do real DSP; leave headroom for slower CI runners.
   test: { testTimeout: 30000 },
