@@ -10,6 +10,7 @@ import { FOUNDATIONS_ID, importTrainerProgress } from '../piece/foundations-migr
 import { VOCAL_FOUNDATIONS_ID } from '../piece/vocal-foundations';
 import { LOG_DAYS, parsePieceProgress, type DayLog, type PieceProgress, type PieceTake } from '../piece/progress';
 import { DEFAULT_VOICE, type VoiceSettings } from '../piece/voice-range';
+import { CHORAL_KEY_MAX, CHORAL_SHIFTS_MAX, isOctaveShift } from '../piece/choral-progress';
 import { MAX_BYTES, MAX_PIECES, type Mine } from '../piece/mine';
 
 export interface BackupStore extends StorageLike {
@@ -161,6 +162,16 @@ function readInput(value: unknown): InputPreferences | undefined {
     return undefined;
   for (const key of ['lastBackupExportAt', 'lastBackupNudgeAt'] as const)
     if (value[key] !== undefined && typeof value[key] !== 'number') return undefined;
+  // Choral defaults are the only optional progress-shaped setting kept here: a part's octave shift, never a score.
+  if (value.choral !== undefined) {
+    if (!isRecord(value.choral)) return undefined;
+    const shifts = value.choral.shifts;
+    if (shifts !== undefined) {
+      if (!isRecord(shifts) || Object.keys(shifts).length > CHORAL_SHIFTS_MAX) return undefined;
+      for (const [id, shift] of Object.entries(shifts))
+        if (id.length > CHORAL_KEY_MAX || !isOctaveShift(shift)) return undefined;
+    }
+  }
   return { ...value };
 }
 
