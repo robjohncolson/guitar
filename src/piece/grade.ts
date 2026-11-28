@@ -46,6 +46,12 @@ export interface PieceGrade {
   offset: number;
   /** Foundations `rests`: how many damped releases were held for their written length, or null when none is checked. */
   articulation?: number | null;
+  /** Singing: the median distance from the target pitch in cents; positive is sharp, negative flat. */
+  centsError?: number;
+  /** Singing: the share of the steady time sung in tune, 0–1, or null when no note could be held. */
+  hold?: number | null;
+  /** Singing: the recorded pitch contour in beats from the first beat, for the lane's read-out. */
+  contour?: { beat: number; midi: number; confidence: number }[];
 }
 export interface TakeAudio {
   samples: Float32Array;
