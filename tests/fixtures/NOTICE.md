@@ -27,3 +27,9 @@ recordings are test fixtures, not app assets, and are never served by the site.
 # Gymnopédie No. 1 MIDI
 
 `gymnopedie-1.mid` is the Mutopia Project's MIDI rendering of its public-domain LilyPond edition (piece 37, typeset by Evin Robertson; "Placed in the public domain by the typesetter"). It is the independent reference the piece file is compared with in `tests/piece-notation.test.ts`. MIDI cannot hold a sustained melody note while the accompaniment restrikes the same key, so lengths are compared only where no such unison overlaps.
+
+# Choral pack sources
+
+`tests/fixtures/choral/` holds the source MIDI for each bundled choral pack. The files are test references only and are never served by the site.
+
+`frere-jacques.mid` is the Wikimedia Commons MIDI by User:Hyacinth (2021-02-15 revision), https://commons.wikimedia.org/wiki/File:Fr%C3%A8re_Jacques.mid. Its file page releases the encoding to the public domain (PD-old / PD-US); the tune is a traditional French round. It holds four equal entries of the same melody, staggered by two bars. `tests/piece-choral-packs.test.ts` compares `src/piece/packs/frere-jacques.piece.txt` with this file, part by part, within the whole span. SHA-256: `964715dce3df2489eb66e2c5a7106c8be525718dfc0b8392df3725eb25ce1d76`.

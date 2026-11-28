@@ -1,0 +1,89 @@
+% Frère Jacques, a traditional French round. Transcribed from the Wikimedia Commons MIDI by User:Hyacinth
+% (2021-02-15 revision): tracks 1–4 hold one entry each, the same eight-bar melody staggered by two bars,
+% and the source ends with a 5/4 bar where the last entry holds its closing note. Checked note for note
+% against that MIDI in tests/piece-choral-packs.test.ts. No lyrics are kept: choral mode sings la, solfège
+% or note names.
+title: Frère Jacques
+composer: Traditional French round
+source: Wikimedia Commons, MIDI by User:Hyacinth (2021), https://commons.wikimedia.org/wiki/File:Fr%C3%A8re_Jacques.mid
+licence: Public domain (PD-old / PD-US). The tune is traditional and the MIDI's file page releases the encoding to the public domain. Credit Hyacinth and Wikimedia Commons.
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 0
+mode: major
+time: 4/4
+tempo: q=120
+voices: p1@1:R p2@1:R p3@1:R p4@1:R
+
+== 1
+p1: c4:4 d4:4 e4:4 c4:4
+p2: R
+p3: R
+p4: R
+== 2
+p1: c4:4 d4:4 e4:4 c4:4
+p2: R
+p3: R
+p4: R
+== 3
+p1: e4:4 f4:4 g4:2
+p2: c4:4 d4:4 e4:4 c4:4
+p3: R
+p4: R
+== 4
+p1: e4:4 f4:4 g4:2
+p2: c4:4 d4:4 e4:4 c4:4
+p3: R
+p4: R
+== 5
+p1: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+p2: e4:4 f4:4 g4:2
+p3: c4:4 d4:4 e4:4 c4:4
+p4: R
+== 6
+p1: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+p2: e4:4 f4:4 g4:2
+p3: c4:4 d4:4 e4:4 c4:4
+p4: R
+== 7
+p1: c4:4 g3:4 c4:2
+p2: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+p3: e4:4 f4:4 g4:2
+p4: c4:4 d4:4 e4:4 c4:4
+== 8
+p1: c4:4 g3:4 c4:2
+p2: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+p3: e4:4 f4:4 g4:2
+p4: c4:4 d4:4 e4:4 c4:4
+== 9
+p1: R
+p2: c4:4 g3:4 c4:2
+p3: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+p4: e4:4 f4:4 g4:2
+== 10
+p1: R
+p2: c4:4 g3:4 c4:2
+p3: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+p4: e4:4 f4:4 g4:2
+== 11
+p1: R
+p2: R
+p3: c4:4 g3:4 c4:2
+p4: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+== 12
+p1: R
+p2: R
+p3: c4:4 g3:4 c4:2
+p4: g4:8 a4:8 g4:8 f4:8 e4:4 c4:4
+== 13
+p1: R
+p2: R
+p3: R
+p4: c4:4 g3:4 c4:2
+== 14 time: 5/4
+p1: R
+p2: R
+p3: R
+p4: c4:4 g3:4 c4:2.
