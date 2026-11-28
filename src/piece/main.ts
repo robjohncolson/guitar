@@ -1696,6 +1696,7 @@ audio.onTake = (take) => {
     paintChoices();
     if (autoRepeat && spot!.clean < 2) scheduleRepeat();
   }
+  el<HTMLDetailsElement>('piece-details-disclosure').open = false;
   el('piece-result').hidden = false;
   persist();
   focusAnswer = !isSpot;
@@ -2716,11 +2717,6 @@ const nudge = (by: number) => {
 };
 el('piece-bpm-down').onclick = () => nudge(-1);
 el('piece-bpm-up').onclick = () => nudge(1);
-/** On a phone the timing strip, verdicts and take details move into the menu's Last take section; on a desktop they stay on the card. */
-function placeDetails(): void {
-  const details = el('piece-take-details');
-  (phone.matches ? el('piece-last-slot') : el('piece-result')).append(details);
-}
 /**
  * A phone keeps only the menu and the piece in its top bar: the tool links (and the account button that account code adds to
  * them) move to the top of the menu, and the phase chip moves into the top bar, shown only while something plays.
@@ -2743,10 +2739,8 @@ function placeChrome(): void {
     phase.after(el('piece-meter'));
   }
 }
-placeDetails();
 placeChrome();
 phone.addEventListener?.('change', () => {
-  placeDetails();
   placeChrome();
   layoutDirty = true;
 });

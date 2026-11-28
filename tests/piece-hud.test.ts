@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   earText,
   ladderHtml as drawLadder,
@@ -491,6 +492,16 @@ it('uses no banned word in anything the ladder or the score card shows', () => {
   ])
     expect(toneErrors([html]), html).not.toEqual([]);
   expect(toneErrors(['<span class="badge points reset streak">9 BPM</span>'])).toEqual([]);
+});
+
+it('keeps the take details behind one calm disclosure line', () => {
+  const css = readFileSync(new URL('../src/piece/hud.css', import.meta.url), 'utf8'),
+    view = readFileSync(new URL('../src/piece/view.ts', import.meta.url), 'utf8');
+  expect(css).toMatch(/\.result-details\s*\{[^}]*border-top:\s*1px solid var\(--line\)/);
+  expect(css).toMatch(/\.result-details > summary\s*\{[^}]*min-height:\s*44px/);
+  expect(view).toContain('<details id="piece-details-disclosure" class="result-details">');
+  expect(view).toContain('<summary>See timing &amp; note details</summary>');
+  expect(toneErrors(['<summary>See timing &amp; note details</summary>'])).toEqual([]);
 });
 
 it('words the pitch ear plainly, like the guitar course, and keeps the fallback and errors as they are', () => {

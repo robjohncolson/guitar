@@ -337,6 +337,44 @@ describe('lane height', () => {
   );
 });
 
+describe('calm result card', () => {
+  it('wraps the timing and note details in a disclosure that starts closed', () => {
+    const page = pieceMarkup(),
+      tag = page.match(/<details id="piece-details-disclosure"[^>]*>/)?.[0] ?? '',
+      start = page.indexOf('<details id="piece-details-disclosure"'),
+      block = page.slice(start, page.indexOf('</details>', start));
+    expect(tag).toContain('class="result-details"');
+    expect(tag).not.toContain('open');
+    expect(block).toContain('<summary>See timing &amp; note details</summary>');
+    expect(block).toContain('id="piece-take-details"');
+    for (const id of ['piece-metrics', 'piece-wins', 'piece-strip', 'piece-verdicts', 'piece-details'])
+      expect(block, id).toContain(`id="${id}"`);
+  });
+
+  it('puts the score and the comfort answer before the collapsed details', () => {
+    const page = pieceMarkup(),
+      score = page.indexOf('id="piece-score"'),
+      answer = page.indexOf('<div class="answer">'),
+      second = page.indexOf('class="card-secondary"'),
+      details = page.indexOf('id="piece-details-disclosure"');
+    expect(score).toBeGreaterThan(-1);
+    expect(answer).toBeGreaterThan(score);
+    expect(second).toBeGreaterThan(answer);
+    expect(details).toBeGreaterThan(second);
+    expect(page.slice(details, page.indexOf('</details>', details))).not.toContain('class="answer"');
+  });
+
+  it('keeps the details on the card on phones and closes them for every new take', () => {
+    const main = source('src/piece/main.ts'),
+      css = source('src/piece/hud.css');
+    expect(main).toContain("el<HTMLDetailsElement>('piece-details-disclosure').open = false");
+    expect(main).not.toContain('piece-last-slot');
+    expect(main).not.toContain('function placeDetails');
+    expect(css).toMatch(/\.result-details > summary\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/@media \(min-width: 701px\)[\s\S]*?\.result-details\s*\{[^}]*grid-area:\s*details/);
+  });
+});
+
 describe("Next in today's plan on stage", () => {
   it.each([
     ['done', false, true],

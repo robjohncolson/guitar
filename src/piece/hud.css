@@ -518,6 +518,47 @@ main.piece .comfort-note {
   overflow-wrap: anywhere;
 }
 
+/* The take's fine print: closed under the score and the comfort answer, so the card opens calm. */
+main.piece .result-details {
+  margin-top: 6px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line);
+}
+main.piece .result-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 2px 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--muted);
+  cursor: pointer;
+  list-style-position: inside;
+}
+main.piece .result-details > summary:hover {
+  color: var(--ink);
+}
+main.piece .result-details > summary:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+main.piece .result-details[open] > summary {
+  margin-bottom: 2px;
+  color: var(--ink);
+}
+main.piece .result-details[open] > summary::marker {
+  color: var(--gold);
+}
+
+@media (min-width: 701px) {
+  main.piece .result-card > .result-details {
+    grid-area: details;
+  }
+}
+
 @media (min-width: 701px) {
   main.piece .next-text {
     font-size: 19px;
