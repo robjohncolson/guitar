@@ -1772,6 +1772,7 @@ function paintRange(running: boolean): void {
   if (shown.get('range:hidden') !== String(!visible)) {
     shown.set('range:hidden', String(!visible));
     el('piece-loop-bars').hidden = !visible;
+    el('piece-practice-tools').hidden = !visible;
   }
   if (!visible) return;
   if (short) text('piece-loop-note', `Looping needs at least two bars, so ${unit.title} plays from start to finish.`);
@@ -3387,11 +3388,11 @@ function paintLoop(p: UnitProgress, running: boolean): void {
   }
   disable('piece-next-action', running);
   text('piece-last-text', lastTake);
-  const lastKey = `${Boolean(lastTake)}${card}`;
+  // One coaching strip: the last take is a quiet line inside NEXT TAKE, and only when idle (no take, no result card).
+  const lastKey = `${Boolean(lastTake)}${card}${running}`;
   if (shown.get('last') !== lastKey) {
     shown.set('last', lastKey);
-    el('piece-last-take').hidden = !lastTake;
-    el('piece-last-take').classList.toggle('stale', card);
+    el('piece-last-take').hidden = !lastTake || running || card;
   }
 }
 function live(): Parameters<typeof drawKeys>[8] {

@@ -92,6 +92,65 @@ describe('accessibility invariants', () => {
   });
 });
 
+describe('streamlined stage and top bar', () => {
+  it('starts the site bar inside the menu drawer, never above the stage top bar', () => {
+    const page = pieceMarkup();
+    const nav = page.indexOf('class="app-nav"');
+    const tools = page.indexOf('id="piece-drawer-tools"');
+    const topbar = page.indexOf('class="trainer-header topbar"');
+    expect(nav).toBeGreaterThan(tools);
+    expect(nav).toBeGreaterThan(topbar);
+    expect(page.slice(0, topbar)).not.toContain('app-nav');
+  });
+
+  it('keeps one coaching strip above Start practice: last take lives inside next take', () => {
+    const page = pieceMarkup();
+    const next = page.indexOf('id="piece-next-take"');
+    const last = page.indexOf('id="piece-last-take"');
+    const actions = page.indexOf('class="trainer-actions"');
+    const head = page.indexOf('class="practice-state"');
+    expect(last).toBeGreaterThan(next);
+    expect(last).toBeLessThan(actions);
+    expect(page.slice(0, head)).not.toContain('id="piece-last-take"');
+  });
+
+  it('moves Loop bars out of the stage dock and into Practice tools in the menu', () => {
+    const page = pieceMarkup();
+    const tools = page.indexOf('id="piece-practice-tools"');
+    const loop = page.indexOf('id="piece-loop-bars"');
+    const dock = page.indexOf('<div class="dock">');
+    const drawer = page.indexOf('id="piece-drawer"');
+    expect(tools).toBeGreaterThan(drawer);
+    expect(loop).toBeGreaterThan(tools);
+    expect(page.slice(dock, drawer)).not.toContain('id="piece-loop-bars"');
+    expect(page.slice(tools, page.indexOf('</details>', tools))).toContain('id="piece-loop-bars"');
+  });
+
+  it('leaves Start practice as the one visually prominent primary action', () => {
+    const page = pieceMarkup();
+    expect(page.match(/class="[^"]*\bprimary\b[^"]*"/g) ?? []).toHaveLength(1);
+    expect(page).toMatch(/id="piece-start"[^>]*class="primary"/);
+  });
+
+  it('hides the keyboard hint on phones and on touch screens', () => {
+    const css = source('src/piece/stage.css');
+    expect(css).toMatch(/@media \(max-width: 700px\)[\s\S]*?main\.piece \.act-keys\s*\{[^}]*display:\s*none/);
+    expect(css).toMatch(/@media \(hover: none\)[\s\S]*?main\.piece \.act-keys\s*\{[^}]*display:\s*none/);
+    expect(css).toMatch(/@media \(max-width: 700px\)[\s\S]*?main\.piece > \.app-nav\s*\{[^}]*display:\s*none/);
+  });
+});
+
+describe('slimmer phone stage', () => {
+  it.each([
+    [360, 640, 236, 196, 180],
+    [390, 844, 236, 196, 300],
+    [430, 932, 236, 196, 300],
+  ])('%i×%i leaves the lane room under the folded header', (w, vh, laneTop, below, h) => {
+    expect(w).toBeGreaterThanOrEqual(360);
+    expect(laneHeight({ phone: true, vh, laneTop, below, card: false, notice: false })).toBe(h);
+  });
+});
+
 describe('lane height', () => {
   const phone = (vh: number, laneTop: number, below: number, card = false) =>
     laneHeight({ phone: true, vh, laneTop, below, card, notice: false });

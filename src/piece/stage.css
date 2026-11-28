@@ -434,6 +434,29 @@ main.piece .last-take .loop-label {
   letter-spacing: 0.06em;
   color: var(--muted);
 }
+/* LAST TAKE is a quiet second line inside the one NEXT TAKE strip, never a second coaching box. */
+main.piece .next-take .last-take {
+  grid-area: auto;
+  align-self: auto;
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 1.35;
+}
+main.piece .next-take .last-take .loop-label {
+  color: var(--muted);
+}
+/* Practice tools live in the menu, not on the stage dock. */
+main.piece .practice-tools[hidden] {
+  display: none;
+}
+main.piece .practice-tools .loop-bars {
+  margin: 0;
+}
 main.piece .practice-state {
   display: flex;
   align-items: center;
@@ -981,6 +1004,14 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .app-nav span {
     display: none;
   }
+  /* The site bar starts in the drawer header on a phone; nothing may sit above the top bar. */
+  main.piece > .app-nav {
+    display: none;
+  }
+  /* Space and Escape are a keyboard's shortcuts, not a touch screen's. */
+  main.piece .act-keys {
+    display: none;
+  }
   main.piece :is(#piece-today-chip, #piece-status-chip, .practice-state, #piece-place) {
     display: none;
   }
@@ -1084,7 +1115,7 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
-    grid-template-areas: 'hud next' 'hud last' 'head head' 'lane lane' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
+    grid-template-areas: 'hud next' 'head head' 'lane lane' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
     grid-template-rows: auto 1fr;
     column-gap: 24px;
     align-items: start;
@@ -1134,11 +1165,6 @@ main.piece:not(.calm) .drawer[open] {
   }
   main.piece .about-body .about-muted {
     display: none;
-  }
-  main.piece .last-take {
-    grid-area: last;
-    align-self: start;
-    margin: 8px 0 0;
   }
   main.piece .practice-state {
     grid-area: head;
@@ -1245,6 +1271,12 @@ main.piece:not(.calm) .drawer[open] {
   }
   main.piece .readout {
     min-height: 60px;
+  }
+}
+@media (hover: none) {
+  /* Touch screens of any width: no keyboard hint under the actions. */
+  main.piece .act-keys {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
