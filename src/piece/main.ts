@@ -2222,6 +2222,8 @@ el('piece-guided').onclick = () => {
   paintCourse();
 };
 const pressCourse = () => {
+  // The stylesheets pick the instrument's pastel accent from this attribute (`main.piece[data-instrument]`).
+  document.querySelector<HTMLElement>('main.piece')!.dataset.instrument = instrument;
   const locked = isBuiltIn();
   el('inst-piano').hidden = locked;
   el('inst-voice').hidden = isFoundations();

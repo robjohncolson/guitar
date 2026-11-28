@@ -129,7 +129,7 @@ describe('accessibility invariants', () => {
   it('shows a focus ring on links, text areas and the add panel cards', () => {
     expect(source('src/styles.css')).toMatch(/a:focus-visible,\s*textarea:focus-visible/);
     for (const file of ['src/piece/add-panel.css', 'src/piece/reader.css'])
-      expect(source(file), file).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid #bdcf91/);
+      expect(source(file), file).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/);
     expect(source('src/piece/add-panel.css')).not.toMatch(/\.add-report:focus\s*\{\s*outline:\s*none/);
     expect(source('src/piece/reader.css')).not.toMatch(/\.add-reader-card:focus\s*\{\s*outline:\s*none/);
   });

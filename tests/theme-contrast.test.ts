@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { accentFor, canvasPalette, DARK_THEME, type Instrument } from '../src/piece/theme';
 import { contrastRatio, VERDICT } from '../src/piece/view';
 
@@ -82,5 +82,40 @@ describe('theme tokens', () => {
     expect(accentFor('guitar')).toBe('#F4B393');
     expect(accentFor('piano')).toBe('#A5B4FC');
     expect(accentFor('voice')).toBe('#C4A7E7');
+  });
+});
+
+describe('secondary stylesheets', () => {
+  // Every sheet the page ships (hud, stage, styles, journey, add-panel, reader) reads the shared tokens.
+  const sheets = readdirSync(new URL('../src/piece/', import.meta.url))
+    .filter((name) => name.endsWith('.css'))
+    .map(
+      (name) => [name, readFileSync(new URL(`../src/piece/${name}`, import.meta.url), 'utf8').toLowerCase()] as const,
+    );
+
+  it('ships at least the sheets this check knows about', () => {
+    expect(sheets.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['hud.css', 'stage.css', 'styles.css', 'journey.css', 'add-panel.css', 'reader.css']),
+    );
+  });
+
+  it('leaves no legacy green hex literals in any piece stylesheet', () => {
+    const legacy = [
+      '#131715',
+      '#19211c',
+      '#212823',
+      '#c8d8a7',
+      '#3a493c',
+      '#86d29a',
+      '#bdcf91',
+      '#5b6d58',
+      '#8a9a83',
+      '#414941',
+      '#303c33',
+      '#182218',
+      '#141b16',
+    ];
+    for (const [name, css] of sheets)
+      for (const hex of legacy) expect(css, `${name} still uses ${hex}`).not.toContain(hex);
   });
 });

@@ -157,7 +157,7 @@ main.piece #piece-add .add-reader-card:focus:not(:focus-visible) {
   outline: none;
 }
 main.piece #piece-add .add-reader-card:focus-visible {
-  outline: 2px solid #bdcf91;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 main.piece #piece-add .add-reader-card p {
