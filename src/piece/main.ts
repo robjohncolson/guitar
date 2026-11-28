@@ -624,7 +624,7 @@ function loadPack(id: string): void {
   if (!load) {
     // Nothing readable at all: say why, keep whatever was open in place, and still fill the picker.
     const broken = all.find((p) => p.id === id) ?? all[0];
-    say('piece-error', broken ? pieceProblems(compile(broken.text).diagnostics) : '');
+    say('pack-refused', broken ? pieceProblems(compile(broken.text).diagnostics) : '');
     paintPicker(all);
     return;
   }
@@ -653,7 +653,7 @@ function loadPack(id: string): void {
     progress.selected.unit && units().some((u) => u.id === progress.selected.unit) ? progress.selected.unit : landing();
   selectUnit(wanted);
   // selectUnit clears NOTICE, so a piece file's problem is said once the fallback step has opened.
-  if (load.refused) say('piece-error', pieceProblems(load.refused.compiled.diagnostics));
+  if (load.refused) say('pack-refused', pieceProblems(load.refused.compiled.diagnostics));
 }
 /**
  * The built-in guitar course as one Pieces course: no piece file, no score. Its lessons keep their own goal tempo, so
@@ -835,7 +835,11 @@ function selectUnit(id: string): void {
 function paintCourse(): void {
   const list = units(),
     now = Date.now(),
-    row = { units: list, get, now, current: unit?.id, label: stateLabel };
+    row = { units: list, get, now, current: unit?.id, label: stateLabel },
+    practised = list.some((u) => (get(u.id)?.attempts ?? 0) > 0),
+    mapEmpty = practised
+      ? ''
+      : '<p class="map-empty muted">No step has been practised yet. Each cell fills in from saved takes: a clean take at a tempo step lights its cell, and the map only ever shows progress saved in this browser.</p>';
   el('course-count').textContent =
     `· all ${list.filter((u) => !u.sameAs).length} steps · ${starCount(pieceStars(list, get))}`;
   if (unit) el('unit-stars').innerHTML = stepStarsHtml(list, unit, get, now);
@@ -849,14 +853,14 @@ function paintCourse(): void {
       plan: new Set(todayPlan().map((r) => r.unit.id)),
     }));
     el('map-count').textContent = `· ${FOUNDATIONS_STAGES.length} stages`;
-    el('map-body').innerHTML = courseListHtml(FOUNDATIONS_STAGES, row);
+    el('map-body').innerHTML = mapEmpty + courseListHtml(FOUNDATIONS_STAGES, row);
     return;
   }
   journey.paint(() => ({ ...row, score, plan: new Set(todayPlan().map((r) => r.unit.id)) }));
   // The headline progress: a map of the piece from saved progress only.
   const map = pieceMap(score, list, get, now, instrument, unit?.id);
   el('map-count').textContent = `· ${map.headline}`;
-  el('map-body').innerHTML = map.html;
+  el('map-body').innerHTML = mapEmpty + map.html;
 }
 /** Foundations lessons as journey stops, one per lesson: each gets its own bar so the map groups them by stage. */
 function foundationsJourneyUnits(list: Unit[]): Unit[] {
@@ -941,8 +945,11 @@ function paintToday(): void {
           weak = w ? ` data-weak="${w.from}-${w.to}"` : '';
         return `<li><button class="today-step${done[i] ? ' done' : ''}" data-unit="${escape(p.unit.id)}"${weak} aria-current="${p.unit.id === unit?.id}"><span>${done[i] ? '<span class="tick" aria-hidden="true">✓</span> ' : ''}${escape(p.unit.title)}</span><span class="muted">${done[i] ? 'done today' : `${escape(p.reason)}${bars}`} · ${escape(stateLabel(p.unit))}</span></button></li>`;
       })
-      .join('') ||
-    '<li class="muted">Everything here is learned. Play the whole piece, or choose a review from the map.</li>';
+      .join('') +
+      (finished
+        ? '<li class="today-empty"><span class="muted">All of today\'s plan is done. Keep going if you like, or let the next day fill itself.</span></li>'
+        : '') ||
+    '<li class="muted">Nothing is due yet. Each step you practise adds itself to this plan; a step you have learned stays in the map for review.</li>';
   el('today-count').textContent = plan.length ? `· ${done.filter(Boolean).length} of ${plan.length} done` : '';
   const chip = todayChip(done.filter(Boolean).length, plan.length);
   el('piece-today-long').textContent = chip.long;
@@ -1001,7 +1008,7 @@ function paintJournal(): void {
             `<div class="journal-entry"><span>${escape(title(id))}</span><span class="muted">${r.takes} take${r.takes > 1 ? 's' : ''} · ${r.clean} clean${r.best >= 0 ? ` · best ${floorPct(r.best)}%` : ''}</span></div>`,
         )
         .join('')
-    : '<p class="muted">No takes of this piece yet today.</p>';
+    : '<p class="muted">Completed takes from this browser will appear here.</p>';
 }
 function otherPart(): XEvent[] {
   if (isFoundations()) return [];
@@ -1725,12 +1732,16 @@ function scheduleRepeat(): void {
 /** The Loop bars control: any A–B range of the step, by play-order position, with an optional repeat. */
 function paintRange(running: boolean): void {
   const offered = Boolean(unit) && spotOffered(instrument, unit),
-    visible = Boolean(unit) && (offered || Boolean(spot));
+    short = Boolean(unit) && !offered && !spot && unit.kind !== 'listen' && unit.bars.length < 2,
+    visible = Boolean(unit) && (offered || Boolean(spot) || short);
   if (shown.get('range:hidden') !== String(!visible)) {
     shown.set('range:hidden', String(!visible));
     el('piece-loop-bars').hidden = !visible;
   }
   if (!visible) return;
+  if (short) text('piece-loop-note', `Looping needs at least two bars, so ${unit.title} plays from start to finish.`);
+  el('piece-loop-note').hidden = !short;
+  el('piece-loop-open').hidden = short;
   const sig = `${unit.id}|${spot?.id ?? ''}`;
   if (shown.get('range:options') !== sig) {
     shown.set('range:options', sig);
@@ -1746,7 +1757,7 @@ function paintRange(running: boolean): void {
       to.value = String(Math.min(1, unit.bars.length - 1));
     }
   }
-  el('piece-loop-form').hidden = !rangeOpen;
+  el('piece-loop-form').hidden = short || !rangeOpen;
   el('piece-loop-open').setAttribute('aria-expanded', String(rangeOpen));
   el<HTMLInputElement>('piece-loop-repeat').checked = autoRepeat;
   el('piece-loop-start').hidden = Boolean(spot);
@@ -3138,11 +3149,15 @@ function paintNotice(): void {
   text('piece-notice-action', noticeAction?.label ?? '');
   text('piece-notice-live', said?.text ?? '');
   text('piece-drawer-status', drawer.open ? (said?.text ?? '') : '');
-  const noticeKey = `${Boolean(said)}${said?.warn}${Boolean(noticeAction)}`;
+  // A blocking problem is announced as an alert; every other message stays a polite status.
+  const liveRole = said?.tone === 'error' ? 'alert' : 'status';
+  if (el('piece-notice-live').getAttribute('role') !== liveRole) el('piece-notice-live').setAttribute('role', liveRole);
+  const noticeKey = `${Boolean(said)}${said?.warn}${said?.tone ?? ''}${Boolean(noticeAction)}`;
   if (shown.get('notice') !== noticeKey) {
     shown.set('notice', noticeKey);
     el('piece-notice').hidden = !said;
     el('piece-notice').classList.toggle('warn', Boolean(said?.warn));
+    el('piece-notice').classList.toggle('error', said?.tone === 'error');
     el('piece-notice-action').hidden = !noticeAction;
     const stage = document.querySelector('main.piece')!;
     stage.classList.toggle('notice-on', Boolean(said));
@@ -3299,7 +3314,10 @@ function live(): Parameters<typeof drawKeys>[8] {
 }
 loadPack(progress.selected.piece || FOUNDATIONS_ID);
 booting = false;
-if (pieceLoad.warning) el('piece-storage').textContent = pieceLoad.warning;
+if (pieceLoad.warning) {
+  el('piece-storage').textContent = pieceLoad.warning;
+  say('storage-readonly', pieceLoad.warning);
+}
 pressCourse();
 paint();
 // The opening step's pitch ear, if it needs one, loads once the page has painted and gone idle, and not while

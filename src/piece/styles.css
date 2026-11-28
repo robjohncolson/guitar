@@ -449,6 +449,34 @@
   background: #263528;
   border-left: 2px solid #c8d8a7;
 }
+/* Empty states read as quiet guidance, never as an error. */
+.today-empty,
+.map-empty {
+  margin: 10px 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.map-empty {
+  padding: 8px 10px;
+  border: 1px dashed #3d5440;
+  border-radius: 8px;
+}
+.loop-note {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+/* Blocking problems: a high-contrast border and a square warning mark, distinct from the amber caution. */
+main.piece #piece-notice.error {
+  border: 2px solid #e58a76;
+  background: #2a1c18;
+}
+main.piece #piece-notice.error .notice-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  background: #e58a76;
+  transform: rotate(45deg);
+}
 .today-step span:last-child {
   font-size: 11px;
   flex-shrink: 0;

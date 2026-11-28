@@ -33,6 +33,16 @@ const TABLE: [NoticeSource, string, { text: RegExp; warn: boolean; action?: stri
       warn: true,
     },
   ],
+  ['mic-denied', 'notice', { text: /^The microphone is blocked\. Allow it in the address bar/, warn: true }],
+  [
+    'storage-readonly',
+    'notice',
+    {
+      text: /^Saved progress was left untouched because it could not be read safely\.$/,
+      warn: true,
+    },
+  ],
+  ['pack-refused', 'notice', { text: /^This piece could not be opened: /, warn: true }],
   ['step-intro', 'next', undefined],
   ['answer-first', 'next', undefined],
   ['listen-start', 'phase', undefined],
@@ -110,6 +120,22 @@ describe('NOTICE routing', () => {
       warn: true,
     });
   });
+
+  it.each(['mic-denied', 'storage-readonly', 'pack-refused'] as const)('%s carries the error tone', (source) => {
+    const n = notice(source)!;
+    expect(n.warn).toBe(true);
+    expect(n.tone).toBe('error');
+  });
+
+  it('shows the storage warning it was given, word for word', () => {
+    const warning =
+      'Saved progress was made by a newer version of Clean Take, so it was left untouched. This page will not overwrite it.';
+    expect(notice('storage-readonly', warning)).toEqual({
+      text: warning,
+      warn: true,
+      tone: 'error',
+    });
+  });
 });
 
 describe('audio errors in plain words', () => {
@@ -164,6 +190,11 @@ describe('audio errors in plain words', () => {
     expect(n.text).toBe(text);
     expect(n.warn).toBe(true);
     expect(n.action?.kind).toBe(action);
+  });
+
+  it('marks a blocked microphone as an error tone, and nothing else', () => {
+    expect(audioNotice('NotAllowedError: Permission denied', true).tone).toBe('error');
+    expect(audioNotice('The microphone is busy.', false).tone).toBeUndefined();
   });
 });
 

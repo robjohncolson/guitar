@@ -35,7 +35,10 @@ export type NoticeSource =
   | 'moment'
   | 'mic-on'
   | 'whole-piece'
-  | 'keys-replay';
+  | 'keys-replay'
+  | 'mic-denied'
+  | 'storage-readonly'
+  | 'pack-refused';
 
 export const ROUTES: Record<NoticeSource, Destination> = {
   'wait-start': 'notice',
@@ -68,11 +71,16 @@ export const ROUTES: Record<NoticeSource, Destination> = {
   'mic-on': 'none',
   'whole-piece': 'phase',
   'keys-replay': 'phase',
+  'mic-denied': 'notice',
+  'storage-readonly': 'notice',
+  'pack-refused': 'notice',
 };
 
 export interface Notice {
   text: string;
   warn: boolean;
+  /** Blocking problems carry an error tone: an alert live region and a distinct border and icon. */
+  tone?: 'error';
   action?: { kind: 'calibrate' | 'keys'; label: string };
 }
 export type NoticeDetail =
@@ -88,7 +96,13 @@ const s = (n: number) => (n === 1 ? '' : 's');
 export function notice(source: NoticeSource, detail?: NoticeDetail): Notice | undefined {
   if (ROUTES[source] !== 'notice') return undefined;
   const info = (text: string): Notice => ({ text, warn: false }),
-    warn = (text: string, action?: Notice['action']): Notice => ({ text, warn: true, ...(action ? { action } : {}) });
+    warn = (text: string, action?: Notice['action']): Notice => ({ text, warn: true, ...(action ? { action } : {}) }),
+    error = (text: string, action?: Notice['action']): Notice => ({
+      text,
+      warn: true,
+      tone: 'error',
+      ...(action ? { action } : {}),
+    });
   switch (source) {
     case 'wait-start':
       return info(
@@ -139,6 +153,12 @@ export function notice(source: NoticeSource, detail?: NoticeDetail): Notice | un
       return warn('Enter a tempo from 20 to 240.');
     case 'piano-failed':
       return warn('Grand piano could not load. The simple piano plays instead; Start or Hear it tries again.');
+    case 'mic-denied':
+      return error('The microphone is blocked. Allow it in the address bar, or use Keyboard · MIDI.');
+    case 'storage-readonly':
+      return error(String(detail ?? 'Saved progress was left untouched because it could not be read safely.'));
+    case 'pack-refused':
+      return error(`This piece could not be opened: ${String(detail ?? 'the file was not understood')}`.trim());
     default:
       return undefined;
   }
@@ -147,9 +167,10 @@ export function notice(source: NoticeSource, detail?: NoticeDetail): Notice | un
 /** An audio engine error in plain words. keys: Keyboard · MIDI is available (piano), so it can be offered. */
 export function audioNotice(error: string, keys: boolean): Notice {
   const useKeys = keys ? { kind: 'keys' as const, label: 'Use Keyboard · MIDI' } : undefined;
-  const warn = (text: string, action?: Notice['action']): Notice => ({
+  const warn = (text: string, action?: Notice['action'], tone?: Notice['tone']): Notice => ({
     text,
     warn: true,
+    ...(tone ? { tone } : {}),
     ...(action ? { action } : {}),
   });
   if (/aborterror|interrupted/i.test(error)) return warn('Playback was interrupted. Press play again.');
@@ -160,6 +181,7 @@ export function audioNotice(error: string, keys: boolean): Notice {
     return warn(
       `The microphone is blocked. Allow it in the address bar${keys ? ', or use Keyboard · MIDI' : ''}.`,
       useKeys,
+      'error',
     );
   if (/notfound|not found|no (microphone|input|device)/i.test(error))
     return warn(`No microphone was found. Connect one${keys ? ', or use Keyboard · MIDI' : ''}.`, useKeys);
