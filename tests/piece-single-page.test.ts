@@ -110,6 +110,38 @@ describe('one Clean Take page', () => {
     expect(html).not.toContain('/favicon.svg');
   });
 
+  it('ships a relative PWA manifest and an offline worker that precaches the local CREPE model', () => {
+    const manifest = JSON.parse(text('public/manifest.webmanifest'));
+    expect(manifest.name).toBe('Clean Take');
+    expect(manifest.short_name).toBe('Clean Take');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.start_url).toBe('./');
+    expect(manifest.scope).toBe('./');
+    expect(manifest.background_color).toBe('#121216');
+    expect(manifest.theme_color).toBe('#121216');
+    expect(Array.isArray(manifest.icons)).toBe(true);
+    expect(manifest.icons.length).toBeGreaterThan(0);
+    for (const icon of manifest.icons as { src: string; sizes: string; type: string }[]) {
+      // Relative, so the icon resolves under a GitHub Pages subpath as well as at a domain root.
+      expect(icon.src.startsWith('/')).toBe(false);
+      expect(exists(`public/${icon.src.replace(/^\.\//, '')}`), icon.src).toBe(true);
+    }
+
+    const html = text('index.html');
+    expect(html).toContain('<link rel="manifest" href="manifest.webmanifest">');
+    expect(html).toContain('<meta name="theme-color" content="#121216">');
+
+    // The worker precaches the pitch ear's whole model, matched against the manifest the build already verifies.
+    const sums = JSON.parse(text('public/models/crepe-tiny/SHA256SUMS.json')) as Record<string, string>;
+    const worker = text('public/sw.js');
+    for (const file of Object.keys(sums)) expect(worker, file).toContain(`./models/crepe-tiny/${file}`);
+
+    // Registration is production-only and waits for load: it never sits on the path that asks for the microphone.
+    const entry = text('src/entries/piece.ts');
+    expect(entry).toMatch(/import\.meta\.env\.PROD && 'serviceWorker' in navigator/);
+    expect(entry).toContain("register('./sw.js'");
+  });
+
   it('describes the unified guitar, piano and singing trainer in its page metadata', () => {
     const html = text('index.html');
     expect(html).toContain('<title>Clean Take · Guitar, piano, and singing practice that listens</title>');
