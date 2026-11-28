@@ -1,19 +1,24 @@
-/* Tokens. Everything here is scoped to main.piece, because the Trainer page shares the global sheets. */
+/* Tokens. The canonical set lives in :root in src/styles.css; this block carries the instrument accent and the legacy
+   names the secondary sheets still read, so they migrate without a rewrite. */
 main.piece {
-  --bg: #131715;
-  --card: #19211c;
-  --raised: #1f2a23;
-  --line: #3a493c;
-  --outline: #8fa486;
-  --ink: #e8e9df;
-  --muted: #a4ada1;
-  --lime: #c8d8a7;
-  --gold: #e1c48f;
-  --amber: #e1ad88;
-  --on-fill: #131715;
-  --hand-l: #8fb9d9;
-  --dim: #8f998c;
-  --dim-fill: #4c5a44;
+  --accent: var(--accent-guitar);
+  --card: var(--surface);
+  --ink: var(--text);
+  --lime: var(--accent);
+  --gold: var(--feedback-close);
+  --amber: var(--feedback-missed);
+  --hand-l: var(--accent-piano);
+  --dim: var(--muted);
+  --dim-fill: #3a3948;
+}
+main.piece[data-instrument='guitar'] {
+  --accent: var(--accent-guitar);
+}
+main.piece[data-instrument='piano'] {
+  --accent: var(--accent-piano);
+}
+main.piece[data-instrument='voice'] {
+  --accent: var(--accent-singing);
 }
 main.piece [hidden] {
   display: none !important;
@@ -74,9 +79,9 @@ main.piece .free-tag {
 main.piece #piece-tempo-help {
   display: inline-block;
   padding: 3px 12px;
-  border: 1px solid rgba(225, 196, 143, 0.5);
+  border: 1px solid color-mix(in srgb, var(--feedback-close) 50%, transparent);
   border-radius: 12px;
-  background: rgba(225, 196, 143, 0.08);
+  background: color-mix(in srgb, var(--feedback-close) 8%, transparent);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
@@ -87,8 +92,8 @@ main.piece #piece-tempo-help:empty {
   display: none;
 }
 main.piece .hud-tempo.free #piece-tempo-help {
-  border-color: rgba(225, 173, 136, 0.55);
-  background: rgba(225, 173, 136, 0.08);
+  border-color: color-mix(in srgb, var(--feedback-missed) 55%, transparent);
+  background: color-mix(in srgb, var(--feedback-missed) 8%, transparent);
   color: var(--amber);
 }
 
@@ -133,7 +138,7 @@ main.piece .rung.now {
   z-index: 1;
   border: 2px solid var(--lime);
   background: var(--raised);
-  box-shadow: 0 0 16px rgba(200, 216, 167, 0.25);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 25%, transparent);
   font-size: 18px;
   font-weight: 700;
   color: var(--lime);
@@ -144,19 +149,19 @@ main.piece .rung.certified {
 main.piece .rung.now.certified {
   box-shadow:
     0 0 0 2px var(--gold),
-    0 0 16px rgba(200, 216, 167, 0.25);
+    0 0 16px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 main.piece .ladder.dim .rung {
-  border-color: #667862;
+  border-color: var(--line);
   color: var(--dim);
 }
 main.piece .ladder.dim .rung.passed {
-  border-color: #667862;
+  border-color: var(--line);
   background: var(--dim-fill);
   color: var(--ink);
 }
 main.piece .ladder.dim .rung.now {
-  border-color: #7a8d74;
+  border-color: var(--outline);
   background: var(--card);
   box-shadow: none;
 }
@@ -180,7 +185,7 @@ main.piece .rung-pick:focus-visible {
 }
 main.piece .rung-pick.on {
   border: 2px solid var(--gold);
-  background: rgba(225, 196, 143, 0.12);
+  background: color-mix(in srgb, var(--feedback-close) 12%, transparent);
   color: var(--ink);
 }
 main.piece .ladder.dim .rung-pick.on {
@@ -226,8 +231,8 @@ main.piece .pip {
   border-radius: 50%;
 }
 main.piece .pip.on {
-  border-color: var(--lime);
-  background: var(--lime);
+  border-color: var(--feedback-clean);
+  background: var(--feedback-clean);
 }
 main.piece .pip.on::after {
   content: '';
@@ -326,7 +331,7 @@ main.piece .next-action {
   color: var(--ink);
 }
 main.piece .next-action:hover:not(:disabled) {
-  background: #2a382f;
+  background: var(--line);
 }
 main.piece .last-take {
   display: flex;
@@ -369,7 +374,7 @@ main.piece .score-head.scored .score-num {
   font-size: 32px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--lime);
+  color: var(--feedback-clean);
 }
 main.piece .score-why {
   margin: 2px 0 0;
@@ -400,7 +405,7 @@ main.piece .score-split {
 main.piece .lower {
   font-weight: 700;
   text-decoration: underline;
-  text-decoration-color: var(--lime);
+  text-decoration-color: var(--feedback-clean);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
@@ -418,7 +423,7 @@ main.piece .score-fill {
   bottom: 0;
   left: 0;
   border-radius: 6px;
-  background: var(--lime);
+  background: var(--feedback-clean);
 }
 main.piece .score-tick {
   position: absolute;
@@ -487,7 +492,7 @@ main.piece #piece-result .comfort-actions button {
   overflow-wrap: anywhere;
 }
 main.piece #piece-result .comfort-actions button:hover:not(:disabled) {
-  background: #2a382f;
+  background: var(--line);
 }
 main.piece #piece-result .comfort-actions button.primary {
   border-color: var(--lime);
@@ -495,7 +500,7 @@ main.piece #piece-result .comfort-actions button.primary {
   color: var(--on-fill);
 }
 main.piece #piece-result .comfort-actions button.primary:hover:not(:disabled) {
-  background: #d6e4b8;
+  background: color-mix(in srgb, var(--feedback-clean) 80%, white);
 }
 main.piece .comfort-actions kbd {
   padding: 1px 6px;
@@ -553,8 +558,8 @@ main.piece .star {
   flex: none;
   width: 12px;
   height: 12px;
-  /* An empty star: 3:1 or better on the page, the card and the current course row (#263528). */
-  background: #71826a;
+  /* An empty star: 3:1 or better on the page, the card and the current course row (var(--raised)). */
+  background: var(--outline);
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
 }
 main.piece .star.on {
@@ -570,11 +575,11 @@ main.piece .stars .seal circle {
   fill: var(--gold);
 }
 main.piece .stars .seal.due circle {
-  fill: #e1ad88;
+  fill: var(--feedback-missed);
 }
 main.piece .stars .seal path {
   fill: none;
-  stroke: #141b16;
+  stroke: var(--on-fill);
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -637,7 +642,7 @@ main.piece .take-stars .star {
   height: 28px;
 }
 main.piece .take-stars .star.on.later {
-  background: #71826a;
+  background: var(--outline);
 }
 main.piece:not(.calm) .take-stars.filling .star.on:not(.later) {
   animation: piece-star-in 320ms ease-out;

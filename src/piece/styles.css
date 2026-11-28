@@ -13,15 +13,15 @@
   flex-wrap: wrap;
   padding: 24px 0;
   font-size: 11px;
-  color: #95a68f;
+  color: var(--muted);
 }
 .trainer-status .needs-attention {
-  color: #d9ae88;
+  color: var(--amber);
 }
 .lesson-card {
-  border: 1px solid #3a493c;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: #19211c;
+  background: var(--surface);
   padding: 26px;
 }
 .practice-state {
@@ -30,19 +30,19 @@
   align-items: center;
   gap: 12px;
   padding: 13px 0;
-  border-top: 1px solid #334436;
+  border-top: 1px solid var(--line);
   font-size: 13px;
-  color: #d4e0c7;
+  color: var(--muted);
 }
 .lane-wrap {
-  border: 1px solid #354436;
+  border: 1px solid var(--line);
   border-radius: 9px;
   overflow: hidden;
 }
 #lane-help {
   font-size: 10px;
-  color: #91a48d;
-  background: #1b271e;
+  color: var(--muted);
+  background: var(--surface);
   padding: 9px 12px;
 }
 .phrase-preview {
@@ -54,14 +54,14 @@
 }
 .phrase-preview span {
   font-size: 11px;
-  color: #afbea3;
-  background: #253326;
+  color: var(--muted);
+  background: var(--raised);
   border-radius: 4px;
   padding: 5px 8px;
 }
 .phrase-preview small {
   font-size: 10px;
-  color: #9baa94;
+  color: var(--muted);
   align-self: center;
 }
 .trainer-actions,
@@ -78,7 +78,7 @@
 .coach {
   font-size: 15px;
   line-height: 1.65;
-  color: #c3d1b5;
+  color: var(--text);
   margin: 22px 0 2px;
 }
 .grade-metrics {
@@ -89,12 +89,12 @@
 }
 .grade-metrics span {
   padding: 9px 13px;
-  background: #263329;
+  background: var(--raised);
   border-radius: 6px;
   font-size: 13px;
 }
 .grade-metrics strong {
-  color: #e5eeda;
+  color: var(--text);
   margin-right: 6px;
 }
 .comfort-actions {
@@ -110,7 +110,7 @@
   gap: 10px;
   margin: 26px 0 0;
   padding-top: 20px;
-  border-top: 1px solid #344335;
+  border-top: 1px solid var(--line);
 }
 .review-actions {
   align-items: center;
@@ -129,16 +129,16 @@
 .trainer-secondary details {
   font-size: 13px;
   line-height: 1.65;
-  border-bottom: 1px solid #334035;
+  border-bottom: 1px solid var(--line);
   padding: 0 0 22px;
 }
 .trainer-secondary summary {
   font-size: 14px;
-  color: #d2dec6;
+  color: var(--text);
 }
 .trainer-secondary summary span {
   font-size: 11px;
-  color: #99ae90;
+  color: var(--muted);
   margin-left: 7px;
 }
 /* The menu's five groups hold sub-disclosures: flatten the inner card so it reads as a row inside its group. */
@@ -146,7 +146,7 @@ main.piece .drawer details details {
   margin: 6px 14px 0;
   padding: 0;
   border: 0;
-  border-top: 1px solid #334035;
+  border-top: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
 }
@@ -162,7 +162,7 @@ main.piece .drawer details details > :not(summary) {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: #aabd9f;
+  color: var(--muted);
   margin: 23px 0 9px;
 }
 .course-lesson {
@@ -179,26 +179,26 @@ main.piece .drawer details details > :not(summary) {
 }
 .course-lesson span:last-child {
   font-size: 11px;
-  color: #9aad90;
+  color: var(--muted);
   flex-shrink: 0;
 }
 .course-lesson[aria-current='true'] {
-  background: #263528;
-  border-left: 2px solid #c8d8a7;
+  background: var(--raised);
+  border-left: 2px solid var(--accent);
 }
 .course-tools button {
   font-size: 12px;
   padding: 9px 12px;
 }
 .tuner {
-  background: #202c23;
+  background: var(--surface);
   border-radius: 7px;
   padding: 14px;
 }
 .tuner > span {
   display: block;
   margin-bottom: 10px;
-  color: #c8d8a7;
+  color: var(--accent);
 }
 #string-tones {
   display: flex;
@@ -216,14 +216,14 @@ main.piece .drawer details details > :not(summary) {
 .trainer-secondary select,
 .offset-row input {
   padding: 8px;
-  background: #202a22;
-  border: 1px solid #576b4e;
+  background: var(--surface);
+  border: 1px solid var(--outline);
   border-radius: 5px;
-  color: #d8e4ce;
+  color: var(--text);
 }
 .calibration {
   margin-top: 25px;
-  border-top: 1px solid #364735;
+  border-top: 1px solid var(--line);
 }
 .calibration p {
   max-width: 690px;
@@ -245,11 +245,11 @@ main.piece .drawer details details > :not(summary) {
   display: flex;
   gap: 12px;
   justify-content: space-between;
-  border-bottom: 1px solid #303e32;
+  border-bottom: 1px solid var(--line);
   padding: 10px 0;
 }
 .journal-entry span:last-child {
-  color: #9eb193;
+  color: var(--muted);
   font-size: 11px;
 }
 @media (max-width: 700px) {
@@ -338,10 +338,10 @@ main.piece .drawer details details > :not(summary) {
 }
 .piece-controls select {
   padding: 9px;
-  background: #202a22;
-  border: 1px solid #576b4e;
+  background: var(--surface);
+  border: 1px solid var(--outline);
   border-radius: 6px;
-  color: #d8e4ce;
+  color: var(--text);
   font-size: 14px;
   min-width: 220px;
   max-width: 100%;
@@ -368,9 +368,9 @@ main.piece .drawer details details > :not(summary) {
   gap: 14px;
   margin: 18px 0;
   padding: 16px;
-  border: 1px solid #334436;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #1a241d;
+  background: var(--surface);
 }
 .voice-settings > label {
   display: flex;
@@ -403,14 +403,14 @@ main.piece .drawer details details > :not(summary) {
   flex-basis: 100%;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid #3a493c;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #141b17;
+  background: var(--bg);
 }
 .voice-check-flow p {
   margin: 0;
   font-size: 13px;
-  color: #d4e0c7;
+  color: var(--muted);
 }
 .voice-check-actions {
   display: flex;
@@ -430,7 +430,7 @@ main.piece .drawer details details > :not(summary) {
 .unit-why {
   font-size: 13px;
   line-height: 1.6;
-  color: #9fb096;
+  color: var(--muted);
   margin: -10px 0 16px;
   max-width: 720px;
 }
@@ -452,7 +452,7 @@ main.piece .drawer details details > :not(summary) {
 .unit-technique {
   font-size: 13px;
   line-height: 1.6;
-  color: #b6c4ab;
+  color: var(--muted);
   margin: 8px 0 0;
 }
 #unit-phrase {
@@ -470,7 +470,7 @@ main.piece .drawer details details > :not(summary) {
 }
 .chord-box figcaption {
   font-size: 11px;
-  color: #c8d8a7;
+  color: var(--accent);
 }
 .inline-check {
   display: flex;
@@ -480,7 +480,7 @@ main.piece .drawer details details > :not(summary) {
   font-size: 12px;
   letter-spacing: 0;
   text-transform: none;
-  color: #b6c4ab;
+  color: var(--muted);
 }
 .inline-check[hidden] {
   display: none;
@@ -495,20 +495,20 @@ main.piece .drawer details details > :not(summary) {
   font-size: 12px;
   padding: 5px 9px;
   border-radius: 5px;
-  background: #263329;
+  background: var(--raised);
 }
 .verdict.heard {
-  color: #c8d8a7;
+  color: var(--feedback-clean);
 }
 .verdict.wrong,
 .verdict.missed {
-  color: #efc19f;
-  background: #3a2e26;
+  color: var(--feedback-missed);
+  background: var(--raised);
 }
 .verdict.unclear,
 .verdict.unsure,
 .verdict.cannot {
-  color: #a9b3a6;
+  color: var(--muted);
 }
 .today-list {
   padding-left: 0;
@@ -528,8 +528,8 @@ main.piece .drawer details details > :not(summary) {
   padding: 11px 8px;
 }
 .today-step[aria-current='true'] {
-  background: #263528;
-  border-left: 2px solid #c8d8a7;
+  background: var(--raised);
+  border-left: 2px solid var(--accent);
 }
 /* Empty states read as quiet guidance, never as an error. */
 .today-empty,
@@ -540,7 +540,7 @@ main.piece .drawer details details > :not(summary) {
 }
 .map-empty {
   padding: 8px 10px;
-  border: 1px dashed #3d5440;
+  border: 1px dashed var(--line);
   border-radius: 8px;
 }
 .loop-note {
@@ -549,14 +549,14 @@ main.piece .drawer details details > :not(summary) {
 }
 /* Blocking problems: a high-contrast border and a square warning mark, distinct from the amber caution. */
 main.piece #piece-notice.error {
-  border: 2px solid #e58a76;
-  background: #2a1c18;
+  border: 2px solid var(--feedback-missed);
+  background: var(--surface);
 }
 main.piece #piece-notice.error .notice-dot {
   width: 13px;
   height: 13px;
   border-radius: 2px;
-  background: #e58a76;
+  background: var(--feedback-missed);
   transform: rotate(45deg);
 }
 .today-step span:last-child {
@@ -576,7 +576,7 @@ main.piece #piece-notice.error .notice-dot {
   background: transparent;
   border: 0;
   text-decoration: underline;
-  color: #94a58c;
+  color: var(--muted);
   font-size: 11px;
   padding: 4px 0;
 }
@@ -584,7 +584,7 @@ main.piece #piece-notice.error .notice-dot {
   font-size: 12px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #aabd9f;
+  color: var(--muted);
   margin: 20px 0 6px;
   font-weight: 500;
 }
@@ -596,7 +596,7 @@ main.piece #piece-notice.error .notice-dot {
 }
 .honesty {
   margin-top: 22px;
-  border-top: 1px solid #364735;
+  border-top: 1px solid var(--line);
 }
 .honesty p {
   max-width: 720px;
@@ -637,7 +637,7 @@ main.piece #piece-notice.error .notice-dot {
 #piece-file-report ul {
   margin: 6px 0;
   padding-left: 18px;
-  color: #e1c4a8;
+  color: var(--text);
 }
 @media (max-width: 700px) {
   .piece-controls {
@@ -683,7 +683,7 @@ main.piece #piece-notice.error .notice-dot {
   margin: 0 0 4px;
 }
 .take-wins li {
-  color: #d8e4c5;
+  color: var(--text);
   font-size: 14px;
   margin: 2px 0;
 }
@@ -692,7 +692,7 @@ main.piece #piece-notice.error .notice-dot {
 }
 .take-fix {
   margin: 4px 0;
-  color: #e7d6bd;
+  color: var(--text);
   font-size: 14px;
 }
 .timing-strip svg {
@@ -700,14 +700,14 @@ main.piece #piece-notice.error .notice-dot {
   width: 100%;
   max-width: 520px;
   height: auto;
-  background: #141b17;
+  background: var(--bg);
   border-radius: 6px;
 }
 .timing-strip .band {
-  fill: rgba(200, 216, 167, 0.1);
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .timing-strip .beat {
-  stroke: rgba(232, 240, 220, 0.35);
+  stroke: color-mix(in srgb, var(--text) 35%, transparent);
   stroke-width: 1;
 }
 .timing-strip .dot {
@@ -717,18 +717,18 @@ main.piece #piece-notice.error .notice-dot {
   opacity: 0;
 }
 .timing-strip .good {
-  fill: #c8d8a7;
+  fill: var(--feedback-clean);
 }
 .timing-strip .off {
-  fill: #e1ad88;
+  fill: var(--feedback-close);
 }
 .timing-strip .unsure {
   fill: none;
-  stroke: #9ea79b;
+  stroke: var(--muted);
 }
 .timing-strip .missed {
   fill: none;
-  stroke: #e1ad88;
+  stroke: var(--feedback-missed);
 }
 .strip-legend {
   display: flex;
@@ -737,12 +737,12 @@ main.piece #piece-notice.error .notice-dot {
   flex-wrap: wrap;
   max-width: 520px;
   font-size: 11px;
-  color: #9fb096;
+  color: var(--muted);
   margin: 3px 0 6px;
 }
 .comfort-ask {
   font-size: 13px;
-  color: #b6c4ab;
+  color: var(--muted);
   margin: 8px 0 4px;
 }
 .comfort-actions kbd {
@@ -787,10 +787,10 @@ main.piece #piece-notice.error .notice-dot {
 }
 .today-aim select {
   padding: 3px 4px;
-  background: #202a22;
-  border: 1px solid #576b4e;
+  background: var(--surface);
+  border: 1px solid var(--outline);
   border-radius: 4px;
-  color: #d8e4ce;
+  color: var(--text);
   font-size: 12px;
 }
 .today-meter {
@@ -799,14 +799,14 @@ main.piece #piece-notice.error .notice-dot {
   max-width: 100%;
   height: 6px;
   border-radius: 3px;
-  background: #2a3529;
+  background: var(--raised);
   overflow: hidden;
 }
 .today-meter i {
   display: block;
   height: 100%;
   width: 0;
-  background: #c8d8a7;
+  background: var(--accent);
   transition: width 0.3s;
 }
 .today-week {
@@ -825,10 +825,10 @@ main.piece #piece-notice.error .notice-dot {
   align-items: center;
   gap: 2px;
   width: 22px;
-  color: #92a38b;
+  color: var(--muted);
 }
 .week-day.played {
-  color: #c8d8a7;
+  color: var(--accent);
 }
 .week-bar {
   display: flex;
@@ -836,27 +836,27 @@ main.piece #piece-notice.error .notice-dot {
   width: 12px;
   height: 28px;
   border-radius: 2px;
-  background: #222c23;
+  background: var(--raised);
 }
 .week-bar i {
   display: block;
   width: 100%;
   border-radius: 2px;
-  background: #a9c08f;
+  background: var(--accent);
 }
 .today-step.done > span:first-child {
-  color: #9fb096;
+  color: var(--muted);
 }
 .today-step .tick {
-  color: #c8d8a7;
+  color: var(--accent);
 }
 .today-done {
   margin: 6px 0;
   padding: 9px 11px;
-  border-left: 2px solid #e1c48f;
-  background: #252e22;
+  border-left: 2px solid var(--feedback-close);
+  background: var(--raised);
   font-size: 13px;
-  color: #e7dcc3;
+  color: var(--text);
 }
 .today-done[hidden] {
   display: none;
@@ -872,7 +872,7 @@ main.piece #piece-notice.error .notice-dot {
 }
 .map-name {
   font-size: 11px;
-  color: #aabd9f;
+  color: var(--muted);
   margin-bottom: 3px;
   white-space: nowrap;
 }
@@ -886,7 +886,7 @@ main.piece #piece-notice.error .notice-dot {
   width: 18px;
   flex-shrink: 0;
   font-size: 9px;
-  color: #92a38b;
+  color: var(--muted);
 }
 .map-cell {
   display: inline-block;
@@ -898,42 +898,42 @@ main.piece #piece-notice.error .notice-dot {
   padding: 0;
   margin: 0;
   border-radius: 2px;
-  border: 1px solid #3a4a36;
-  background: #1c241d;
+  border: 1px solid var(--line);
+  background: var(--surface);
   cursor: pointer;
   vertical-align: middle;
 }
 .map-cell.none {
   border-style: dotted;
-  border-color: #2a3329;
+  border-color: var(--line);
   background: transparent;
   cursor: default;
 }
 .map-cell.begun {
-  background: #2f3d2c;
-  border-color: #6f8a5f;
+  background: var(--raised);
+  border-color: var(--outline);
 }
 .map-cell.low {
-  background: #5f7a52;
-  border-color: #5f7a52;
+  background: var(--outline);
+  border-color: var(--outline);
 }
 .map-cell.mid {
-  background: #a9c08f;
-  border-color: #a9c08f;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .map-cell.goal {
-  background: #e1c48f;
-  border-color: #e1c48f;
+  background: var(--feedback-close);
+  border-color: var(--feedback-close);
 }
 .map-cell.due {
-  box-shadow: 0 0 0 2px #e1ad88;
+  box-shadow: 0 0 0 2px var(--feedback-missed);
 }
 .map-cell[aria-current='true'] {
-  outline: 2px solid #e8f0dc;
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
 .map-cell:focus-visible {
-  outline: 2px solid #e8f0dc;
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
 .map-strip {
@@ -942,7 +942,7 @@ main.piece #piece-notice.error .notice-dot {
   align-items: flex-start;
   margin: 4px 0;
   font-size: 11px;
-  color: #aabd9f;
+  color: var(--muted);
 }
 .map-strip-name {
   width: 86px;
@@ -960,7 +960,7 @@ main.piece #piece-notice.error .notice-dot {
   gap: 6px 12px;
   margin: 10px 0 4px;
   font-size: 11px;
-  color: #9fb096;
+  color: var(--muted);
 }
 .map-legend span {
   display: inline-flex;
@@ -1004,10 +1004,10 @@ main.piece #piece-notice.error .notice-dot {
   gap: 6px 12px;
   margin: 8px 0;
   padding: 8px 10px;
-  border: 1px solid #3d5440;
+  border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 13px;
-  color: #d4e0c7;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .loop-bars {
@@ -1021,7 +1021,7 @@ main.piece #piece-notice.error .notice-dot {
   gap: 6px 12px;
   margin-top: 6px;
   padding: 8px 10px;
-  border: 1px solid #3d5440;
+  border: 1px solid var(--line);
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
@@ -1084,12 +1084,12 @@ main.piece #piece-select {
 .visit-card {
   margin: 8px 0 4px;
   padding: 12px 14px;
-  border: 1px solid #364735;
-  border-left: 2px solid #e1c48f;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--feedback-close);
   border-radius: 12px;
-  background: #19211c;
+  background: var(--surface);
   font-size: 13px;
-  color: #e8e9df;
+  color: var(--text);
 }
 .visit-aim {
   display: flex;
@@ -1112,10 +1112,10 @@ main.piece #piece-select {
   stroke-width: 4;
 }
 .visit-ring .track {
-  stroke: #3a493c;
+  stroke: var(--line);
 }
 .visit-ring .fill {
-  stroke: #c8d8a7;
+  stroke: var(--accent);
   stroke-linecap: round;
 }
 .visit-head {
@@ -1124,7 +1124,7 @@ main.piece #piece-select {
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #aabd9f;
+  color: var(--muted);
 }
 .visit-list {
   margin: 0;
@@ -1137,7 +1137,7 @@ main.piece #piece-select {
   align-items: center;
   gap: 2px 12px;
   padding: 7px 0;
-  border-bottom: 1px solid #2c3a2d;
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 .visit-list li:last-child {
@@ -1156,7 +1156,7 @@ main.piece #piece-select {
 .visit-next {
   margin: 10px 0 0;
   padding-top: 10px;
-  border-top: 1px solid #2c3a2d;
+  border-top: 1px solid var(--line);
 }
 .visit-card > p.muted {
   margin: 12px 0 0;

@@ -110,13 +110,13 @@ describe('one Clean Take page', () => {
     expect(html).not.toContain('/favicon.svg');
   });
 
-  it('describes the unified guitar and piano trainer in its page metadata', () => {
+  it('describes the unified guitar, piano and singing trainer in its page metadata', () => {
     const html = text('index.html');
-    expect(html).toContain('<title>Clean Take · Guitar and piano practice that listens</title>');
+    expect(html).toContain('<title>Clean Take · Guitar, piano, and singing practice that listens</title>');
     for (const tag of ['name="description"', 'property="og:title"', 'name="twitter:title"'])
       expect(html, tag).toContain(tag);
     expect(html.toLowerCase()).not.toContain('a guitar course that listens');
-    expect(html.toLowerCase()).toContain('guitar and piano');
+    expect(html.toLowerCase()).toContain('guitar, piano, and singing');
   });
 
   it('keeps the site bar out of the navigation landmark because it holds no links', () => {

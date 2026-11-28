@@ -110,12 +110,20 @@ describe('accessibility invariants', () => {
         expect(contrastRatio(VERDICT[verdict], background), `${verdict} on ${background}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('ships the raised muted colours and no lower-contrast leftover', () => {
+  it('ships the raised muted colours through the design tokens and no lower-contrast leftover', () => {
     expect(source('src/piece/view.ts')).not.toContain('#6f7d72');
     expect(source('src/styles.css')).not.toContain('#80927f');
-    expect(source('src/styles.css')).toContain('#94a693');
+    expect(source('src/styles.css')).toContain('--muted: #9a98a8');
     expect(source('src/piece/styles.css')).not.toContain('#7f8f78');
-    expect(source('src/piece/styles.css')).toContain('#92a38b');
+    expect(source('src/piece/styles.css')).toContain('var(--muted)');
+  });
+
+  it('keeps the legacy green-on-black palette out of the core stylesheets', () => {
+    for (const file of ['src/styles.css', 'src/piece/hud.css', 'src/piece/stage.css', 'src/piece/styles.css']) {
+      const css = source(file).toLowerCase();
+      for (const hex of ['#131715', '#19211c', '#212823', '#c8d8a7'])
+        expect(css, `${hex} in ${file}`).not.toContain(hex);
+    }
   });
 
   it('shows a focus ring on links, text areas and the add panel cards', () => {

@@ -139,8 +139,8 @@ main.piece .status-chip .dot {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #86d29a;
-  box-shadow: 0 0 0 3px rgba(134, 210, 154, 0.22);
+  background: var(--feedback-clean);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--feedback-clean) 22%, transparent);
 }
 main.piece .status-chip.warn {
   border-color: var(--amber);
@@ -285,11 +285,11 @@ main.piece .bpm-num {
   line-height: 60px;
   font-variant-numeric: tabular-nums;
   color: var(--lime);
-  text-shadow: 0 0 28px rgba(200, 216, 167, 0.3);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 main.piece .hud-tempo.free .bpm-num {
   color: var(--amber);
-  text-shadow: 0 0 28px rgba(225, 173, 136, 0.26);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--feedback-missed) 26%, transparent);
 }
 main.piece .bpm-side {
   display: grid;
@@ -474,7 +474,7 @@ main.piece #piece-phase {
   align-items: center;
   height: 24px;
   padding: 0 10px;
-  border: 1px solid rgba(200, 216, 167, 0.35);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 12px;
   background: var(--card);
   font-size: 13px;
@@ -551,7 +551,7 @@ main.piece .notice {
   align-items: center;
   gap: 10px;
   padding: 4px 6px 4px 12px;
-  border: 1px solid rgba(200, 216, 167, 0.35);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 14px;
   background: var(--card);
 }
@@ -626,11 +626,11 @@ main.piece #piece-start {
   background: var(--lime);
   color: var(--on-fill);
   box-shadow:
-    0 0 0 1px rgba(200, 216, 167, 0.55),
-    0 0 26px rgba(200, 216, 167, 0.28);
+    0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 26px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 main.piece #piece-start:hover:not(:disabled) {
-  background: #d6e4b8;
+  background: color-mix(in srgb, var(--accent) 80%, white);
 }
 main.piece #piece-stop {
   border: 2px solid var(--lime);
@@ -770,7 +770,7 @@ main.piece .drawer[open] {
   display: flex;
 }
 main.piece .drawer::backdrop {
-  background: rgba(4, 7, 5, 0.68);
+  background: rgba(0, 0, 0, 0.64);
 }
 main.piece .drawer-inner {
   display: flex;
