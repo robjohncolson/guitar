@@ -123,7 +123,6 @@ import {
 } from './game';
 import { audioNotice, notice as noticeFor, type Notice, type NoticeDetail, type NoticeSource } from './notice';
 import { keyAllowed, laneHeight, overlayOpen, statusChip, stepFinished, todayChip } from './stage';
-import { saveTracked } from '../account/changes';
 import {
   backupFilename,
   backupText,
@@ -571,7 +570,8 @@ function persist(): void {
     return;
   }
   try {
-    saveTracked(pieceProgressKey, JSON.stringify(progress));
+    // Saved directly: sync is switched off, so no sync bookkeeping is written on a take.
+    localStorage.setItem(pieceProgressKey, JSON.stringify(progress));
     el('piece-storage').textContent = 'Progress stays in this browser. Audio is never saved automatically.';
   } catch {
     el('piece-storage').textContent = 'Storage is unavailable: progress will last only for this page.';

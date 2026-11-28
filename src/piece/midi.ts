@@ -1,4 +1,5 @@
-/** Minimal Standard MIDI File reader: an independent cross-check for transcriptions, not a score source. */
+/** Minimal Standard MIDI File reader: an independent cross-check for transcriptions, not a score source.
+ *  Only `tests/piece-notation.test.ts` imports it; the page itself never ships this module. */
 export interface MidiNote {
   track: number;
   channel: number;

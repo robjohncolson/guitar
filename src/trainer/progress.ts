@@ -1,6 +1,7 @@
 import { lessonById, lessons, type Lesson } from './curriculum';
 import type { Grade } from './grader';
 import { saveTracked } from '../account/changes';
+import { bounded, REVIEW_DAYS } from '../storage/bounds';
 import { loadVersioned, type Loaded, type StorageLike } from '../storage/migrate';
 export const progressKey = 'guitar.trainer.v1';
 export interface Skill {
@@ -33,8 +34,6 @@ export interface Progress {
   calibrationKey: string;
   auto: boolean;
 }
-const bounded = (n: unknown, min: number, max: number, fallback: number) =>
-  typeof n === 'number' && Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 export const initialSkill = (lesson: Lesson): Skill => ({
   bpm: lesson.startBpm,
   best: 0,
@@ -49,7 +48,6 @@ export const initialSkill = (lesson: Lesson): Skill => ({
 });
 /** Review spacing after a mastered lesson is played again cleanly; capped at the longest rung. */
 const DAY = 86400000;
-const REVIEW_DAYS = [1, 2, 4, 8, 16, 32];
 export function parseProgress(raw: string | null): Progress {
   const result: Progress = {
     version: 1,

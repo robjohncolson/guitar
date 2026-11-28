@@ -1,3 +1,4 @@
+import { bounded, REVIEW_DAYS } from '../storage/bounds';
 import { defaultStore, loadVersioned, type Loaded, type StorageLike } from '../storage/migrate';
 import { parseProgress, progressKey as trainerProgressKey } from '../trainer/progress';
 import { importTrainerProgress } from './foundations-migrate';
@@ -76,7 +77,6 @@ export interface TakeBest {
   date: number;
 }
 export const DAY = 86400000;
-const REVIEW_DAYS = [1, 2, 4, 8, 16, 32];
 export const LOG_DAYS = 120;
 /** Every course key a piece's progress can live under (piano, guitar course, guitar piece). */
 const courseKeys = (piece: string) => [piece, `${piece}#guitar`, `${piece}#guitar-piece`];
@@ -98,8 +98,6 @@ export function clearPieceProgress(progress: PieceProgress, piece: string): void
   }
   progress.history = progress.history.filter((h) => h.piece !== piece);
 }
-const bounded = (n: unknown, min: number, max: number, fallback: number) =>
-  typeof n === 'number' && Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 export const initialUnit = (): UnitProgress => ({
   rung: 0,
   clean: 0,

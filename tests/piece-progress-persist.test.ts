@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import type { Unit } from '../src/piece/curriculum';
 import type { WeakSpot } from '../src/piece/spot';
 import { FOUNDATIONS_ID } from '../src/piece/foundations';
@@ -38,6 +39,19 @@ const tampered = (over: Record<string, unknown>) =>
   parsePieceProgress(save({ [id]: { ...initialUnit(), ...over } })).units[id];
 const take = (p: UnitProgress, score: number, comfortable = true) =>
   advanceUnit(unit, p, { trusted: true, score }, comfortable, now, true);
+
+// Sync is switched off for good: saving a take writes only the Pieces record, never guitar.sync.v1 bookkeeping.
+it('saves piece progress directly instead of through the sync tracker', () => {
+  const source = readFileSync(new URL('../src/piece/main.ts', import.meta.url), 'utf8');
+  expect(source).not.toMatch(/from '\.\.\/account\/changes'/);
+  const start = source.indexOf('function persist(): void');
+  expect(start, 'persist() is in main.ts').toBeGreaterThan(-1);
+  const end = source.indexOf('\n}\n', start);
+  expect(end, 'persist() ends').toBeGreaterThan(start);
+  const block = source.slice(start, end);
+  expect(block).toContain('localStorage.setItem(pieceProgressKey');
+  expect(block).not.toMatch(/saveTracked|markChanged|guitar\.sync\.v1/);
+});
 
 it('keeps the clean and hard counts through a save and a reload', () => {
   const units = {
