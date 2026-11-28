@@ -1929,11 +1929,6 @@ el<HTMLSelectElement>('piece-select').onchange = () => {
   progress.selected.unit = '';
   loadPack(el<HTMLSelectElement>('piece-select').value);
 };
-el('piece-foundations').onclick = () => {
-  if (active() || isFoundations()) return;
-  progress.selected.unit = '';
-  loadPack(FOUNDATIONS_ID);
-};
 el('piece-guided').onclick = () => {
   if (active() || pending) return;
   const p = get(unit.id);
@@ -1947,7 +1942,6 @@ const pressCourse = () => {
   const locked = isFoundations();
   el('inst-piano').hidden = locked;
   el('inst-accompany').hidden = locked;
-  el('piece-foundations').hidden = locked;
   el('inst-piano').setAttribute('aria-pressed', String(instrument === 'piano'));
   el('inst-guitar').setAttribute('aria-pressed', String(pieceCourse()));
   el('inst-accompany').setAttribute('aria-pressed', String(instrument === 'guitar' && !pieceCourse()));
@@ -2270,6 +2264,13 @@ const drawerOpeners = ['piece-menu', 'piece-today-chip', 'piece-status-chip'] as
 function setDrawerExpanded(open: boolean, from?: HTMLElement): void {
   for (const id of drawerOpeners) el(id).setAttribute('aria-expanded', String(open && el(id) === from));
 }
+/** Opens a section and every disclosure above it, so a nested panel is never opened out of sight. */
+function openSection(id: string): void {
+  const target = el(id);
+  for (let node: HTMLElement | null = target; node && node !== drawer; node = node.parentElement)
+    if (node instanceof HTMLDetailsElement) node.open = true;
+  target.querySelector('summary')?.focus();
+}
 function openDrawer(section: string | undefined, from: HTMLElement): void {
   if (active() || drawer.open) return;
   closeFree(false);
@@ -2281,10 +2282,7 @@ function openDrawer(section: string | undefined, from: HTMLElement): void {
   keyInput.releaseAll();
   drawer.showModal();
   setDrawerExpanded(true, from);
-  if (section) {
-    el<HTMLDetailsElement>(section).open = true;
-    el(section).querySelector('summary')?.focus();
-  }
+  if (section) openSection(section);
 }
 /** True while the element takes up room on the page (not display:none, itself or through a parent). */
 const rendered = (e: Element) => e.getClientRects().length > 0;
@@ -2927,7 +2925,6 @@ function paint(): void {
       'inst-guitar',
       'inst-accompany',
       'piece-goal',
-      'piece-foundations',
       'input-mic',
       'input-keys',
       'piece-wait',

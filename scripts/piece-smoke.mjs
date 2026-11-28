@@ -436,23 +436,10 @@ try {
   assert.equal(plucks.filter((n) => n.verdict === 'wrong').length, 0);
   await browser.screenshot('smoke-artifacts/piece-guitar.png');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  // The panels live in the menu dialog: open it, open every section, and check nothing in it scrolls sideways.
+  // The panels live in the menu dialog: open every section (top-level and nested), then check nothing scrolls sideways.
   await evaluate("document.getElementById('piece-menu').click()");
   assert.equal(await evaluate("document.getElementById('piece-drawer').open"), true, 'Menu did not open');
-  for (const panel of [
-    'piece-today',
-    'piece-map',
-    'piece-course',
-    'piece-setup',
-    'piece-settings',
-    'piece-about',
-    'piece-add',
-    'piece-last',
-    'piece-journal',
-    'piece-backup',
-    'piece-keys',
-  ])
-    await evaluate(`document.getElementById('${panel}').open = true`);
+  await evaluate("[...document.querySelectorAll('#piece-drawer details')].forEach((d) => (d.open = true))");
   await pause(300);
   assert.equal(
     await evaluate("[...document.querySelectorAll('#piece-drawer details')].every(d => d.open)"),

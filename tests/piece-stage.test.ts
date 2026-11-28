@@ -5,6 +5,35 @@ import { contrastRatio, pieceMarkup, VERDICT } from '../src/piece/view';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
+/** The drawer's details sections with their enclosing sections, outermost first. */
+function drawerSections(markup: string): Map<string, string[]> {
+  const body = markup.slice(markup.indexOf('<div class="drawer-body trainer-secondary">')),
+    stack: string[] = [],
+    parents = new Map<string, string[]>();
+  for (const tag of body.match(/<details\b[^>]*>|<\/details>/g) ?? []) {
+    if (tag === '</details>') stack.pop();
+    else {
+      const id = tag.match(/id="([^"]+)"/)?.[1] ?? '';
+      parents.set(id, [...stack]);
+      stack.push(id);
+    }
+  }
+  return parents;
+}
+
+/** One details element's own markup, nested sections included. */
+function drawerBlock(markup: string, id: string): string {
+  const start = markup.indexOf(`<details id="${id}"`),
+    re = /<details\b[^>]*>|<\/details>/g;
+  let depth = 0;
+  re.lastIndex = start;
+  for (let m = re.exec(markup); m; m = re.exec(markup)) {
+    depth += m[0] === '</details>' ? -1 : 1;
+    if (depth === 0) return markup.slice(start, m.index + m[0].length);
+  }
+  return '';
+}
+
 describe('status chip', () => {
   it.each([
     [{ keys: true, midi: true, tooLoud: false, calibrated: false }, 'Keys · MIDI', 'Keys', false],
@@ -137,6 +166,51 @@ describe('streamlined stage and top bar', () => {
     expect(css).toMatch(/@media \(max-width: 700px\)[\s\S]*?main\.piece \.act-keys\s*\{[^}]*display:\s*none/);
     expect(css).toMatch(/@media \(hover: none\)[\s\S]*?main\.piece \.act-keys\s*\{[^}]*display:\s*none/);
     expect(css).toMatch(/@media \(max-width: 700px\)[\s\S]*?main\.piece > \.app-nav\s*\{[^}]*display:\s*none/);
+  });
+});
+
+describe('five-group menu drawer', () => {
+  const page = pieceMarkup(),
+    sections = drawerSections(page),
+    top = [...sections].filter(([, parents]) => parents.length === 0).map(([id]) => id);
+
+  it('keeps five focused top-level groups', () => {
+    expect(top).toEqual(['piece-today', 'piece-course', 'piece-setup', 'piece-settings', 'piece-add']);
+  });
+
+  it('folds the practice log, the finish summary and last take into Today, and Reset into Backup', () => {
+    expect(page).not.toContain('id="piece-journal"');
+    const today = drawerBlock(page, 'piece-today');
+    expect(today).toContain('id="piece-session-history"');
+    expect(today).toContain('id="piece-journal-list"');
+    expect(today).toContain('id="piece-finish"');
+    expect(today).toContain('id="piece-session"');
+    expect(today).toContain('id="piece-last"');
+    expect(drawerBlock(page, 'piece-backup')).toContain('id="piece-reset"');
+    expect(sections.get('piece-session-history')).toEqual(['piece-today']);
+  });
+
+  it('nests map, practice tools, about, shortcuts and backup under their group', () => {
+    const course = drawerBlock(page, 'piece-course');
+    expect(course).toContain('id="piece-map"');
+    expect(course).toContain('id="piece-practice-tools"');
+    expect(drawerBlock(page, 'piece-setup')).toContain('id="piece-about"');
+    expect(drawerBlock(page, 'piece-settings')).toContain('id="piece-keys"');
+    expect(drawerBlock(page, 'piece-add')).toContain('id="piece-backup"');
+    expect(drawerBlock(page, 'piece-add')).toContain('id="piece-add-body"');
+  });
+
+  it('drops the redundant Foundations button since the picker already lists the course', () => {
+    expect(page).not.toContain('id="piece-foundations"');
+    expect(source('src/piece/main.ts')).not.toContain("el('piece-foundations')");
+    expect(source('src/piece/main.ts')).toContain('(13 lessons)');
+  });
+
+  it('opens a nested section’s ancestors so review and finish never open out of sight', () => {
+    expect(source('src/piece/main.ts')).toMatch(
+      /function openSection\(id: string\): void \{[\s\S]*?node instanceof HTMLDetailsElement[\s\S]*?\.open = true/,
+    );
+    expect(source('src/piece/main.ts')).toContain('if (section) openSection(section);');
   });
 });
 
