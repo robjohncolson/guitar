@@ -1,3 +1,22 @@
+# Reviewer notes (Dev, 2026-11-28) — read first; they override the plan where they differ
+
+Open each file and use its real names before editing. The plan was written from a zip of the repo at 11ef95c.
+
+## Steps (implement exactly one when asked; the plan's Tasks map to these)
+1. Task 1 plus its tests from Task 4: `choirSongOptionsHtml` in `choral-view.ts`, the `#choir-song` select in `view.ts` inside `#piece-choir`, painting and onchange wiring in `main.ts`, and `'choir-song'` added to the disabled-while-running list. Add the unit tests in `tests/piece-choral-ui.test.ts`. The Choir tab must still open on the first piece that has an open part.
+2. Task 2: desktop layout only, in the desktop media query of `src/piece/stage.css`. Mobile stays as it is. Update `tests/piece-stage.test.ts` only where a real assertion about the changed values needs it, and keep the intent of the existing assertions.
+3. Task 3: the lane-hint copy. Choir (and Singing, where notes are lavender) must not say "green target notes". Piano and guitar copy stays as is. Fix tests and add one honest-text assertion.
+4. Final verify only: run `npm run format`, then `npm run verify`, fix what fails without weakening tests, and stop.
+
+## Guardrails (firm)
+- No mic autostart: switching the song must only load the pack, never start a take, call `audio.start`, or open the microphone.
+- Do not change `src/piece/listen.ts`, `src/trainer/grader.ts`, thresholds, or LENIENCY. No new dependencies; `package.json` and the lock file stay untouched.
+- Choral copy stays gains-only with no lyrics. Use existing theme tokens only (see `tests/theme-contrast.test.ts`).
+- The picker must offer all 10 `CHOIR_PACKS`. The `#piece-select` Piano/Guitar picker must keep excluding choral packs.
+- Do not `git commit` or `git push`; the reviewer does.
+
+---
+
 # PLAN.md — Tighten Choir Layout & Make All Choir Songs Directly Selectable
 
 **Target repo:** `robjohncolson/guitar` (local working copy)
