@@ -1447,17 +1447,29 @@ main.piece:not(.calm) .drawer[open] {
     border-width: 1px;
     border-radius: 16px;
   }
+  /* The gain and range lines sit left of the song, octave and Hear controls, so the Choir takes one row less. */
   main.piece .choir {
     grid-area: choir;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: var(--sp-2);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'gain controls' 'range controls' 'parts parts' 'note note';
+    align-items: center;
+    gap: var(--sp-1) var(--sp-3);
     padding: var(--sp-2) 0 0;
   }
-  main.piece .choir-parts,
-  main.piece .choir-controls,
+  main.piece .choir-gain {
+    grid-area: gain;
+  }
+  main.piece .choir-range {
+    grid-area: range;
+  }
+  main.piece .choir-parts {
+    grid-area: parts;
+  }
+  main.piece .choir-controls {
+    grid-area: controls;
+  }
   main.piece .choir-note {
-    grid-column: 1 / -1;
+    grid-area: note;
   }
   main.piece .choir-parts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
