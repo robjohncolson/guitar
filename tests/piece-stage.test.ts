@@ -525,3 +525,18 @@ describe('timing leniency', () => {
     setLeniency('relaxed');
   });
 });
+
+describe('the desktop lane floor', () => {
+  const view = { phone: false, vh: 800, laneTop: 370, below: 160, card: false, notice: false };
+  it('keeps the usual 300 minimum unless a stage asks for a lower floor', () => {
+    expect(laneHeight(view)).toBe(300);
+    expect(laneHeight({ ...view, floor: 220 })).toBe(262);
+  });
+  it('lets the Choir shorten the lane to fit Start, but never under its floor', () => {
+    expect(laneHeight({ ...view, floor: 220, below: 400 })).toBe(220);
+    expect(laneHeight({ ...view, floor: 220, vh: 1400, laneTop: 100, below: 100 })).toBe(440);
+  });
+  it('ignores the floor on a phone', () => {
+    expect(laneHeight({ ...view, phone: true, floor: 100 })).toBe(laneHeight({ ...view, phone: true }));
+  });
+});

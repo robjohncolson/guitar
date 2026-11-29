@@ -40,7 +40,7 @@ const DESKTOP_CHROME = 360;
 /**
  * The lane's height. Phones: clamp(180, 100dvh − 500, 300), and no taller than the room above the sticky block; after a
  * take, while its card is open, 160. Desktop: min(440, 100vh − 360), no taller than the room above Start, never under
- * 300 (250 while a result card or NOTICE shows). laneTop: the lane's top on the page (it includes STAGE_INST_BAR, the
+ * 300 (250 while a result card or NOTICE shows; floor, when given, replaces that minimum). laneTop: the lane's top on the page (it includes STAGE_INST_BAR, the
  * top bar and the HUD), so the bar is budgeted once; below: on phones the sticky block's height, on desktop the
  * distance from the lane's bottom to the bottom of Start (or the answer buttons). running: on a phone, while
  * something plays the HUD folds away and the lane takes all the room there is.
@@ -53,6 +53,8 @@ export function laneHeight(v: {
   card: boolean;
   notice: boolean;
   running?: boolean;
+  /** Desktop only: a lower minimum than 300 (250), for a stage that stacks more controls under the lane, e.g. the Choir. */
+  floor?: number;
 }): number {
   const fit = Math.floor(v.vh - v.laneTop - v.below - 8);
   if (v.phone) {
@@ -60,7 +62,7 @@ export function laneHeight(v: {
     if (v.card) return 160;
     return Math.max(180, Math.min(300, v.vh - PHONE_CHROME, fit));
   }
-  return Math.max(v.card || v.notice ? 250 : 300, Math.min(440, v.vh - DESKTOP_CHROME, fit));
+  return Math.max(v.floor ?? (v.card || v.notice ? 250 : 300), Math.min(440, v.vh - DESKTOP_CHROME, fit));
 }
 
 /** "Next in today's plan" shows on stage once the step is finished: certified at its top, learned, or just placed. */

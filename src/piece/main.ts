@@ -3360,6 +3360,8 @@ function layoutLane(): void {
     card: (card || (!small && choice !== undefined)) && (!small || !reveal),
     notice: !el('piece-notice').hidden,
     running: small && active(),
+    // The Choir stacks its parts and controls under the lane, so on a desktop the lane may go shorter to keep Sing part in view.
+    floor: isChoir() ? 220 : undefined,
   });
   if (h !== laneSet) {
     laneSet = h;
