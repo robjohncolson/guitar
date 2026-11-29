@@ -26,7 +26,8 @@ import {
   partTitle,
   suggestNextPart,
 } from '../src/piece/choral-view';
-import type { ChoralShifts } from '../src/piece/choral-progress';
+import { recordPartSung, sungVoices, type ChoralShifts } from '../src/piece/choral-progress';
+import { parsePieceProgress } from '../src/piece/progress';
 
 const score = compile(frereJacques).score!,
   parts = choralParts(score),
@@ -155,6 +156,30 @@ describe('the part list and the range gained', () => {
     expect(lowOffer?.octaveShift).toBe(-12);
   });
 
+  it('offers the next part up once a part is actually sung', () => {
+    const now = Date.UTC(2026, 10, 28, 18),
+      voices = parts.map((part) => part.voice);
+    let progress = parsePieceProgress(null);
+    const sing = (voice: string) => {
+      progress = recordPartSung(progress, {
+        piece: 'frere-jacques',
+        voice,
+        now,
+        result: { trusted: true, score: 0.9 },
+        comfortable: true,
+      }).progress;
+    };
+    sing('p1');
+    expect(sungVoices(progress, 'frere-jacques', voices)).toEqual(['p1']);
+    expect(suggestNextPart(parts, sungVoices(progress, 'frere-jacques', voices), tenor)).toMatchObject({
+      voice: 'p2',
+      octaveShift: 0,
+    });
+    sing('p2');
+    expect(sungVoices(progress, 'frere-jacques', voices)).toEqual(['p1', 'p2']);
+    expect(suggestNextPart(parts, sungVoices(progress, 'frere-jacques', voices), tenor)?.voice).toBe('p3');
+  });
+
   it('paints one row per part, lowest first, marking the sung ones and the next part', () => {
     const html = choirPartsHtml(view({ sung: ['p1'], selected: 'p2', suggested: 'p2' }));
     expect(html.match(/data-part=/g)).toHaveLength(4);
@@ -260,6 +285,12 @@ describe('the Choir is wired to the existing Singing take flow', () => {
     );
     expect(block("el('piece-start').onclick", "el('piece-place').onclick")).toContain("start('practice')");
     expect(source.match(/audio\.startRangeCheck\(/g) ?? []).toHaveLength(1);
+  });
+
+  it('shows the range gained across every registered choral pack as one line', () => {
+    expect(block('const choirRangeSets', 'const toleranceKey')).toContain('choirEntries(packs())');
+    expect(block('const choirRangeSets', 'const toleranceKey')).toContain('totalPartsSung(progress, choirRangeSets())');
+    expect(block('function paintChoir', 'function hearStack')).toContain("text('choir-range'");
   });
 
   it('reaches the choir through Singing’s own course list', () => {

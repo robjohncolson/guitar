@@ -137,6 +137,7 @@ export function pieceMarkup(): string {
       <div id="voice-lane-bar" class="voice-lane-bar" hidden><p id="voice-cue" class="voice-cue" hidden></p><div id="syllable-toggle" class="syllable-toggle" role="group" aria-label="Sing the notes as"><button id="syl-la" type="button" aria-pressed="true">la</button><button id="syl-solfege" type="button" aria-pressed="false">Solfege</button><button id="syl-notes" type="button" aria-pressed="false">Notes</button><button id="syl-lyrics" type="button" aria-pressed="false" hidden>Lyrics</button></div></div>
       <section id="piece-choir" class="choir" aria-labelledby="choir-gain" hidden>
         <p id="choir-gain" class="choir-gain"></p>
+        <p id="choir-range" class="choir-range muted"></p>
         <div id="choir-parts" class="choir-parts" role="group" aria-label="Choral parts"></div>
         <div class="choir-controls">
           <label>Part octave <select id="choir-shift"></select></label>

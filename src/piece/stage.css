@@ -604,6 +604,11 @@ main.piece .choir-gain {
   font-weight: 600;
   color: var(--accent-singing);
 }
+main.piece .choir-range {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
 main.piece .choir-parts {
   display: grid;
   gap: 4px;

@@ -21,7 +21,9 @@ import {
   recordPartSung,
   savedShift,
   sungVoices,
+  totalPartsSung,
   withChoralShift,
+  yourRangeText,
   type ChoralShifts,
 } from './choral-progress';
 import { choralStackPlan } from './choral-playback';
@@ -695,6 +697,14 @@ const choirGainText = () => {
   const parts = choirPartsNow();
   return partsSungText(choirSung().length, parts.length);
 };
+/**
+ * Every registered choral pack as progress sets, so the range line counts the whole Choir rather than the open pack.
+ * The packs come from the page's own list; a registered pack that is missing or not choral is simply left out.
+ */
+const choirRangeSets = () =>
+  choirEntries(packs()).map((entry) => ({ piece: entry.id, parts: choralParts(entry.score) }));
+/** The range gained across every registered piece, as one calm line; empty until a part has been sung. */
+const choirRangeLine = () => yourRangeText(totalPartsSung(progress, choirRangeSets()));
 /** The take one part asks for, at the octave shift saved for it. */
 function choirExerciseFor(u: Unit) {
   const voice = choralVoiceOf(u.id);
@@ -1296,6 +1306,7 @@ function paintChoir(): void {
     at = ordered.findIndex((part) => part.voice === view.selected),
     selected = ordered[at >= 0 ? at : 0];
   el('choir-gain').textContent = choirGainText();
+  text('choir-range', choirRangeLine());
   el('choir-parts').innerHTML = choirPartsHtml(view);
   if (!selected) {
     el('choir-shift').innerHTML = '';

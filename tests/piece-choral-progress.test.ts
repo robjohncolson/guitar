@@ -14,8 +14,10 @@ import {
   sungRange,
   sungShifts,
   sungVoices,
+  totalPartsSung,
   withChoralShift,
   withShift,
+  yourRangeText,
 } from '../src/piece/choral-progress';
 import {
   clearPieceProgress,
@@ -268,6 +270,70 @@ describe('the range gained comes from sung parts only', () => {
     ];
     expect(sungRange(progress, sets)).toEqual({ lowMidi: 43, highMidi: 60 });
     expect(sungRange(progress, [{ piece: 'one', parts: parts() }])).toEqual({ lowMidi: 43, highMidi: 48 });
+  });
+});
+
+describe('the range gained across the whole Choir', () => {
+  const choir = () => [{ piece: 'choir', parts: parts() }];
+  const line = (progress: PieceProgress, sets = choir()) => yourRangeText(totalPartsSung(progress, sets));
+
+  it('shows one calm line with the range, the parts sung and the pieces, gains only', () => {
+    expect(totalPartsSung(blank(), choir())).toBeUndefined();
+    expect(line(blank())).toBe('');
+
+    let progress = sing(blank(), 'bas').progress;
+    expect(totalPartsSung(progress, choir())).toEqual({
+      lowMidi: 43,
+      highMidi: 48,
+      sung: 1,
+      total: 4,
+      pieces: 1,
+    });
+    expect(line(progress)).toBe('Your range so far: G2 to C3 · 1 of 4 parts sung across 1 piece');
+
+    progress = sing(progress, 'sop').progress;
+    expect(line(progress)).toBe('Your range so far: G2 to C5 · 2 of 4 parts sung across 1 piece');
+    expect(line(progress)).not.toMatch(/left|remain|missed|missing|lost|behind|yet to/i);
+  });
+
+  it('counts a part once however many octave variants were sung', () => {
+    let progress = sing(blank(), 'bas').progress;
+    progress = sing(progress, 'bas', 0.9, true, true, 'choir', 12).progress;
+    expect(totalPartsSung(progress, choir())).toMatchObject({ sung: 1, total: 4 });
+    expect(line(progress)).toBe('Your range so far: G2 to C4 · 1 of 4 parts sung across 1 piece');
+  });
+
+  it('grows only: adding parts never lowers the low note, raises the high note or loses a count', () => {
+    let progress = blank(),
+      previous = totalPartsSung(progress, choir());
+    for (const voice of ['bas', 'ten', 'alt', 'sop']) {
+      progress = sing(progress, voice).progress;
+      const gain = totalPartsSung(progress, choir())!;
+      if (previous) {
+        expect(gain.lowMidi).toBeLessThanOrEqual(previous.lowMidi);
+        expect(gain.highMidi).toBeGreaterThanOrEqual(previous.highMidi);
+        expect(gain.sung).toBeGreaterThanOrEqual(previous.sung);
+      }
+      previous = gain;
+    }
+    expect(previous).toEqual({ lowMidi: 43, highMidi: 72, sung: 4, total: 4, pieces: 1 });
+  });
+
+  it('adds the parts of every registered piece into one line', () => {
+    let progress = sing(blank(), 'bas', 0.9, true, true, 'one').progress;
+    progress = sing(progress, 'ten', 0.9, true, true, 'two').progress;
+    const sets = [
+      { piece: 'one', parts: parts() },
+      { piece: 'two', parts: parts() },
+    ];
+    expect(totalPartsSung(progress, sets)).toEqual({
+      lowMidi: 43,
+      highMidi: 60,
+      sung: 2,
+      total: 8,
+      pieces: 2,
+    });
+    expect(line(progress, sets)).toBe('Your range so far: G2 to C4 · 2 of 8 parts sung across 2 pieces');
   });
 });
 

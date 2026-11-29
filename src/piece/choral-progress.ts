@@ -1,5 +1,6 @@
 import { CLEAN, dayOf, initialUnit, progressId, type PieceProgress, type UnitProgress } from './progress';
 import { OCTAVE_SHIFTS, type ChoralPart, type OctaveShift } from './choral';
+import { noteName } from './score';
 
 /**
  * Choral progress: a sung part is an ordinary unit record in `piece.trainer.v1`, and a part's octave shift is an
@@ -210,4 +211,39 @@ export function sungRange(progress: PieceProgress, sets: readonly ChoralPartSet[
         highMidi = highMidi === undefined ? high : Math.max(highMidi, high);
       }
   return lowMidi === undefined || highMidi === undefined ? undefined : { lowMidi, highMidi };
+}
+
+export interface ChoralRangeGain extends SungRange {
+  /** Parts sung, one per declared part: a part sung at two octaves still counts once. */
+  sung: number;
+  /** Every declared part across the registered pieces. */
+  total: number;
+  /** The registered pieces those parts belong to. */
+  pieces: number;
+}
+
+/**
+ * The whole Choir's gain: the range actually sung across every registered piece, plus how many parts that is out of
+ * how many the pieces declare. Undefined until a part has been sung, when there is no range to show. A part counts
+ * once however many octave variants were sung, and the range follows `sungRange`, so the readout only grows.
+ */
+export function totalPartsSung(progress: PieceProgress, sets: readonly ChoralPartSet[]): ChoralRangeGain | undefined {
+  const range = sungRange(progress, sets);
+  if (!range) return undefined;
+  let sung = 0,
+    total = 0;
+  for (const set of sets) {
+    total += set.parts.length;
+    sung += set.parts.filter((part) => partSung(progress, set.piece, part.voice)).length;
+  }
+  return { ...range, sung, total, pieces: sets.length };
+}
+
+/**
+ * One calm, factual line for the whole range gained, e.g. "Your range so far: G2 to D5 · 7 of 31 parts sung across
+ * 10 pieces". Gains only: nothing is left, remaining or missed. Empty while no part has been sung.
+ */
+export function yourRangeText(gain: ChoralRangeGain | undefined): string {
+  if (!gain) return '';
+  return `Your range so far: ${noteName(gain.lowMidi)} to ${noteName(gain.highMidi)} · ${partsSungText(gain.sung, gain.total)} across ${gain.pieces} piece${gain.pieces === 1 ? '' : 's'}`;
 }

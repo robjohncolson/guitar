@@ -9,6 +9,7 @@ import { arrange, guitarExerciseFor, guitarUnits, patternText } from '../src/pie
 import { arrangePiece, checkedText, guitarPieceUnits, pieceExercise } from '../src/piece/solo';
 import type { Exercise, XEvent } from '../src/piece/exercise';
 import { choralUnits, choirPartsHtml } from '../src/piece/choral-view';
+import { yourRangeText } from '../src/piece/choral-progress';
 import { choralParts } from '../src/piece/choral';
 import { longPiece } from './helpers/long-piece';
 
@@ -242,8 +243,10 @@ it("changes only names: every drill's id and notes are as HEAD (46e6bc8) made th
 it('describes the Choir as parts sung, with no lyrics and no deficit framing', () => {
   const score = compile(frereJacques).score!,
     parts = choralParts(score),
+    rangeLine = yourRangeText({ lowMidi: 43, highMidi: 74, sung: 7, total: 31, pieces: 10 }),
     copy = [
       ...choralUnits(score).flatMap((u) => [u.title, u.goal, u.why]),
+      rangeLine,
       choirPartsHtml({
         parts,
         sung: ['p1'],
@@ -255,8 +258,10 @@ it('describes the Choir as parts sung, with no lyrics and no deficit framing', (
         key: score.key,
       }),
     ].join(' ');
+  // The range line states what was sung, not what is left: the example the Choir shows.
+  expect(rangeLine).toBe('Your range so far: G2 to D5 · 7 of 31 parts sung across 10 pieces');
   // Gains only: a part is sung or open; nothing is lost, missed, failing or chained to a day.
-  expect(copy).not.toMatch(/streak|chain|lost|los[ei]|failing|failed|behind|missed|missing|remain|yet to|left to/i);
+  expect(copy).not.toMatch(/streak|chain|lost|los[ei]|failing|failed|behind|missed|missing|remain|\bleft\b|yet to/i);
   expect(copy).not.toMatch(/\bwords\b|\blyrics?\b/i);
   expect(copy).toMatch(/part sung|sung|open/i);
   // Choral packs carry no words of their own: no W:/w: lyric line and no lyric field in the text.
