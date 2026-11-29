@@ -17,15 +17,45 @@ Choral packs are transcribed from the source MIDI named below; ABC or LilyPond f
 - **Arrangement:** Four equal entries of the same eight-bar melody, staggered by two bars and already stacked in the source MIDI. The source's final bar is 5/4, where the last entry holds its closing note; it is kept as written.
 - **Test fixture:** `tests/fixtures/choral/frere-jacques.mid`
 
+### Dona nobis pacem
+
+- **Pack:** `dona-nobis-pacem.piece.txt`
+- **Composer:** Traditional canon
+- **Source:** Wikimedia Commons, MIDI by Rabanus Flavus (2019-09-25) — https://commons.wikimedia.org/wiki/File:Dona_nobis_pacem_(Kanon).mid
+- **Source file:** https://upload.wikimedia.org/wikipedia/commons/a/af/Dona_nobis_pacem_%28Kanon%29.mid
+- **Licence:** CC0 1.0 Universal. The music is traditional, and the sound file was dedicated to the public domain by Rabanus Flavus.
+- **Credit:** Rabanus Flavus and Wikimedia Commons.
+- **Arrangement:** Three staggered entries of the same twelve-bar melody, four bars apart. The source's fourth sounding track is a spare doubling an octave above the third entry and is dropped. One complete cycle is kept (bars 1–20). The source has no time signature; its note lengths fill a 6/4 bar exactly (six quarter-beats, felt three plus three), so the pack is notated in 6/4 at the source's q=110.
+- **Test fixture:** `tests/fixtures/choral/dona-nobis-pacem.mid`
+
+### Viva, viva la musica
+
+- **Pack:** `viva-la-musica.piece.txt`
+- **Composer:** Michael Praetorius (1571–1621)
+- **Source:** Wikimedia Commons, MIDI by User:Hyacinth (2015-08-25) — https://commons.wikimedia.org/wiki/File:Viva,_Viva_la_Musica_Michel_Praetorius_three_voice_round.mid
+- **Source file:** https://upload.wikimedia.org/wikipedia/commons/c/ca/Viva%2C_Viva_la_Musica_Michel_Praetorius_three_voice_round.mid
+- **Licence:** Public domain (PD-old / PD-US). The composition and the file page's encoding are public domain.
+- **Credit:** User:Hyacinth and Wikimedia Commons.
+- **Arrangement:** Three equal entries of the same six-bar melody, two bars apart and already stacked. The source repeats the first and second phrases once and closes on a held G-major chord (G4–B4–D5); that final bar is kept, so the round is heard once over eleven bars.
+- **Test fixture:** `tests/fixtures/choral/viva-la-musica.mid`
+
+### All Praise to Thee, My God, This Night (Tallis' Canon)
+
+- **Pack:** `tallis-canon.piece.txt`
+- **Composer:** Thomas Tallis (c. 1567); setting after *A Hymnal* (Episcopal), 1916, Hymn 25
+- **Source:** Open Hymnal Project, 2008 Revision — https://openhymnal.org/Midi/All_Praise_To_Thee_My_God_This_Night-Tallis_Canon.mid
+- **Source file:** https://openhymnal.org/Midi/All_Praise_To_Thee_My_God_This_Night-Tallis_Canon.mid
+- **Licence:** Public domain (words, music and setting). The Open Hymnal ABC states `copyright: public domain`.
+- **Credit:** Open Hymnal Project; the setting follows the Episcopal Hymnal, 1916, Hymn 25.
+- **Arrangement:** The standard SATB hymn setting, not the staggered canon: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. Verse 1 only (the source's second 32-note block, beats 8–39; the eight-note optional introduction at beats 0–7 and all later verses are dropped). Nine bars with a one-beat pickup and a three-beat close.
+- **Test fixture:** `tests/fixtures/choral/tallis-canon.mid`
+
 ## Planned starter set
 
 These entries are reserved here so that each later pack has its attribution ready. A row is a licence and source record, not a claim that the pack is already bundled.
 
 | Piece | Source | Licence and credit |
 | --- | --- | --- |
-| Dona nobis pacem | Wikimedia Commons, MIDI by Rabanus Flavus (2019) — https://commons.wikimedia.org/wiki/File:Dona_nobis_pacem_(Kanon).mid | CC0 1.0 Universal; dedicated to the public domain by Rabanus Flavus |
-| Viva, viva la musica | Wikimedia Commons, MIDI by User:Hyacinth (2015) — https://commons.wikimedia.org/wiki/File:Viva,_Viva_la_Musica_Michel_Praetorius_three_voice_round.mid | Public domain (PD-old / PD-US); credit Hyacinth and Wikimedia Commons |
-| All Praise to Thee, My God, This Night (Tallis' Canon) | Open Hymnal Project, 2008 Revision, after *A Hymnal* (Episcopal), 1916, Hymn 25 — https://openhymnal.org/Midi/All_Praise_To_Thee_My_God_This_Night-Tallis_Canon.mid | Public domain; Open Hymnal Project |
 | Praise God From Whom All Blessings Flow (Old 100th) | Open Hymnal Project, 2006 Revision; Genevan Psalter, attr. Louis Bourgeois, c. 1551 — https://openhymnal.org/Midi/Praise_God_From_Whom_All_Blessings_Flow-Old_100th.mid | Public domain; Open Hymnal Project |
 | Amazing Grace (New Britain) | Open Hymnal Project, 2006 Revision; setting by Edwin Othello Excell, 1900 — https://openhymnal.org/Midi/Amazing_Grace-New_Britain.mid | Public domain; Open Hymnal Project |
 | Holy, Holy, Holy (Nicaea) | Open Hymnal Project, 2005 Revision; John Bacchus Dykes, 1861 — https://openhymnal.org/Midi/Holy_Holy_Holy-Nicaea.mid | Public domain; Open Hymnal Project |

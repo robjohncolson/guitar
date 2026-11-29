@@ -1,0 +1,101 @@
+% Dona nobis pacem, a traditional three-voice canon. Transcribed from the Wikimedia Commons MIDI by Rabanus
+% Flavus (2019). The MIDI has four sounding tracks and repeats the canon many times: tracks 1–3 hold the three
+% staggered entries (each the same twelve-bar melody, entering four bars apart) and track 4 is a spare doubling an
+% octave above the third entry, so track 4 is dropped. One complete cycle is kept: every entry sings the melody once,
+% from the first entry to the end of the third (bars 1–20). The source has no time signature; its note lengths fill a
+% 6/4 bar exactly (six quarter-beats, felt three plus three) and every phrase is four bars long, so the pack is
+% written in 6/4 at the source's q=110. Checked note for note against the trimmed MIDI in tests/piece-choral-packs.test.ts.
+% No lyrics are kept: choral mode sings la, solfège or note names.
+title: Dona nobis pacem
+composer: Traditional canon
+source: Wikimedia Commons, MIDI by Rabanus Flavus (2019-09-25), https://commons.wikimedia.org/wiki/File:Dona_nobis_pacem_(Kanon).mid
+licence: CC0 1.0 Universal. The music is traditional and the sound file was dedicated to the public domain by Rabanus Flavus.
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 1b
+mode: major
+time: 6/4
+tempo: q=110
+voices: p1@1:R p2@1:R p3@1:R
+== 1
+p1: f3:8 c3:8 a3:2 g3:8 c3:8 bb3:2
+p2: R
+p3: R
+== 2
+p1: a3:4 g3:4 f3:4 f3:4 e3:4. r:8
+p2: R
+p3: R
+== 3
+p1: d4:4 c4:8 bb3:8 a3:8 g3:8 c4:4. bb3:8 a3:4
+p2: R
+p3: R
+== 4
+p1: a3:8 g3:8 f3:4 e3:4 f3:2.
+p2: R
+p3: R
+== 5
+p1: c4:2. c4:2.
+p2: f3:8 c3:8 a3:2 g3:8 c3:8 bb3:2
+p3: R
+== 6
+p1: c4:4 bb3:4 a3:4 a3:4 g3:4. r:8
+p2: a3:4 g3:4 f3:4 f3:4 e3:4. r:8
+p3: R
+== 7
+p1: d4:4 d4:2 c4:4 c4:2
+p2: d4:4 c4:8 bb3:8 a3:8 g3:8 c4:4. bb3:8 a3:4
+p3: R
+== 8
+p1: c4:8 bb3:8 a3:4 g3:4 f3:2.
+p2: a3:8 g3:8 f3:4 e3:4 f3:2.
+p3: R
+== 9
+p1: f3:2. e3:2.
+p2: c4:2. c4:2.
+p3: f3:8 c3:8 a3:2 g3:8 c3:8 bb3:2
+== 10
+p1: f3:4. g3:8 a3:8 bb3:8 c4:4 c3:4. r:8
+p2: c4:4 bb3:4 a3:4 a3:4 g3:4. r:8
+p3: a3:4 g3:4 f3:4 f3:4 e3:4. r:8
+== 11
+p1: bb3:4 bb3:2 a3:4 a3:2
+p2: d4:4 d4:2 c4:4 c4:2
+p3: d4:4 c4:8 bb3:8 a3:8 g3:8 c4:4. bb3:8 a3:4
+== 12
+p1: e3:8 g3:8 c4:4 c3:4 f3:2.
+p2: c4:8 bb3:8 a3:4 g3:4 f3:2.
+p3: a3:8 g3:8 f3:4 e3:4 f3:2.
+== 13
+p1: R
+p2: f3:2. e3:2.
+p3: c4:2. c4:2.
+== 14
+p1: R
+p2: f3:4. g3:8 a3:8 bb3:8 c4:4 c3:4. r:8
+p3: c4:4 bb3:4 a3:4 a3:4 g3:4. r:8
+== 15
+p1: R
+p2: bb4:4 bb4:2 a4:4 a4:2
+p3: d4:4 d4:2 c4:4 c4:2
+== 16
+p1: R
+p2: e4:8 g4:8 c5:4 c4:4 f4:2.
+p3: c4:8 bb3:8 a3:4 g3:4 f3:2.
+== 17
+p1: R
+p2: R
+p3: f3:2. e3:2.
+== 18
+p1: R
+p2: R
+p3: f3:4. g3:8 a3:8 bb3:8 c4:4 c3:4. r:8
+== 19
+p1: R
+p2: R
+p3: bb3:4 bb3:2 a3:4 a3:2
+== 20
+p1: R
+p2: R
+p3: e3:8 g3:8 c4:4 c3:4 f3:2.

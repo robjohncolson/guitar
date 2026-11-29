@@ -1,0 +1,64 @@
+% All Praise to Thee, My God, This Night (Tallis' Canon), the standard SATB hymn setting from the Open Hymnal
+% Project's 2008 Revision after A Hymnal (Episcopal), 1916, Hymn 25. Transcribed from the Open Hymnal MIDI, whose
+% tracks are soprano, alto, tenor and bass in order. The MIDI carries every verse and opens with the eight-note
+% optional introduction bracket; only verse 1 is kept (the source's second 32-note block, beats 8–39), so the pack is
+% one verse in nine bars with its one-beat pickup and three-beat close. Checked note for note against the trimmed
+% MIDI in tests/piece-choral-packs.test.ts. No lyrics are kept: choral mode sings la, solfège or note names.
+title: All Praise to Thee, My God, This Night (Tallis' Canon)
+composer: Thomas Tallis (c. 1567); setting after A Hymnal (Episcopal), 1916, Hymn 25
+source: Open Hymnal Project, 2008 Revision, https://openhymnal.org/Midi/All_Praise_To_Thee_My_God_This_Night-Tallis_Canon.mid
+licence: Public domain (words, music and setting). Open Hymnal Project states the score is copyright public domain.
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 1#
+mode: major
+time: 4/4
+tempo: q=100
+voices: sop@1:R alt@1:L ten@2:R bas@2:L
+== 1 partial
+sop: g4:4
+alt: d4:4
+ten: b3:4
+bas: g3:4
+== 2
+sop: g4:4 f#4:4 g4:4 g4:4
+alt: d4:4 d4:4 b3:4 d4:4
+ten: a3:4 a3:4 g3:4 g3:4
+bas: d3:4 d3:4 e3:4 b2:4
+== 3
+sop: a4:4 a4:4 b4:4 g4:4
+alt: e4:4 d4:4 d4:4 g4:4
+ten: g3:4 f#3:4 g3:4 g3:4
+bas: c3:4 d3:4 g2:4 b2:4
+== 4
+sop: c5:4 c5:4 b4:4 b4:4
+alt: e4:4 f#4:4 g4:4 d4:4
+ten: a3:4 a3:4 b3:4 g3:4
+bas: a2:4 a2:4 g2:4 g3:4
+== 5
+sop: a4:4 a4:4 g4:4 d5:4
+alt: e4:4 d4:4 d4:4 g4:4
+ten: c4:4 c4:4 b3:4 b3:4
+bas: g3:4 f#3:4 g3:4 g3:4
+== 6
+sop: c5:4 a4:4 b4:4 b4:4
+alt: e4:4 d4:4 d4:4 d4:4
+ten: a3:4 a3:4 g3:4 d4:4
+bas: a3:4 f#3:4 g3:4 g2:4
+== 7
+sop: a4:4 a4:4 g4:4 d4:4
+alt: e4:4 f#4:4 g4:4 g3:4
+ten: c4:4 a3:4 b3:4 b3:4
+bas: c3:4 d3:4 g2:4 b2:4
+== 8
+sop: e4:4 f#4:4 g4:4 b4:4
+alt: e4:4 d4:4 b3:4 d4:4
+ten: a3:4 a3:4 g3:4 d3:4
+bas: c3:4 d3:4 e3:4 b2:4
+== 9 partial
+sop: a4:4 a4:4 g4:4
+alt: c4:4 a3:4 b3:4
+ten: e3:4 f#3:4 g3:4
+bas: c3:4 d3:4 g2:4

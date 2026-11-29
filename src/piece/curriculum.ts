@@ -17,7 +17,12 @@ export interface ChoirPack {
   tier: number;
 }
 export const CHOIR_TIERS = ['Rounds and canons', 'Hymns', 'Chorales'];
-export const CHOIR_PACKS: readonly ChoirPack[] = [{ id: 'frere-jacques', tier: 0 }];
+export const CHOIR_PACKS: readonly ChoirPack[] = [
+  { id: 'frere-jacques', tier: 0 },
+  { id: 'dona-nobis-pacem', tier: 0 },
+  { id: 'viva-la-musica', tier: 0 },
+  { id: 'tallis-canon', tier: 0 },
+];
 /** The stages of one choral pack: hear every part together, then sing a part. */
 export const CHOIR_STAGES = ['Hear the stack', 'Sing the parts'];
 export type UnitKind =

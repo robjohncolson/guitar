@@ -1,0 +1,63 @@
+% Viva, viva la musica, a three-voice round by Michael Praetorius (1571–1621). Transcribed from the Wikimedia
+% Commons MIDI by User:Hyacinth (2015). The MIDI holds three equal entries of the same six-bar melody, entering two
+% bars apart and already stacked; the source then repeats the first and second phrases once and closes on a held
+% G-major chord (G4–B4–D5) in its final bar. That final bar is kept as written, so the pack runs eleven bars and the
+% whole round is heard once. Checked note for note against the MIDI in tests/piece-choral-packs.test.ts. No lyrics
+% are kept: choral mode sings la, solfège or note names.
+title: Viva, viva la musica
+composer: Michael Praetorius (1571–1621)
+source: Wikimedia Commons, MIDI by User:Hyacinth (2015-08-25), https://commons.wikimedia.org/wiki/File:Viva,_Viva_la_Musica_Michel_Praetorius_three_voice_round.mid
+licence: Public domain (PD-old / PD-US). The composition and the file page's encoding are public domain; credit Hyacinth and Wikimedia Commons.
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 1#
+mode: major
+time: 4/4
+tempo: q=90
+voices: p1@1:R p2@1:R p3@1:R
+== 1
+p1: d5:4. c5:8 b4:4 a4:8 g4:8
+p2: R
+p3: R
+== 2
+p1: f#4:4 g4:4 f#4:2
+p2: R
+p3: R
+== 3
+p1: b4:4. c5:8 d5:4 c5:8 b4:8
+p2: d5:4. c5:8 b4:4 a4:8 g4:8
+p3: R
+== 4
+p1: a4:4 g4:4 a4:2
+p2: f#4:4 g4:4 f#4:2
+p3: R
+== 5
+p1: g4:4 g4:2 c4:4
+p2: b4:4. c5:8 d5:4 c5:8 b4:8
+p3: d5:4. c5:8 b4:4 a4:8 g4:8
+== 6
+p1: d4:4 e4:4 d4:2
+p2: a4:4 g4:4 a4:2
+p3: f#4:4 g4:4 f#4:2
+== 7
+p1: d5:4. c5:8 b4:4 a4:8 g4:8
+p2: g4:4 g4:2 c4:4
+p3: b4:4. c5:8 d5:4 c5:8 b4:8
+== 8
+p1: f#4:4 g4:4 f#4:2
+p2: d4:4 e4:4 d4:2
+p3: a4:4 g4:4 a4:2
+== 9
+p1: b4:4. c5:8 d5:4 c5:8 b4:8
+p2: d5:4. c5:8 b4:4 a4:8 g4:8
+p3: g4:4 g4:2 c4:4
+== 10
+p1: a4:4 g4:4 a4:2
+p2: f#4:4 g4:4 f#4:2
+p3: d4:4 e4:4 d4:2
+== 11
+p1: g4:1
+p2: b4:1
+p3: d5:1
