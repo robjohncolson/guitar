@@ -72,10 +72,10 @@ describe('Stage instrument switcher', () => {
     expect(switchInstrumentTarget('guitar', 'my-song', '')).toEqual({ pack: 'my-song', instrument: 'guitar' });
   });
 
-  it('puts the three pills above the HUD and outside the drawer', () => {
+  it('puts the four pills above the HUD and outside the drawer', () => {
     const page = pieceMarkup(),
       group =
-        '<div class="stage-inst" role="group" aria-label="Instrument"><button id="stage-inst-guitar" type="button" aria-pressed="false">Guitar</button><button id="stage-inst-piano" type="button" aria-pressed="true">Piano</button><button id="stage-inst-voice" type="button" aria-pressed="false">Singing</button></div>',
+        '<div class="stage-inst" role="group" aria-label="Instrument"><button id="stage-inst-guitar" type="button" aria-pressed="false">Guitar</button><button id="stage-inst-piano" type="button" aria-pressed="true">Piano</button><button id="stage-inst-voice" type="button" aria-pressed="false">Singing</button><button id="stage-inst-choir" type="button" aria-pressed="false">Choir</button></div>',
       start = page.indexOf(group),
       hud = page.indexOf('<div class="hud">'),
       drawer = page.indexOf('<dialog id="piece-drawer"');
@@ -97,7 +97,7 @@ describe('Stage instrument switcher', () => {
       text.indexOf('if (lastRunning !== running)'),
       text.indexOf("disable('piece-card-hear'", text.indexOf('if (lastRunning !== running)')),
     );
-    for (const id of ['stage-inst-guitar', 'stage-inst-piano', 'stage-inst-voice'])
+    for (const id of ['stage-inst-guitar', 'stage-inst-piano', 'stage-inst-voice', 'stage-inst-choir'])
       expect(locked, id).toContain(`'${id}'`);
   });
 });

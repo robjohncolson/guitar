@@ -28,6 +28,7 @@ import {
 } from '../src/piece/choral-view';
 import { recordPartSung, sungVoices, type ChoralShifts } from '../src/piece/choral-progress';
 import { parsePieceProgress } from '../src/piece/progress';
+import { pieceMarkup } from '../src/piece/view';
 
 const score = compile(frereJacques).score!,
   parts = choralParts(score),
@@ -291,6 +292,32 @@ describe('the Choir is wired to the existing Singing take flow', () => {
     expect(block('const choirRangeSets', 'const toleranceKey')).toContain('choirEntries(packs())');
     expect(block('const choirRangeSets', 'const toleranceKey')).toContain('totalPartsSung(progress, choirRangeSets())');
     expect(block('function paintChoir', 'function hearStack')).toContain("text('choir-range'");
+  });
+
+  it('puts a visible Choir tab in the stage switcher, beside Singing and outside the drawer', () => {
+    const page = pieceMarkup(),
+      tab = page.indexOf('id="stage-inst-choir"'),
+      voice = page.indexOf('id="stage-inst-voice"'),
+      drawer = page.indexOf('<dialog id="piece-drawer"');
+    expect(tab).toBeGreaterThan(voice);
+    expect(tab).toBeLessThan(drawer);
+    expect(page).toMatch(/id="stage-inst-choir"[^>]*>Choir<\/button>/);
+  });
+
+  it('opens the first choral piece with a part still to sing from the Choir tab, without the microphone', () => {
+    const open = block('const openChoir', "el('stage-inst-choir').onclick");
+    expect(open).toContain('choirEntries(packs())');
+    expect(open).toContain('loadPack(target.id)');
+    expect(open).not.toMatch(/audio\.start|start\('practice'\)|startRangeCheck/);
+    expect(source).toContain("el('stage-inst-choir').onclick = openChoir");
+    // The tab is pressed only inside the Choir, Singing only outside it, and the tab locks during a take.
+    expect(source).toContain("el('stage-inst-choir').setAttribute('aria-pressed', String(isChoir()))");
+    expect(source).toContain("String(instrument === 'voice' && !isChoir())");
+    expect(source).toMatch(/'stage-inst-voice',\s*'stage-inst-choir'/);
+  });
+
+  it('lets the Singing tab leave the Choir instead of doing nothing', () => {
+    expect(block('const stageSwitch =', "el('stage-inst-guitar').onclick")).toContain('leaveChoir(target)');
   });
 
   it('reaches the choir through Singing’s own course list', () => {

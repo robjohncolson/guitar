@@ -175,7 +175,7 @@ main.piece .stage {
    48 px tall (a 44 px tap target and 2 px above and below), budgeted in stage.ts laneHeight. */
 main.piece .stage-inst {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   gap: var(--sp-2);
   max-width: 100%;
@@ -1383,7 +1383,7 @@ main.piece:not(.calm) .drawer[open] {
   }
   main.piece .stage-inst {
     grid-area: inst;
-    width: min(100%, 420px);
+    width: min(100%, 520px);
     padding: 2px 0;
   }
   main.piece .dock {

@@ -2719,7 +2719,8 @@ const pressCourse = () => {
   el('inst-accompany').setAttribute('aria-pressed', String(instrument === 'guitar' && !pieceCourse()));
   el('stage-inst-guitar').setAttribute('aria-pressed', String(instrument === 'guitar'));
   el('stage-inst-piano').setAttribute('aria-pressed', String(instrument === 'piano'));
-  el('stage-inst-voice').setAttribute('aria-pressed', String(instrument === 'voice'));
+  el('stage-inst-voice').setAttribute('aria-pressed', String(instrument === 'voice' && !isChoir()));
+  el('stage-inst-choir').setAttribute('aria-pressed', String(isChoir()));
   paintSettings();
 };
 /** Leaving the Choir for another instrument: open the last ordinary piece, or Gymnopédie when none is remembered. */
@@ -2735,8 +2736,7 @@ function leaveChoir(target: 'piano' | 'guitar' | 'voice'): void {
 const chooseCourse = (next: 'piano' | 'piece' | 'accompany' | 'voice') => {
   if (active() || isBuiltIn()) return;
   if (isChoir()) {
-    if (next === 'voice') return;
-    leaveChoir(next === 'piano' ? 'piano' : 'guitar');
+    leaveChoir(next === 'voice' ? 'voice' : next === 'piano' ? 'piano' : 'guitar');
     return;
   }
   const same =
@@ -2767,7 +2767,7 @@ el('inst-accompany').onclick = () => chooseCourse('accompany');
 const stageSwitch = (target: 'guitar' | 'piano' | 'voice') => {
   if (active()) return;
   if (isChoir()) {
-    if (target !== 'voice') leaveChoir(target);
+    leaveChoir(target);
     return;
   }
   const next = switchInstrumentTarget(target, pack?.id ?? '', inputPrefs.piece),
@@ -2790,6 +2790,21 @@ const stageSwitch = (target: 'guitar' | 'piano' | 'voice') => {
 el('stage-inst-guitar').onclick = () => stageSwitch('guitar');
 el('stage-inst-piano').onclick = () => stageSwitch('piano');
 el('stage-inst-voice').onclick = () => stageSwitch('voice');
+/**
+ * The Choir tab: the one visible way in. It opens the first choral piece that still has a part to sing (the first piece
+ * once every part is sung) and only loads it; it never starts a take or opens the microphone.
+ */
+const openChoir = () => {
+  if (active() || isChoir()) return;
+  const entries = choirEntries(packs()),
+    open = entries.find((entry) => choralParts(entry.score).some((part) => !partSung(progress, entry.id, part.voice))),
+    target = open ?? entries[0];
+  if (!target) return;
+  cancelVoiceCheck();
+  progress.selected.unit = '';
+  loadPack(target.id);
+};
+el('stage-inst-choir').onclick = openChoir;
 /**
  * The syllable pills write one word under every vocal note. The learner's pick is remembered for this course, and a
  * take in progress keeps its labels; picking a mode never starts a take or touches the microphone.
@@ -3935,6 +3950,7 @@ function paint(): void {
       'stage-inst-guitar',
       'stage-inst-piano',
       'stage-inst-voice',
+      'stage-inst-choir',
       'syl-la',
       'syl-solfege',
       'syl-notes',
