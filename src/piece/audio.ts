@@ -483,6 +483,44 @@ export class PieceAudio {
       if (generation === this.generation) this.busy = false;
     }
   }
+  /**
+   * Play a plan prepared elsewhere (the choral stack) through this page's voice and clock. A demonstration only: no
+   * microphone, no capture, nothing scored. `build` receives the audio clock and the output delay so the caller can
+   * place its first beat exactly as `planExercise` does.
+   */
+  async playPrepared(
+    build: (now: number, delay: number) => PiecePlan,
+    exercise: Exercise,
+    unit: string,
+    bpm: number,
+  ): Promise<void> {
+    this.stop();
+    this.error = '';
+    this.busy = true;
+    const generation = this.generation;
+    try {
+      this.context = await enableContext(this.context);
+      if (generation !== this.generation) return;
+      await this.settle();
+      if (generation !== this.generation) return;
+      this.make();
+      this.lockPiano();
+      const plan = build(this.now, outputDelay(this.context));
+      this.plan = plan;
+      this.current = { exercise, unit, bpm, offset: 0 };
+      this.index = 0;
+      this.lastTick = this.now;
+      this.interrupted = false;
+      this.why = '';
+    } catch (error) {
+      if (generation === this.generation) {
+        this.stop();
+        this.error = error instanceof Error ? error.message : String(error);
+      }
+    } finally {
+      if (generation === this.generation) this.busy = false;
+    }
+  }
   private make(): void {
     const context = this.context!;
     this.voice ??= new PieceVoice(context);

@@ -5,6 +5,21 @@ import { noteName, pcName, type Hand, type Score } from './score';
 
 /** Tempo rungs as fractions of the goal tempo. Support fades only at the certification rungs. */
 export const LADDER = [0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 1];
+
+/**
+ * Singing → Choir: the choral packs, in teaching order. Each entry names the tier its pack belongs to (rounds first,
+ * then hymns and chorales), so the section grows one pack at a time without mixing choral music into the piano and
+ * guitar piece list. The pack itself stays the source of truth; this only says where it is offered.
+ */
+export interface ChoirPack {
+  id: string;
+  /** Index into CHOIR_TIERS. */
+  tier: number;
+}
+export const CHOIR_TIERS = ['Rounds and canons', 'Hymns', 'Chorales'];
+export const CHOIR_PACKS: readonly ChoirPack[] = [{ id: 'frere-jacques', tier: 0 }];
+/** The stages of one choral pack: hear every part together, then sing a part. */
+export const CHOIR_STAGES = ['Hear the stack', 'Sing the parts'];
 export type UnitKind =
   | 'listen'
   | 'chord'

@@ -4,7 +4,46 @@ import './hud.css';
 import './stage.css';
 import { compile, type Diagnostic } from './notation';
 import { pickPack } from './pack';
-import { buildCurriculum, exerciseFor, STAGES, type Curriculum, type Unit } from './curriculum';
+import {
+  buildCurriculum,
+  CHOIR_STAGES,
+  CHOIR_TIERS,
+  exerciseFor,
+  STAGES,
+  type Curriculum,
+  type Unit,
+} from './curriculum';
+import { choralParts, isChoral, type OctaveShift } from './choral';
+import {
+  choralShiftsFromInput,
+  partSung,
+  partsSungText,
+  recordPartSung,
+  savedShift,
+  sungVoices,
+  withChoralShift,
+  type ChoralShifts,
+} from './choral-progress';
+import { choralStackPlan } from './choral-playback';
+import {
+  CHOIR_STACK_ID,
+  choralExercise,
+  choralRangeText,
+  choralStackExercise,
+  choralUnits,
+  choralUnitId,
+  choralVoiceOf,
+  choirEntries,
+  choirListHtml,
+  choirPartsHtml,
+  choirSetting,
+  choirShiftOptions,
+  isChoralText,
+  lowToHighParts,
+  octaveShiftText,
+  partTitle,
+  suggestNextPart,
+} from './choral-view';
 import { arrange, guitarExerciseFor, guitarUnits, GUITAR_STAGES, melodyBacking, type Arrangement } from './guitar';
 import { fromBars, sliceExercise, type Exercise, type XEvent } from './exercise';
 import { arrangePiece, guitarPieceUnits, otherLayer, pieceExercise, PIECE_STAGES, type PieceArrangement } from './solo';
@@ -57,6 +96,7 @@ import {
   celebrate,
   chordBox,
   clearMoment,
+  DEFAULT_PIECE_ID,
   drawKeys,
   drawStrings,
   fretGuide,
@@ -365,6 +405,11 @@ const inputPrefs = (() => {
       lastBackupExportAt: typeof v.lastBackupExportAt === 'number' ? v.lastBackupExportAt : undefined,
       lastBackupNudgeAt: typeof v.lastBackupNudgeAt === 'number' ? v.lastBackupNudgeAt : undefined,
       theme: THEME_PREFS.includes(v.theme) ? (v.theme as ThemePref) : ('dark' as const),
+      /** Choir: per-part octave shifts live beside the other device preferences (read by choral-progress). */
+      choral:
+        v.choral && typeof v.choral === 'object' && !Array.isArray(v.choral)
+          ? (v.choral as Record<string, unknown>)
+          : {},
     };
   } catch {
     return {
@@ -382,6 +427,7 @@ const inputPrefs = (() => {
       lastBackupExportAt: undefined as number | undefined,
       lastBackupNudgeAt: undefined as number | undefined,
       theme: 'dark' as ThemePref,
+      choral: {} as Record<string, unknown>,
     };
   }
 })();
@@ -556,6 +602,10 @@ function isVocalFoundations(): boolean {
 }
 /** A built-in course has no piece file and locks its own instrument while it is open. */
 const isBuiltIn = () => isFoundations() || isVocalFoundations();
+/** A choral pack (`kind: choral`): Singing only, reached through the Choir section, never the piano/guitar picker. */
+const isChoir = (): boolean => !isBuiltIn() && Boolean(score && isChoral(score));
+/** The pieces the piano and guitar picker offers: choral packs are reached only through Singing → Choir. */
+const pickerPacks = (all: Pack[]): Pack[] => all.filter((p) => !isChoralText(p.text));
 const foundationLesson = (u: Unit) =>
   isFoundations() ? lessons.find((lesson) => lesson.id === (u.lessonId ?? u.id)) : undefined;
 const stagesNow = () =>
@@ -563,25 +613,29 @@ const stagesNow = () =>
     ? FOUNDATIONS_STAGES
     : isVocalFoundations()
       ? VOCAL_STAGES
-      : instrument === 'piano'
-        ? STAGES
-        : instrument === 'voice'
-          ? SINGING_STAGES
-          : pieceCourse()
-            ? PIECE_STAGES
-            : GUITAR_STAGES;
+      : isChoir()
+        ? CHOIR_STAGES
+        : instrument === 'piano'
+          ? STAGES
+          : instrument === 'voice'
+            ? SINGING_STAGES
+            : pieceCourse()
+              ? PIECE_STAGES
+              : GUITAR_STAGES;
 const units = () =>
   isFoundations()
     ? curriculum.units
     : isVocalFoundations()
       ? curriculum.units
-      : instrument === 'piano'
-        ? curriculum.units
-        : instrument === 'voice'
-          ? sUnits
-          : pieceCourse()
-            ? pUnits
-            : gUnits;
+      : isChoir()
+        ? sUnits
+        : instrument === 'piano'
+          ? curriculum.units
+          : instrument === 'voice'
+            ? sUnits
+            : pieceCourse()
+              ? pUnits
+              : gUnits;
 const key = (id: string) => progressId(`${pack.id}${courseTag()}`, id);
 const get = (id: string): UnitProgress | undefined => progress.units[key(id)];
 const current = () => get(unit.id) ?? initialUnit();
@@ -592,7 +646,8 @@ const placeTarget = () => {
   return placeAt !== undefined && placeAt > current().rung ? Math.min(placeAt, top) : top;
 };
 const placeBpm = () => rungBpm(unit, { ...current(), rung: placeTarget() });
-const placeable = () => unit.kind !== 'listen' && !spot && !wait && canPlace(unit, current(), placeTarget());
+const placeable = () =>
+  !isChoir() && unit.kind !== 'listen' && !spot && !wait && canPlace(unit, current(), placeTarget());
 const active = () => Boolean(wait || audio.plan || audio.busy || audio.playing || !player.paused);
 /** Singing's saved settings: range and tolerance travel in `piece.trainer.v1` through backups. */
 const voiceSettings = (): VoiceSettings => progress.voice ?? defaultVoiceSettings();
@@ -600,6 +655,52 @@ const voiceRange = () => {
   const v = voiceSettings();
   return { lowMidi: v.lowMidi, highMidi: v.highMidi };
 };
+/**
+ * The Choir section's state, all read from the open choral pack, saved progress and `piece.input.v1`. A part is sung
+ * from its own voice; its octave shift is a device preference, saved through the usual input path and never progress.
+ */
+const choralShifts = (): ChoralShifts => choralShiftsFromInput(inputPrefs);
+const choirShift = (voice: string): OctaveShift => savedShift(choralShifts(), pack?.id ?? '', voice);
+function saveChoralShift(piece: string, voice: string, shift: OctaveShift): void {
+  const next = withChoralShift(inputPrefs as Record<string, unknown>, piece, voice, shift);
+  (inputPrefs as Record<string, unknown>).choral = next.choral;
+  saveInput();
+}
+const choirPartsNow = (): ReturnType<typeof choralParts> => (score ? choralParts(score) : []);
+const choirSung = () =>
+  score
+    ? sungVoices(
+        progress,
+        pack.id,
+        choirPartsNow().map((part) => part.voice),
+      )
+    : [];
+const choirSelected = () => choralVoiceOf(unit?.id) ?? lowToHighParts(choirPartsNow())[0]?.voice ?? '';
+const choirSuggested = () => {
+  const next = suggestNextPart(choirPartsNow(), choirSung(), voiceRange());
+  return next?.voice;
+};
+const choirView = () => ({
+  parts: choirPartsNow(),
+  sung: choirSung(),
+  shifts: choralShifts(),
+  piece: pack?.id ?? '',
+  selected: choirSelected(),
+  suggested: choirSuggested(),
+  range: voiceRange(),
+  key: score?.key ?? 0,
+});
+/** The one sentence above the part list: a gain ("2 of 4 parts sung"), never a remainder. */
+const choirGainText = () => {
+  const parts = choirPartsNow();
+  return partsSungText(choirSung().length, parts.length);
+};
+/** The take one part asks for, at the octave shift saved for it. */
+function choirExerciseFor(u: Unit) {
+  const voice = choralVoiceOf(u.id);
+  return score ? choralExercise(score, u, voice ? choirShift(voice) : 0) : exercise;
+}
+
 const toleranceKey = (cents: number) =>
   (Object.keys(VOICE_TOLERANCES) as (keyof typeof VOICE_TOLERANCES)[]).find((k) => VOICE_TOLERANCES[k] === cents) ??
   'standard';
@@ -795,7 +896,8 @@ function loadPack(id: string): void {
   }
   // A built-in course locks its own instrument while it is open; another piece gets the learner's own choice back.
   if (wasBuiltIn) instrument = progress.selected.instrument;
-  const load = pickPack(all, id);
+  const asked = all.find((p) => p.id === id),
+    load = pickPack(asked && isChoralText(asked.text) ? all : pickerPacks(all), id);
   if (!load) {
     // Nothing readable at all: say why, keep whatever was open in place, and still fill the picker.
     const broken = all.find((p) => p.id === id) ?? all[0];
@@ -809,16 +911,40 @@ function loadPack(id: string): void {
     const midis = score.notes.map((n) => n.midi);
     if (midis.length) audio.pianoRange = [Math.min(...midis), Math.max(...midis)];
   }
-  curriculum = buildCurriculum(score, goal());
-  arrangement = arrange(score);
-  gUnits = guitarUnits(score, arrangement, goal());
-  pieceArr = arrangePiece(score);
-  pUnits = guitarPieceUnits(score, pieceArr, goal());
-  sUnits = singingUnits(score, goal());
+  if (isChoir()) {
+    // A choral pack is Singing only: its parts are the course, and the piano/guitar courses stay empty.
+    instrument = 'voice';
+    progress.selected.instrument = 'voice';
+    sUnits = choralUnits(score, goal());
+    curriculum = {
+      title: score.meta.title,
+      key: '',
+      goalBpm: goal(),
+      units: sUnits,
+      summary: [
+        score.meta.title,
+        score.meta.composer || 'Choral parts',
+        `${choralParts(score).length} parts · ${choralParts(score).length === 1 ? 'one voice' : 'one voice each'}`,
+      ],
+    };
+    arrangement = arrange(score);
+    gUnits = [];
+    pieceArr = arrangePiece(score);
+    pUnits = [];
+  } else {
+    curriculum = buildCurriculum(score, goal());
+    arrangement = arrange(score);
+    gUnits = guitarUnits(score, arrangement, goal());
+    pieceArr = arrangePiece(score);
+    pUnits = guitarPieceUnits(score, pieceArr, goal());
+    sUnits = singingUnits(score, goal());
+  }
   progress.selected.piece = pack.id;
-  // The stage switcher returns here from a built-in course, so remember the last ordinary piece in piece.input.v1.
-  inputPrefs.piece = pack.id;
-  saveInput();
+  // The stage switcher returns here from a built-in course or the Choir, so remember the last ordinary piece.
+  if (!isChoir()) {
+    inputPrefs.piece = pack.id;
+    saveInput();
+  }
   pressCourse();
   paintPicker(all);
   el('piece-title').textContent = score.meta.title;
@@ -891,10 +1017,12 @@ function loadVocalFoundations(all: Pack[]): void {
 }
 /** The piece picker (pickerLabel: his own pieces say "yours", and "draft" until he has confirmed them by ear). */
 function paintPicker(all = packs()): void {
+  const choir = isChoir() ? `<option value="" disabled selected>${escape(score.meta.title)} · Choir</option>` : '';
   el<HTMLSelectElement>('piece-select').innerHTML =
     `<option value="${FOUNDATIONS_ID}"${isFoundations() ? ' selected' : ''}>${escape(FOUNDATIONS_TITLE)} (13 lessons)</option>` +
     `<option value="${VOCAL_FOUNDATIONS_ID}"${isVocalFoundations() ? ' selected' : ''}>${escape(VOCAL_FOUNDATIONS_TITLE)} (13 lessons)</option>` +
-    all
+    choir +
+    pickerPacks(all)
       .map((p) => {
         const meta = pieceMeta(p.text);
         return `<option value="${escape(p.id)}"${p.id === pack?.id ? ' selected' : ''}>${escape(pickerLabel(meta.title ?? p.id, p.origin, meta.verified))}</option>`;
@@ -939,6 +1067,16 @@ function paintAbout(): void {
     el('piece-listen').hidden = true;
     return;
   }
+  if (isChoir()) {
+    const parts = lowToHighParts(choirPartsNow());
+    el('piece-about-body').innerHTML =
+      `<p>${escape(`${score.meta.title}${score.meta.composer ? ` · ${score.meta.composer}` : ''}. ${parts.length} part${parts.length === 1 ? '' : 's'}, each one voice.`)}</p>` +
+      `<h3>Parts</h3><ul class="plain">${parts.map((part, i) => `<li><strong>${escape(partTitle(i, part.voice))}</strong> · ${escape(choralRangeText(part.lowMidi, part.highMidi, score.key))}</li>`).join('')}</ul>` +
+      `<p>Sing la, solfège or note names. No words are shown or stored, and nothing you sing is kept as audio.</p>` +
+      `<p class="muted">${escape(score.meta.source)}${score.meta.licence ? ` · ${escape(score.meta.licence)}` : ''}</p>`;
+    el('piece-listen').hidden = true;
+    return;
+  }
   const spans = chordSpans(score),
     counts = new Map<string, number>();
   for (const s of spans) counts.set(s.symbol, (counts.get(s.symbol) ?? 0) + 1);
@@ -963,13 +1101,17 @@ const stepExercise = () =>
     ? foundationsExercise(unit)
     : isVocalFoundations()
       ? vocalFoundationsExercise(unit, voiceRange())
-      : instrument === 'voice'
-        ? singingExercise(score, unit, voiceRange())
-        : instrument === 'piano'
-          ? exerciseFor(score, unit)
-          : pieceCourse()
-            ? pieceExercise(score, pieceArr, unit)
-            : guitarExerciseFor(score, arrangement, unit);
+      : isChoir()
+        ? unit.kind === 'listen'
+          ? choralStackExercise(score)
+          : choirExerciseFor(unit)
+        : instrument === 'voice'
+          ? singingExercise(score, unit, voiceRange())
+          : instrument === 'piano'
+            ? exerciseFor(score, unit)
+            : pieceCourse()
+              ? pieceExercise(score, pieceArr, unit)
+              : guitarExerciseFor(score, arrangement, unit);
 function selectUnit(id: string): void {
   const dropped = Boolean(pending);
   audio.stop();
@@ -1042,7 +1184,7 @@ function selectUnit(id: string): void {
           .map((s) => chordBox(s, exercise.capo))
           .join('')
       : '';
-  el('piece-listen').hidden = isBuiltIn();
+  el('piece-listen').hidden = isBuiltIn() || isChoir();
   applyInput();
   const backing = el<HTMLInputElement>('piece-backing');
   const other =
@@ -1062,11 +1204,12 @@ function selectUnit(id: string): void {
       ? 'Play the melody with me (headphones)'
       : 'Play the other hand with me (headphones)';
   el<HTMLInputElement>('piece-bpm').value = String(bpmNow());
-  el('piece-start').textContent = unit.kind === 'listen' ? 'Listen' : 'Start practice';
+  el('piece-start').textContent = unit.kind === 'listen' ? 'Listen' : isChoir() ? 'Sing part' : 'Start practice';
   el('piece-result').hidden = true;
   notice = undefined;
   paintVoiceDetails();
   paintVoiceLaneBar();
+  paintChoir();
   if (dropped) say('unanswered');
   paintCourse();
   paintToday();
@@ -1083,9 +1226,24 @@ function paintVoiceDetails(): void {
   text(
     'voice-transpose',
     instrument === 'voice'
-      ? shift
-        ? `${transposeLabel(shift)} to fit ${voiceRangeLabel(v.lowMidi, v.highMidi)}`
-        : `At written pitch · fits ${voiceRangeLabel(v.lowMidi, v.highMidi)}`
+      ? isChoir()
+        ? (() => {
+            const voice = choirSelected(),
+              part = choirPartsNow().find((candidate) => candidate.voice === voice),
+              moved = voice ? choirShift(voice) : 0;
+            return part
+              ? `${partTitle(
+                  Math.max(
+                    0,
+                    lowToHighParts(choirPartsNow()).findIndex((p) => p.voice === voice),
+                  ),
+                  part.voice,
+                )} · ${octaveShiftText(moved)} · ${choralRangeText(part.lowMidi + moved, part.highMidi + moved, score.key)}`
+              : '';
+          })()
+        : shift
+          ? `${transposeLabel(shift)} to fit ${voiceRangeLabel(v.lowMidi, v.highMidi)}`
+          : `At written pitch · fits ${voiceRangeLabel(v.lowMidi, v.highMidi)}`
       : '',
   );
   text('voice-range-status', voiceRangeSaid);
@@ -1118,9 +1276,60 @@ function paintVoiceLaneBar(): void {
     ['syl-lyrics', 'lyrics'],
   ] as const)
     el(id).setAttribute('aria-pressed', String(syllableMode === mode));
-  const cue = unit.cue ?? (syllableMode === 'la' && !isBuiltIn() ? "Sing on 'la' — the L marks each note" : '');
+  const cue =
+    unit.cue ??
+    (isChoir()
+      ? `Sing this part on ${syllableMode === 'notes' ? 'note names' : syllableMode === 'solfege' ? 'solfège' : 'la'}. No words are shown.`
+      : syllableMode === 'la' && !isBuiltIn()
+        ? "Sing on 'la' — the L marks each note"
+        : '');
   text('voice-cue', cue);
   el('voice-cue').hidden = !cue;
+}
+/** Paints the Choir section: the gain, one row per part, the open part's octave menu and what Hear stack does. */
+function paintChoir(): void {
+  const on = isChoir();
+  setHidden('piece-choir', !on);
+  if (!on) return;
+  const view = choirView(),
+    ordered = lowToHighParts(view.parts),
+    at = ordered.findIndex((part) => part.voice === view.selected),
+    selected = ordered[at >= 0 ? at : 0];
+  el('choir-gain').textContent = choirGainText();
+  el('choir-parts').innerHTML = choirPartsHtml(view);
+  if (!selected) {
+    el('choir-shift').innerHTML = '';
+    text('choir-note', '');
+    return;
+  }
+  const shift = choirShift(selected.voice);
+  el('choir-shift').innerHTML = choirShiftOptions(selected, shift, score.key);
+  el<HTMLSelectElement>('choir-shift').value = String(shift);
+  text(
+    'choir-note',
+    unit?.kind === 'listen'
+      ? `Hear every part together. The next part to sing is ${partTitle(at >= 0 ? at : 0, selected.voice)} (${choralRangeText(selected.lowMidi + shift, selected.highMidi + shift, score.key)}). Choose a part below, then press Sing part. Hear stack is a demonstration only.`
+      : `${partTitle(at >= 0 ? at : 0, selected.voice)} sounds ${choralRangeText(selected.lowMidi + shift, selected.highMidi + shift, score.key)}. Hear stack is a demonstration only; the microphone opens only when you start singing a part.`,
+  );
+}
+/**
+ * Hear stack: every part on one beat grid, the parts already sung on the choir and the rest on the guitar. This never
+ * opens the microphone and nothing is recorded or scored.
+ */
+function hearStack(): void {
+  if (active() || !score || !isChoir()) return;
+  cancelVoiceCheck();
+  player.pause();
+  closeOverlays();
+  const view = choirView(),
+    bpm = bpmNow(),
+    stack = choralStackExercise(score);
+  void audio.playPrepared(
+    (now, delay) => choralStackPlan(score, choirSetting(view), bpm, now + delay),
+    stack,
+    CHOIR_STACK_ID,
+    bpm,
+  );
 }
 /** The range-check flow's words and buttons. It is open only after the learner asked for it. */
 function updateVoiceCheck(): void {
@@ -1251,18 +1460,42 @@ function courseListHtml(stages: readonly string[], s: CourseRowState): string {
     })
     .join('');
 }
+/** A choral part's row says whether it is sung or open; the stack step says what it is for. No tempo language. */
+function choirStateLabel(u: Unit): string {
+  const voice = choralVoiceOf(u.id);
+  return voice ? (partSung(progress, pack.id, voice) ? 'sung' : 'sing this part') : 'hear it';
+}
 function paintCourse(): void {
   const list = units(),
     now = Date.now(),
     row = { units: list, get, now, current: unit?.id, label: stateLabel },
+    choirRow = { ...row, label: choirStateLabel },
     practised = list.some((u) => (get(u.id)?.attempts ?? 0) > 0),
     mapEmpty = practised
       ? ''
-      : '<p class="map-empty muted">No step has been practised yet. Each cell fills in from saved takes: a clean take at a tempo step lights its cell, and the map only ever shows progress saved in this browser.</p>';
+      : '<p class="map-empty muted">No step has been practised yet. Each cell fills in from saved takes: a clean take at a tempo step lights its cell, and the map only ever shows progress saved in this browser.</p>',
+    choir =
+      instrument === 'voice' || isChoir()
+        ? choirListHtml(choirEntries(packs()), isChoir() ? pack.id : '', CHOIR_TIERS)
+        : '';
+  if (isChoir()) {
+    el('course-count').textContent = `· ${choirGainText()}`;
+    if (unit) el('unit-stars').innerHTML = '';
+    el('course-list').innerHTML = choir + courseListHtml(CHOIR_STAGES, choirRow);
+    const journeyRow = { ...choirRow, units: lessonJourneyUnits(list) };
+    journey.paint(() => ({
+      ...journeyRow,
+      score: lessonJourneyScore(CHOIR_STAGES, list),
+      plan: new Set(todayPlan().map((r) => r.unit.id)),
+    }));
+    el('map-count').textContent = `· ${CHOIR_STAGES.length} stages`;
+    el('map-body').innerHTML = mapEmpty + choir + courseListHtml(CHOIR_STAGES, choirRow);
+    return;
+  }
   el('course-count').textContent =
     `· all ${list.filter((u) => !u.sameAs).length} steps · ${starCount(pieceStars(list, get))}`;
   if (unit) el('unit-stars').innerHTML = stepStarsMarkup(list, unit, get, now);
-  el('course-list').innerHTML = courseListHtml(stagesNow(), row);
+  el('course-list').innerHTML = (instrument === 'voice' ? choir : '') + courseListHtml(stagesNow(), row);
   if (isBuiltIn()) {
     // A built-in course is its own stops, grouped by stage, instead of a map of written bars: each lesson in turn.
     const stages = isFoundations() ? FOUNDATIONS_STAGES : VOCAL_STAGES,
@@ -1273,14 +1506,14 @@ function paintCourse(): void {
       plan: new Set(todayPlan().map((r) => r.unit.id)),
     }));
     el('map-count').textContent = `· ${stages.length} stages`;
-    el('map-body').innerHTML = mapEmpty + courseListHtml(stages, row);
+    el('map-body').innerHTML = mapEmpty + (instrument === 'voice' ? choir : '') + courseListHtml(stages, row);
     return;
   }
   journey.paint(() => ({ ...row, score, plan: new Set(todayPlan().map((r) => r.unit.id)) }));
   if (instrument === 'voice') {
-    // Singing's map is the course itself, not hands on the keyboard: every step is a phrase of the melody.
+    // Singing's map is the course itself, and above it the Choir section: the choral packs reached only from here.
     el('map-count').textContent = `· ${SINGING_STAGES.length} stages`;
-    el('map-body').innerHTML = mapEmpty + courseListHtml(SINGING_STAGES, row);
+    el('map-body').innerHTML = mapEmpty + choir + courseListHtml(SINGING_STAGES, row);
     return;
   }
   // The headline progress: a map of the piece from saved progress only.
@@ -1320,7 +1553,27 @@ const courseKey = () => `${pack.id}${courseTag()}`;
 const planUnits = () =>
   isBuiltIn() ? units().map((u, i) => ({ ...u, kind: 'section' as const, bars: [i] })) : units();
 const planCourse = () => ({ ...curriculum, units: planUnits() });
+/** The Choir's own list: every part, the one offered next first. A part is sung or open; there is no tempo ladder. */
+function choirPlan(): PlanRow[] {
+  const suggested = choirSuggested();
+  return lowToHighParts(choirPartsNow())
+    .slice()
+    .sort((a, b) => Number(b.voice === suggested) - Number(a.voice === suggested))
+    .flatMap((part) => {
+      const u = units().find((candidate) => candidate.id === choralUnitId(part.voice));
+      return u
+        ? [
+            {
+              unit: u,
+              reason: partSung(progress, pack.id, part.voice) ? 'Already sung' : 'Sing this part',
+              slot: 'run' as const,
+            },
+          ]
+        : [];
+    });
+}
 function todayPlan(): PlanRow[] {
+  if (isChoir()) return choirPlan();
   const now = Date.now(),
     day = dayOf(now),
     saved = progress.today[courseKey()];
@@ -1338,17 +1591,27 @@ const takesToday = (id: string) => {
   const day = dayOf(Date.now());
   return progress.history.filter((h) => h.piece === pack.id && h.unit === id && dayOf(h.date) === day);
 };
-const isDone = (r: PlanRow) =>
-  r.slot === 'weak'
+const isDone = (r: PlanRow) => {
+  const voice = choralVoiceOf(r.unit.id);
+  if (isChoir() && voice) return partSung(progress, pack.id, voice);
+  return r.slot === 'weak'
     ? !(progress.weakSpots[courseKey()] ?? []).some((s) => s.unit === r.unit.id && s.due <= Date.now())
     : rowDone(r, get(r.unit.id), takesToday(r.unit.id), Date.now());
-/** Where a visit lands: the first unfinished row of today's plan. */
+};
+/** Where a visit lands: the part offered next in the Choir, else the first unfinished row of today's plan. */
 const landing = () => {
+  if (isChoir()) {
+    const next = choirSuggested(),
+      wanted = next ? choralUnitId(next) : '',
+      first = units().find((u) => u.kind !== 'listen');
+    return (wanted && units().some((u) => u.id === wanted) ? wanted : first?.id) ?? units()[0].id;
+  }
   const plan = todayPlan();
   return (plan.find((r) => !isDone(r)) ?? plan[0])?.unit.id ?? units()[0].id;
 };
 /** The next step: today's first unfinished row, then fresh suggestions once the plan is done. Continuing is always allowed. */
 function nextRow(): PlanRow | undefined {
+  if (isChoir()) return choirPlan().find((r) => r.unit.id !== unit?.id && !isDone(r));
   const fresh = suggestToday(planCourse(), get, Date.now(), progress.weakSpots[courseKey()] ?? []);
   return (
     [...todayPlan(), ...fresh].find((r) => r.unit.id !== unit.id && !isDone(r)) ??
@@ -1372,7 +1635,7 @@ function paintToday(): void {
               : undefined,
           bars = w ? ` · ${escape(barsText(problemNumbers(p.unit, { from: w.from, to: w.to, lead: false })))}` : '',
           weak = w ? ` data-weak="${w.from}-${w.to}"` : '';
-        return `<li><button class="today-step${done[i] ? ' done' : ''}" data-unit="${escape(p.unit.id)}"${weak} aria-current="${p.unit.id === unit?.id}"><span>${done[i] ? '<span class="tick" aria-hidden="true">✓</span> ' : ''}${escape(p.unit.title)}</span><span class="muted">${done[i] ? 'done today' : `${escape(p.reason)}${bars}`} · ${escape(stateLabel(p.unit))}</span></button></li>`;
+        return `<li><button class="today-step${done[i] ? ' done' : ''}" data-unit="${escape(p.unit.id)}"${weak} aria-current="${p.unit.id === unit?.id}"><span>${done[i] ? '<span class="tick" aria-hidden="true">✓</span> ' : ''}${escape(p.unit.title)}</span><span class="muted">${done[i] ? 'done today' : `${escape(p.reason)}${bars}`} · ${escape(isChoir() ? choirStateLabel(p.unit) : stateLabel(p.unit))}</span></button></li>`;
       })
       .join('') +
       (finished
@@ -1440,7 +1703,7 @@ function paintJournal(): void {
     : '<p class="muted">Completed takes from this browser will appear here.</p>';
 }
 function otherPart(): XEvent[] {
-  if (isBuiltIn()) return [];
+  if (isBuiltIn() || isChoir()) return [];
   if (!el<HTMLInputElement>('piece-backing').checked || audio.mode !== 'headphones') return [];
   if (pieceCourse()) {
     const hands = spot?.hands ?? unit.hands;
@@ -1489,6 +1752,26 @@ async function start(kind: 'practice' | 'demo' | 'creative', place?: number): Pr
     document.querySelector('main.piece')!.classList.remove('slot-taken', 'card-open');
     shown.delete('stage');
     layoutLane();
+  }
+  if (isChoir()) {
+    // Singing only: the stack is a demonstration (no microphone), and a part is the ordinary sung take at its own
+    // octave shift. Nothing here opens the microphone until this call, which only the Sing part / Listen tap makes.
+    if (unit.kind === 'listen') {
+      hearStack();
+      return;
+    }
+    audio.offsetLatency = progress.latency;
+    await audio.start(
+      exercise,
+      unit.id,
+      bpmNow(),
+      kind === 'creative' ? 'practice' : kind,
+      0,
+      progress.offset,
+      false,
+      [],
+    );
+    return;
   }
   if (unit.kind === 'listen') {
     listenId = key(unit.id);
@@ -1698,7 +1981,11 @@ audio.onTake = (take) => {
   // The take's own coaching line stays on the card (an untrusted take's reason is already on its score); the question is asked once, above the answer buttons.
   el('piece-fix').textContent = (
     (!result.trusted ? '' : clean ? result.feedback : `One thing to try: ${result.feedback}`) +
-    (timed(take) ? '' : ' Timing is an estimate until you calibrate; tempo steps wait for calibration.') +
+    (timed(take)
+      ? ''
+      : isChoir()
+        ? ' Timing is an estimate until you calibrate.'
+        : ' Timing is an estimate until you calibrate; tempo steps wait for calibration.') +
     (autoCount
       ? ` ${autoCount} note${autoCount > 1 ? 's' : ''} out of reach of the computer keys ${autoCount > 1 ? 'were' : 'was'} played for you and not graded.`
       : '')
@@ -1720,9 +2007,17 @@ audio.onTake = (take) => {
     el('piece-comfort-ask').innerHTML =
       `${escape(ask.trim())} <span class="comfort-default">${escape(space ?? '')}</span>`;
     const owner = units().find((x) => x.id === take.unit),
-      lines = owner && pending ? answerLines(owner, pending.before, takeFacts(pending), now) : undefined;
-    el('piece-comfortable-note').textContent = lines?.comfortable ?? '';
-    el('piece-struggling-note').textContent = lines?.struggling ?? '';
+      lines = owner && pending ? answerLines(owner, pending.before, takeFacts(pending), now) : undefined,
+      choir = (comfortable: boolean) =>
+        !result.trusted
+          ? 'Not scored, so this take changes nothing.'
+          : comfortable === false
+            ? 'This part stays open. Nothing is taken away.'
+            : result.score >= CLEAN
+              ? 'Adds this part to your choir.'
+              : 'A take at 80% or better, felt comfortable, adds this part.';
+    el('piece-comfortable-note').textContent = isChoir() ? choir(true) : (lines?.comfortable ?? '');
+    el('piece-struggling-note').textContent = isChoir() ? choir(false) : (lines?.struggling ?? '');
   }
   el('piece-score').hidden = isSpot;
   el('piece-take-status').textContent = isSpot ? '' : takeStatus(result);
@@ -1977,12 +2272,75 @@ function nextTake(comfortable: boolean): AdvanceEvent | undefined {
   return change.event;
 }
 /**
+ * A choral part's answer: the take is recorded through recordPartSung at the octave it was sung at, and the next part
+ * is offered. Nothing starts a take here: the microphone still waits for an explicit Sing part tap.
+ */
+function answerChoralPart(comfortable: boolean): void {
+  const done = pending;
+  if (!done?.take.result) return;
+  const voice = choralVoiceOf(done.take.unit);
+  if (!voice) return;
+  endReveal();
+  const result = done.take.result,
+    now = Date.now(),
+    ordered = lowToHighParts(choirPartsNow()),
+    title = partTitle(
+      Math.max(
+        0,
+        ordered.findIndex((part) => part.voice === voice),
+      ),
+      voice,
+    ),
+    recorded = recordPartSung(progress, {
+      piece: pack.id,
+      voice,
+      now,
+      result: { trusted: result.trusted, score: result.score },
+      comfortable,
+      shift: choirShift(voice),
+    });
+  // recordPartSung returns a copy; the page's one progress object takes its units (the rest is untouched).
+  progress.units = recorded.progress.units;
+  done.entry.clean = recorded.first;
+  pending = undefined;
+  choice = undefined;
+  offer = undefined;
+  el('piece-result').hidden = true;
+  ladderSaid = recorded.message;
+  lastTake = recorded.first ? `${title}: part sung` : recorded.message;
+  if (recorded.first) {
+    progress.log = logDay(progress.log, now, { clean: 1 });
+    session.notes.push(`${title}: part sung`);
+  }
+  const next = choirSuggested(),
+    nextTitle = next
+      ? partTitle(
+          Math.max(
+            0,
+            ordered.findIndex((part) => part.voice === next),
+          ),
+          next,
+        )
+      : '';
+  persist();
+  paintCourse();
+  paintToday();
+  paintChoir();
+  showStatus(recorded.first && next ? `${recorded.message} Next: ${nextTitle}.` : recorded.message);
+  (document.activeElement as HTMLElement | null)?.blur();
+  if (rendered(el('piece-start'))) el('piece-start').focus();
+}
+/**
  * The learner's own comfort answer, then the next take. Confirmed progress gets a moment scaled by how rare it is:
  * learned, a review passed and a clean first take on a new day are the biggest; a step up or a certification is
  * medium; a fade step is small; holding or stepping down gets none. Learned and review leave the next choice to the learner.
  */
 function answer(comfortable: boolean): void {
   if (!pending || active() || after) return;
+  if (isChoir() && choralVoiceOf(pending.take.unit)) {
+    answerChoralPart(comfortable);
+    return;
+  }
   endReveal();
   const taken = pending?.take,
     place = pending?.place,
@@ -2164,7 +2522,7 @@ function scheduleRepeat(): void {
 }
 /** The Loop bars control: any A–B range of the step, by play-order position, with an optional repeat. */
 function paintRange(running: boolean): void {
-  const offered = Boolean(unit) && spotOffered(spotInstrument(), unit),
+  const offered = Boolean(unit) && !isChoir() && spotOffered(spotInstrument(), unit),
     short = Boolean(unit) && !offered && !spot && unit.kind !== 'listen' && unit.bars.length < 2,
     visible = Boolean(unit) && (offered || Boolean(spot) || short);
   if (shown.get('range:hidden') !== String(!visible)) {
@@ -2353,8 +2711,23 @@ const pressCourse = () => {
   el('stage-inst-voice').setAttribute('aria-pressed', String(instrument === 'voice'));
   paintSettings();
 };
+/** Leaving the Choir for another instrument: open the last ordinary piece, or Gymnopédie when none is remembered. */
+function leaveChoir(target: 'piano' | 'guitar' | 'voice'): void {
+  cancelVoiceCheck();
+  instrument = target;
+  progress.selected.instrument = target;
+  progress.selected.unit = '';
+  if (target === 'guitar') inputPrefs.guitar = 'piece';
+  saveInput();
+  loadPack(inputPrefs.piece && inputPrefs.piece !== pack.id ? inputPrefs.piece : DEFAULT_PIECE_ID);
+}
 const chooseCourse = (next: 'piano' | 'piece' | 'accompany' | 'voice') => {
   if (active() || isBuiltIn()) return;
+  if (isChoir()) {
+    if (next === 'voice') return;
+    leaveChoir(next === 'piano' ? 'piano' : 'guitar');
+    return;
+  }
   const same =
     next === 'voice'
       ? instrument === 'voice'
@@ -2382,6 +2755,10 @@ el('inst-accompany').onclick = () => chooseCourse('accompany');
  */
 const stageSwitch = (target: 'guitar' | 'piano' | 'voice') => {
   if (active()) return;
+  if (isChoir()) {
+    if (target !== 'voice') leaveChoir(target);
+    return;
+  }
   const next = switchInstrumentTarget(target, pack?.id ?? '', inputPrefs.piece),
     same = next.pack === pack?.id && next.instrument === instrument && (target !== 'guitar' || pieceCourse());
   if (same) return;
@@ -2492,6 +2869,41 @@ el('piece-demo').onclick = () => {
 el('piece-create').onclick = () => {
   void start('creative');
 };
+/**
+ * The Choir's controls. Picking a part only loads its take; picking an octave only reloads it at that shift. The
+ * microphone is never touched here, and Hear stack is a demonstration.
+ */
+el('choir-hear').onclick = () => hearStack();
+el('choir-parts').onclick = (event) => {
+  if (active() || !isChoir()) return;
+  const button = (event.target as HTMLElement).closest<HTMLElement>('[data-part]'),
+    voice = button?.dataset.part,
+    chosen = voice ? units().find((u) => u.id === choralUnitId(voice)) : undefined;
+  if (chosen) selectUnit(chosen.id);
+};
+el<HTMLSelectElement>('choir-shift').onchange = () => {
+  if (active() || !isChoir()) return;
+  const voice = choirSelected(),
+    value = Number(el<HTMLSelectElement>('choir-shift').value);
+  if (!voice || (value !== -12 && value !== 0 && value !== 12)) {
+    paintChoir();
+    return;
+  }
+  saveChoralShift(pack.id, voice, value);
+  if (unit.kind === 'listen') {
+    paintChoir();
+    return;
+  }
+  selectUnit(unit.id);
+};
+for (const id of ['course-list', 'map-body'])
+  el(id).addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-choir]');
+    if (!button || active()) return;
+    closeOverlays();
+    progress.selected.unit = '';
+    loadPack(button.dataset.choir!);
+  });
 // Open-string reference tones: the guitar voice only, so the microphone never opens and nothing is graded.
 const pitchClass = (midi: number) => noteName(midi).replace(/\d+$/, '');
 el('string-tones').innerHTML = [...openStrings]
@@ -2514,7 +2926,7 @@ el<HTMLInputElement>('piece-first-demo').onchange = () => {
   saveInput();
 };
 el('piece-listen').onclick = () => {
-  if (isBuiltIn()) return;
+  if (isBuiltIn() || isChoir()) return;
   const piece = pieceCourse(),
     listen = (piece ? pUnits : curriculum.units).find((u) => u.kind === 'listen')!;
   const ex = piece ? pieceExercise(score, pieceArr, listen) : exerciseFor(score, listen);
@@ -2929,6 +3341,14 @@ el<HTMLInputElement>('piece-goal').onchange = () => {
   if (isBuiltIn()) {
     // A built-in course keeps each lesson's own goal tempo; this field only shows the course's top tempo.
     el<HTMLInputElement>('piece-goal').value = String(goal());
+    return;
+  }
+  if (isChoir()) {
+    // The Choir has one tempo per piece, not a ladder; keep the parts and move the written speed.
+    progress.goals[pack.id] = value;
+    sUnits = choralUnits(score, value);
+    curriculum = { ...curriculum, units: sUnits, goalBpm: value };
+    selectUnit(unit.id);
     return;
   }
   progress.goals[pack.id] = value;
@@ -3530,6 +3950,8 @@ function paint(): void {
       'voice-ref-tone',
       'voice-check-start',
       'voice-check-stop',
+      'choir-hear',
+      'choir-shift',
     ])
       // A built-in course keeps each lesson's own goal tempo, so its goal field stays disabled even while nothing runs.
       disable(id, id === 'piece-goal' ? running || isBuiltIn() : running);
@@ -3908,7 +4330,7 @@ const html = (id: string, value: string) => {
  * saved with progress. Free tempo and spot practice dim the ladder and hide the pips.
  */
 function paintPips(p: UnitProgress): void {
-  if (unit.kind === 'listen' || unit.sameAs) {
+  if (unit.kind === 'listen' || unit.sameAs || isChoir()) {
     html('piece-pips', '');
     return;
   }
@@ -3953,6 +4375,37 @@ function paintPips(p: UnitProgress): void {
 }
 /** NEXT TAKE and LAST TAKE. Written through text(), so a frame that changes nothing writes nothing and the status region stays quiet. */
 function paintLoop(p: UnitProgress, running: boolean): void {
+  if (isChoir()) {
+    const card = !el('piece-result').hidden,
+      waiting = Boolean(pending) && !running,
+      saying = running
+        ? audio.plan?.kind === 'practice'
+          ? `Singing ${unit.title}.`
+          : 'Listening to every part together.'
+        : unit.kind === 'listen'
+          ? 'Hear every part together, then sing one part.'
+          : `Sing ${unit.title}. ${choirGainText()}: 80% or better, felt comfortable, adds this part to your choir.`;
+    nextAction = undefined;
+    text(
+      'piece-next-text',
+      waiting ? 'Answer first: how did that take feel? ↑ comfortable · ↓ needs more room.' : saying,
+    );
+    text('piece-next-muted', 'A part is sung or open. There is no tempo ladder in the Choir.');
+    text('piece-about-muted', 'A part is sung or open. There is no tempo ladder in the Choir.');
+    text('piece-next-action', '');
+    if (shown.get('next:action') !== 'false') {
+      shown.set('next:action', 'false');
+      el('piece-next-action').hidden = true;
+    }
+    disable('piece-next-action', true);
+    text('piece-last-text', lastTake);
+    const lastKey = `${Boolean(lastTake)}${card}${running}`;
+    if (shown.get('last') !== lastKey) {
+      shown.set('last', lastKey);
+      el('piece-last-take').hidden = !lastTake || running || card;
+    }
+    return;
+  }
   const step = spot ? current() : p,
     card = !el('piece-result').hidden;
   const next = nextLine(

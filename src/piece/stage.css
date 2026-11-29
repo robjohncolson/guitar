@@ -590,6 +590,107 @@ main.piece .syllable-toggle button[aria-pressed='true'] {
 main.piece .syllable-toggle button:disabled {
   opacity: 0.5;
 }
+/* The Choir section under Singing: the part list, the octave choice and the stack button. Lavender accent, theme
+   tokens only. A row says whether a part is sung or open; nothing here is a deficit. */
+main.piece .choir {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4) 0;
+  min-width: 0;
+}
+main.piece .choir-gain {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent-singing);
+}
+main.piece .choir-parts {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+main.piece .choir-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  padding: 7px var(--sp-2);
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+main.piece .choir-part:hover,
+main.piece .choir-part:focus-visible {
+  background: var(--surface);
+}
+main.piece .choir-part[aria-pressed='true'] {
+  border-color: var(--accent-singing);
+  background: var(--surface);
+}
+main.piece .choir-part.sung .choir-part-name {
+  color: var(--accent-singing);
+}
+main.piece .choir-part.next .choir-part-status {
+  color: var(--accent-singing);
+  font-weight: 600;
+}
+main.piece .choir-part-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+main.piece .choir-part-range,
+main.piece .choir-part-status {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+main.piece .choir-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+main.piece .choir-controls label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+main.piece .choir-controls select {
+  padding: 5px 7px;
+  border: 1px solid var(--outline);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-xs);
+}
+main.piece .choir-controls button {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+main.piece .choir-controls button:disabled {
+  opacity: 0.5;
+}
+main.piece .choir-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
 main.piece .lane-wrap {
   height: 300px;
   border-width: 1px 0;

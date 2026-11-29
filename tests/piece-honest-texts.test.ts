@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import frereJacques from '../src/piece/packs/frere-jacques.piece.txt?raw';
 import gymnopedie from '../src/piece/packs/gymnopedie-1.piece.txt?raw';
 import { compile } from '../src/piece/notation';
 import { buildCurriculum, exerciseFor, type Unit } from '../src/piece/curriculum';
@@ -7,6 +8,8 @@ import { noteName, type Score } from '../src/piece/score';
 import { arrange, guitarExerciseFor, guitarUnits, patternText } from '../src/piece/guitar';
 import { arrangePiece, checkedText, guitarPieceUnits, pieceExercise } from '../src/piece/solo';
 import type { Exercise, XEvent } from '../src/piece/exercise';
+import { choralUnits, choirPartsHtml } from '../src/piece/choral-view';
+import { choralParts } from '../src/piece/choral';
 import { longPiece } from './helpers/long-piece';
 
 /** A small original piece for these checks. */
@@ -234,4 +237,29 @@ it("changes only names: every drill's id and notes are as HEAD (46e6bc8) made th
             specs.push(ser(drillExercise({ kind, tonic, mode, hands: [...hands], octaves, piece: -5 }, 'x', 'x')));
   expect([parts.length, fnv(parts.join('\n'))]).toEqual([313, '1e31a83f']);
   expect([specs.length, fnv(specs.join('\n'))]).toEqual([648, '3e9e3b27']);
+});
+
+it('describes the Choir as parts sung, with no lyrics and no deficit framing', () => {
+  const score = compile(frereJacques).score!,
+    parts = choralParts(score),
+    copy = [
+      ...choralUnits(score).flatMap((u) => [u.title, u.goal, u.why]),
+      choirPartsHtml({
+        parts,
+        sung: ['p1'],
+        shifts: {},
+        piece: 'frere-jacques',
+        selected: 'p2',
+        suggested: 'p2',
+        range: { lowMidi: 48, highMidi: 69 },
+        key: score.key,
+      }),
+    ].join(' ');
+  // Gains only: a part is sung or open; nothing is lost, missed, failing or chained to a day.
+  expect(copy).not.toMatch(/streak|chain|lost|los[ei]|failing|failed|behind|missed|missing|remain|yet to|left to/i);
+  expect(copy).not.toMatch(/\bwords\b|\blyrics?\b/i);
+  expect(copy).toMatch(/part sung|sung|open/i);
+  // Choral packs carry no words of their own: no W:/w: lyric line and no lyric field in the text.
+  expect(frereJacques).not.toMatch(/^\s*[Ww]:/m);
+  expect(frereJacques).not.toMatch(/\blyric\b/i);
 });
