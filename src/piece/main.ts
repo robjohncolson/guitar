@@ -562,6 +562,10 @@ function paintWait(): void {
 let laneLine = '';
 /** Guitar is the written piece on the fretboard. Accompany is the chord course, unchanged. */
 const pieceCourse = () => instrument === 'guitar' && inputPrefs.guitar !== 'accompany';
+/** Singing and the Choir draw their target notes in lavender, so their lane help never calls them green. */
+function voiceLaneHelp() {
+  return 'Pitch runs up the lane · lavender target notes show the melody · your voice is the amber line while you sing · a guide only, recorded takes are graded after you stop';
+}
 function paintLaneHelp(): void {
   if (!exercise) return;
   const out = reachSplit(exercise).auto.reduce((n, e) => n + e.notes.length, 0);
@@ -575,7 +579,7 @@ function paintLaneHelp(): void {
     instrument === 'piano'
       ? `Left hand blue · right hand green · numbers are suggested fingers${usingKeys() ? ` · your keys light amber · letters are computer keys (Z row and Q row), left/right arrows change octave · ${midi}${out ? ` · ${out} note${out > 1 ? 's' : ''} out of reach of the keys (dimmed) will be played for you` : ''}` : ''}`
       : instrument === 'voice'
-        ? 'Pitch runs up the lane · green target notes show the melody · your voice is the amber line while you sing · a guide only, recorded takes are graded after you stop'
+        ? voiceLaneHelp()
         : pieceCourse() && bothLayers
           ? 'Thin string at the top · blue is bass, green is melody · numbers are frets'
           : `Thin string at the top · numbers are frets${exercise.capo ? ` from the capo at ${exercise.capo}` : ''} · brackets are strums or pinches`;

@@ -326,6 +326,19 @@ describe('the Choir is wired to the existing Singing take flow', () => {
     expect(source.match(/audio\.startRangeCheck\(/g) ?? []).toHaveLength(1);
   });
 
+  it('names the Choir’s target notes lavender, the colour the lane draws them, and never green', () => {
+    const help = block('function voiceLaneHelp', 'function paintLaneHelp'),
+      voiceLaneHelp = new Function(`${help}; return voiceLaneHelp;`)() as () => string;
+    expect(voiceLaneHelp()).toContain('lavender target notes show the melody');
+    expect(voiceLaneHelp()).not.toMatch(/green/i);
+    expect(voiceLaneHelp()).toContain('your voice is the amber line');
+    // Singing and the Choir both take this branch; the piano and guitar help lines keep their own colours.
+    const paint = block('function paintLaneHelp', 'const heard');
+    expect(paint).toContain('? voiceLaneHelp()');
+    expect(paint).toContain('Left hand blue · right hand green');
+    expect(paint).toContain('blue is bass, green is melody');
+  });
+
   it('shows the range gained across every registered choral pack as one line', () => {
     expect(block('const choirRangeSets', 'const toleranceKey')).toContain('choirEntries(packs())');
     expect(block('const choirRangeSets', 'const toleranceKey')).toContain('totalPartsSung(progress, choirRangeSets())');
