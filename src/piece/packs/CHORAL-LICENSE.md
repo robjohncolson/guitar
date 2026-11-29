@@ -61,17 +61,57 @@ Choral packs are transcribed from the source MIDI named below; ABC or LilyPond f
 - **Arrangement:** The standard SATB doxology: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. One verse only, all 52 quarter-notes of it, in thirteen 4/4 bars. This MIDI has no separate introduction before verse 1; the verse begins at beat 0 and every later repeat is dropped. Notes held across a bar line are tied.
 - **Test fixture:** `tests/fixtures/choral/praise-god-old-100th.mid`
 
+### Amazing Grace
+
+- **Pack:** `amazing-grace.piece.txt`
+- **Composer:** Words: John Newton, 1779 (last verse author unknown, before 1829). Music: New Britain, James P. Carrell and David L. Clayton, 1831. Setting: Edwin Othello Excell, 1900
+- **Source:** Open Hymnal Project, 2006 Revision, after *Joy to the World* (1915), Hymn 209, ed. E. O. Excell — https://openhymnal.org/Midi/Amazing_Grace-New_Britain.mid
+- **Source file:** https://openhymnal.org/Midi/Amazing_Grace-New_Britain.mid
+- **Licence:** Public domain (words, music and setting). The Open Hymnal ABC states `copyright: public domain`.
+- **Credit:** Open Hymnal Project; setting by Edwin Othello Excell, after James P. Carrell and David L. Clayton's New Britain.
+- **Arrangement:** The standard SATB hymn: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. Verse 1 only: the source opens with a four-bar soprano-only introduction, and the verse begins when all four parts enter at beat 12 (a one-beat pickup in 3/4) and ends where the second verse begins. All later verses are dropped. Seventeen bars: a one-beat pickup, fifteen full 3/4 bars and a two-beat close; notes held across a bar line are tied.
+- **Test fixture:** `tests/fixtures/choral/amazing-grace.mid`
+
+### Holy, Holy, Holy
+
+- **Pack:** `holy-holy-holy.piece.txt`
+- **Composer:** Words: Reginald Heber, 1826. Music: Nicaea, John Bacchus Dykes, 1861. Setting: Hymns Ancient and Modern, 1869
+- **Source:** Open Hymnal Project, 2005 Revision, after *Hymns Ancient and Modern*, 1869, hymn 135 — https://openhymnal.org/Midi/Holy_Holy_Holy-Nicaea.mid
+- **Source file:** https://openhymnal.org/Midi/Holy_Holy_Holy-Nicaea.mid
+- **Licence:** Public domain (words, music and setting). The Open Hymnal ABC states `copyright: public domain`.
+- **Credit:** Open Hymnal Project; music by John Bacchus Dykes, setting from *Hymns Ancient and Modern*.
+- **Arrangement:** The standard SATB hymn: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. Verse 1 only: the source opens with a two-bar soprano-only introduction, and the verse begins when all four parts enter at beat 8 and ends where the second verse begins. All later verses are dropped. Sixteen 4/4 bars; the raised fourth is spelled G-sharp and the lowered seventh C-natural, as the source ABC writes them.
+- **Test fixture:** `tests/fixtures/choral/holy-holy-holy.mid`
+
+### O Sacred Head, Now Wounded
+
+- **Pack:** `o-sacred-head.piece.txt`
+- **Composer:** Words: attr. Bernard of Clairvaux, tr. James W. Alexander, 1830. Music: Hans Leo Hassler, 1601, adapted and set by J. S. Bach, 1729 (Passion Chorale / Herzlich tut mich verlangen)
+- **Source:** Open Hymnal Project, 2007 Revision, after the Episcopal Hymnal, 1916, Hymn 158 — https://openhymnal.org/Midi/O_Sacred_Head_Now_Wounded-Passion_Chorale-Herzlich_Tut_Mich_Verlangen.mid
+- **Source file:** https://openhymnal.org/Midi/O_Sacred_Head_Now_Wounded-Passion_Chorale-Herzlich_Tut_Mich_Verlangen.mid
+- **Licence:** Public domain (words, music and Bach setting). The Open Hymnal ABC states `copyright: public domain`.
+- **Credit:** Open Hymnal Project; music by Hans Leo Hassler, adapted and set by J. S. Bach, after the Episcopal Hymnal, 1916, Hymn 158.
+- **Arrangement:** The standard SATB chorale: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. Verse 1 only: the source opens with a two-bar soprano-only introduction, and the verse begins when all four parts enter at beat 8 (a one-beat pickup in 4/4) and ends where the second verse begins. All later verses are dropped. Seventeen bars: a one-beat pickup, fifteen full 4/4 bars and a three-beat close. The sounding key is A minor with no key signature, so the leading tone G-sharp, the raised third C-sharp, the raised sixth F-sharp and the lowered second B-flat are spelled explicitly, as the source ABC writes them.
+- **Test fixture:** `tests/fixtures/choral/o-sacred-head.mid`
+
+### Be Thou My Vision
+
+- **Pack:** `be-thou-my-vision.piece.txt`
+- **Composer:** Words: attr. Dallan Forgaill, 8th century; tr. Mary Byrne, 1905, and Eleanor Hull, 1912. Music: Slane, traditional Irish. Setting: Mark Hamilton Dewey, 2007, released to the public domain
+- **Source:** Open Hymnal Project, 2008 Revision — https://openhymnal.org/Midi/Be_Thou_My_Vision-Slane.mid
+- **Source file:** https://openhymnal.org/Midi/Be_Thou_My_Vision-Slane.mid
+- **Licence:** Public domain. The setting's new portions were dedicated to the public domain by Mark Hamilton Dewey on 27 July 2007; the Open Hymnal ABC states `copyright: public domain`.
+- **Credit:** Mark Hamilton Dewey, who set the tune and released that setting to the public domain; Open Hymnal Project; the traditional Irish tune Slane.
+- **Arrangement:** The standard SATB setting: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. Verse 1 only: the source opens with a four-bar soprano-only introduction, and the verse begins when all four parts enter at beat 12 and ends where the second verse begins. All later verses are dropped. Sixteen 3/4 bars. The key is E-flat major, so the lowered fourth is spelled A-flat (not G-sharp), as the source ABC writes it.
+- **Test fixture:** `tests/fixtures/choral/be-thou-my-vision.mid`
+
 ## Planned starter set
 
 These entries are reserved here so that each later pack has its attribution ready. A row is a licence and source record, not a claim that the pack is already bundled.
 
 | Piece | Source | Licence and credit |
 | --- | --- | --- |
-| Amazing Grace (New Britain) | Open Hymnal Project, 2006 Revision; setting by Edwin Othello Excell, 1900 — https://openhymnal.org/Midi/Amazing_Grace-New_Britain.mid | Public domain; Open Hymnal Project |
-| Holy, Holy, Holy (Nicaea) | Open Hymnal Project, 2005 Revision; John Bacchus Dykes, 1861 — https://openhymnal.org/Midi/Holy_Holy_Holy-Nicaea.mid | Public domain; Open Hymnal Project |
-| O Sacred Head, Now Wounded (Passion Chorale) | Open Hymnal Project, 2007 Revision, after the Episcopal Hymnal, 1916, Hymn 158 — https://openhymnal.org/Midi/O_Sacred_Head_Now_Wounded-Passion_Chorale-Herzlich_Tut_Mich_Verlangen.mid | Public domain; Open Hymnal Project |
 | Aus meines Herzens Grunde (Chorale 1), BWV 269 | Mutopia Project piece 378, typeset by Laurent Ducos (Mutopia-2013/03/22-378) — https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=378 | Public domain; credit Laurent Ducos and the Mutopia Project |
-| Be Thou My Vision (Slane) | Open Hymnal Project, 2008 Revision; setting by Mark Hamilton Dewey, 2007 — https://openhymnal.org/Midi/Be_Thou_My_Vision-Slane.mid | Public domain, including Dewey's 2007 dedication; credit Mark Hamilton Dewey and Open Hymnal Project |
 
 Not bundled, and not to be bundled: the music21 corpus Bach chorales, craigsapp/KernScores encodings (CC BY-NC-SA), CPDL License editions, and Open Hymnal settings credited to the 1931 Evangelical Lutheran Hymn-Book.
 

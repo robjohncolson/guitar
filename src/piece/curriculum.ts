@@ -23,6 +23,10 @@ export const CHOIR_PACKS: readonly ChoirPack[] = [
   { id: 'viva-la-musica', tier: 0 },
   { id: 'tallis-canon', tier: 0 },
   { id: 'praise-god-old-100th', tier: 1 },
+  { id: 'amazing-grace', tier: 1 },
+  { id: 'holy-holy-holy', tier: 1 },
+  { id: 'o-sacred-head', tier: 1 },
+  { id: 'be-thou-my-vision', tier: 1 },
 ];
 /** The stages of one choral pack: hear every part together, then sing a part. */
 export const CHOIR_STAGES = ['Hear the stack', 'Sing the parts'];

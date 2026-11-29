@@ -1,0 +1,120 @@
+% Amazing Grace (New Britain), the standard SATB setting from the Open Hymnal Project's 2006 Revision after Edwin
+% Othello Excell (1900). Transcribed from the Open Hymnal MIDI, whose tracks are soprano, alto, tenor and bass in
+% order. The source opens with a four-bar soprano-only introduction; verse 1 begins when all four parts enter at
+% beat 12 (a one-beat pickup in 3/4) and ends where the second verse begins. Only that one verse is kept. Notes
+% held across a bar line are tied. Checked note for note (pitch and onset) against the trimmed MIDI in
+% tests/piece-choral-packs.test.ts. No lyrics are kept: choral mode sings la, solfège or note names.
+title: Amazing Grace
+composer: Words: John Newton, 1779 (last verse author unknown, before 1829). Music: New Britain, James P. Carrell and David L. Clayton, 1831. Setting: Edwin Othello Excell, 1900
+source: Open Hymnal Project, 2006 Revision, https://openhymnal.org/Midi/Amazing_Grace-New_Britain.mid
+licence: Public domain (words, music and setting). The Open Hymnal ABC states "copyright: public domain".
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 1#
+mode: major
+time: 3/4
+tempo: q=100
+voices: sop@1:R alt@1:L ten@2:R bas@2:L
+== 1 partial
+sop: d4:4
+alt: b3:4
+ten: g3:4
+bas: g2:4
+
+== 2
+sop: g4:2 b4:8 g4:8
+alt: b3:2 d4:4
+ten: d3:2 g3:4
+bas: g2:2 g2:8 b2:8
+
+== 3
+sop: b4:2 a4:4
+alt: d4:2 c4:4
+ten: g3:2 f#3:4
+bas: d3:2 d3:4
+
+== 4
+sop: g4:2 e4:4
+alt: b3:2 c4:4
+ten: g3:2 g3:4
+bas: e3:2 c3:4
+
+== 5
+sop: d4:2 d4:4
+alt: b3:2 b3:4
+ten: g3:2 g3:4
+bas: g2:2 g2:4
+
+== 6
+sop: g4:2 b4:8 g4:8
+alt: b3:2 d4:4
+ten: d3:2 g3:4
+bas: g2:2 g2:8 b2:8
+
+== 7
+sop: b4:2 a4:4
+alt: d4:2 d4:4
+ten: g3:2 f#3:4
+bas: d3:2 c3:4
+
+== 8
+sop: d5:2.~
+alt: d4:2.~
+ten: g3:2.~
+bas: b2:2.~
+
+== 9
+sop: d5:2 b4:4
+alt: d4:2 d4:4
+ten: g3:2 g3:4
+bas: b2:2 g2:4
+
+== 10
+sop: d5:4. b4:8 d5:8 b4:8
+alt: d4:2 d4:4
+ten: b3:4. g3:8 b3:8 g3:8
+bas: g3:2 g3:4
+
+== 11
+sop: g4:2 d4:4
+alt: d4:2 d4:4
+ten: g3:2 g3:4
+bas: b2:2 b2:4
+
+== 12
+sop: e4:4. g4:8 g4:8 e4:8
+alt: c4:4. d4:8 c4:4
+ten: g3:2 e3:8 g3:8
+bas: c3:4. b2:8 c3:4
+
+== 13
+sop: d4:2 d4:4
+alt: b3:2 d4:4
+ten: g3:2 g3:4
+bas: g2:2 b2:4
+
+== 14
+sop: g4:2 b4:8 g4:8
+alt: b3:2 d4:4
+ten: g3:2 g3:8 b3:8
+bas: e3:2 d3:4
+
+== 15
+sop: b4:2 a4:4
+alt: g4:2 f#4:4
+ten: d4:2 c4:4
+bas: d3:2 d3:4
+
+== 16
+sop: g4:2.~
+alt: d4:2.~
+ten: b3:2.~
+bas: g3:2.~
+
+== 17 partial
+sop: g4:2
+alt: d4:2
+ten: b3:2
+bas: g3:2

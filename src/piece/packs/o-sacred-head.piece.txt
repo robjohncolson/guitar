@@ -1,0 +1,123 @@
+% O Sacred Head, Now Wounded, the Passion Chorale (Herzlich tut mich verlangen) by Hans Leo Hassler (1601), set
+% by J. S. Bach (1729), from the Open Hymnal Project's 2007 Revision after the Episcopal Hymnal, 1916, Hymn 158.
+% Transcribed from the Open Hymnal MIDI, whose tracks are soprano, alto, tenor and bass in order. The source opens
+% with a two-bar soprano-only introduction; verse 1 begins when all four parts enter at beat 8 (a one-beat pickup
+% in 4/4) and ends where the second verse begins. Only that one verse is kept. The sounding key is A minor, which
+% the source writes with no key signature; the leading tone G-sharp, the raised third C-sharp, the raised sixth
+% F-sharp and the lowered second B-flat are spelled explicitly, as the source ABC writes them. Notes held across a
+% bar line are tied. Checked note for note (pitch and onset) against the trimmed MIDI in
+% tests/piece-choral-packs.test.ts. No lyrics are kept: choral mode sings la, solfège or note names.
+title: O Sacred Head, Now Wounded
+composer: Words: attr. Bernard of Clairvaux, tr. James W. Alexander, 1830. Music: Hans Leo Hassler, 1601, adapted and set by J. S. Bach, 1729 (Passion Chorale / Herzlich tut mich verlangen)
+source: Open Hymnal Project, 2007 Revision, https://openhymnal.org/Midi/O_Sacred_Head_Now_Wounded-Passion_Chorale-Herzlich_Tut_Mich_Verlangen.mid
+licence: Public domain (words, music and Bach setting). The Open Hymnal ABC states "copyright: public domain".
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 0
+mode: minor
+time: 4/4
+tempo: q=100
+voices: sop@1:R alt@1:L ten@2:R bas@2:L
+== 1 partial
+sop: e4:4
+alt: c4:4
+ten: g3:4
+bas: c3:4
+
+== 2
+sop: a4:4 g4:4 f4:4 e4:4
+alt: c4:4 c4:4 c4:8 d4:8 d4:8 c4:8
+ten: f3:4 g3:4 a3:8 g3:8 g3:4
+bas: f3:4 e3:4 a2:8 b2:8 c3:4
+
+== 3
+sop: d4:2 e4:4 b4:4
+alt: c4:4 b3:4 c4:4 d4:4
+ten: a3:4 g3:4 g3:4 g#3:4
+bas: f2:4 g2:4 c3:4 b2:4
+
+== 4
+sop: c5:4 c5:4 b4:8 a4:8 b4:4
+alt: c4:8 d4:8 e4:4 e4:4. d4:8
+ten: a3:4 a3:4 a3:4 g#3:4
+bas: a2:8 b2:8 c3:8 d3:8 e3:4 e2:4
+
+== 5
+sop: a4:2. e4:4
+alt: c4:2. c4:4
+ten: a3:2. g3:4
+bas: a2:2. c3:4
+
+== 6
+sop: a4:4 g4:4 f4:4 e4:4
+alt: c4:4 c4:4 c4:8 d4:8 d4:8 c4:8
+ten: f3:4 g3:4 a3:8 g3:8 g3:4
+bas: f3:4 e3:4 a2:8 b2:8 c3:4
+
+== 7
+sop: d4:2 e4:4 b4:4
+alt: c4:4 b3:4 c4:4 d4:4
+ten: a3:4 g3:4 g3:4 g#3:4
+bas: f2:4 g2:4 c3:4 b2:4
+
+== 8
+sop: c5:4 c5:4 b4:8 a4:8 b4:4
+alt: c4:8 d4:8 e4:4 e4:4. d4:8
+ten: a3:4 a3:4 a3:4 g#3:4
+bas: a2:8 b2:8 c3:8 d3:8 e3:4 e2:4
+
+== 9
+sop: a4:2. c5:4
+alt: c4:2. e4:4
+ten: a3:2. a3:8 g3:8
+bas: a2:2. a2:4
+
+== 10
+sop: b4:8 a4:8 g4:4 a4:4 b4:4
+alt: d4:8 f4:8 e4:8 d4:8 c4:4 f4:4
+ten: f3:8 a3:8 c4:8 b3:8 a3:8 g3:8 f3:8 g3:8
+bas: d3:4 e3:4 f3:8 e3:8 d3:4
+
+== 11
+sop: c5:2 c5:4 g4:4
+alt: f4:4 e4:8 d4:8 e4:4 e4:4
+ten: a3:4 g3:8 f3:8 g3:4 c4:4
+bas: c3:2 c3:4 c3:4
+
+== 12
+sop: a4:4 g4:4 f4:4 f4:4
+alt: f4:4 e4:4 e4:4 d4:4
+ten: c4:4 bb3:4 a3:4 a3:4
+bas: f3:8 e3:8 d3:8 c#3:8 d3:8 e3:8 f3:8 g3:8
+
+== 13
+sop: e4:2. c5:4
+alt: c#4:2. d4:4
+ten: a3:2. a3:4
+bas: a3:2. f#3:4
+
+== 14
+sop: b4:8 c5:8 d5:4 c5:4 b4:4
+alt: d4:4 d4:4 e4:8 f#4:8 g4:4
+ten: g3:4 a3:4 g3:8 a3:8 b3:8 g3:8
+bas: g3:4 f#3:4 e3:4 d3:4
+
+== 15
+sop: a4:2 b4:4 e4:4
+alt: g4:4 f#4:4 g4:4 c4:8 b3:8
+ten: e4:4 d4:4 d4:4 g3:4
+bas: c#3:4 d3:4 g2:4 c3:4
+
+== 16
+sop: f4:4 e4:4 d4:4 g4:4
+alt: a3:8 b3:8 c4:4 c4:8 a3:8 b3:4
+ten: f3:4 g3:4 g3:4 g3:4
+bas: d3:4 e3:8 f3:8 g3:4 g2:4
+
+== 17 partial
+sop: e4:2.
+alt: c4:2.
+ten: g3:2.
+bas: c3:2.

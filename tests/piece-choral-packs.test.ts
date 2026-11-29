@@ -1,8 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import amazingGrace from '../src/piece/packs/amazing-grace.piece.txt?raw';
+import beThouMyVision from '../src/piece/packs/be-thou-my-vision.piece.txt?raw';
 import donaNobisPacem from '../src/piece/packs/dona-nobis-pacem.piece.txt?raw';
 import frereJacques from '../src/piece/packs/frere-jacques.piece.txt?raw';
+import holyHolyHoly from '../src/piece/packs/holy-holy-holy.piece.txt?raw';
+import oSacredHead from '../src/piece/packs/o-sacred-head.piece.txt?raw';
 import praiseGodOld100th from '../src/piece/packs/praise-god-old-100th.piece.txt?raw';
 import tallisCanon from '../src/piece/packs/tallis-canon.piece.txt?raw';
 import vivaLaMusica from '../src/piece/packs/viva-la-musica.piece.txt?raw';
@@ -279,13 +283,139 @@ it('keeps one full verse of Old 100th in four monophonic SATB parts, tracks S, A
   for (let i = 0; i < 4; i++) expectPartMatchesTrack(parts[i], midi, i + 1, 0, 52);
 });
 
-it('offers the four rounds, then Old 100th as the first hymn, in the Choir curriculum', () => {
+it('keeps verse 1 of Amazing Grace in four monophonic SATB parts after the soprano introduction', () => {
+  const { score, diagnostics } = compile(amazingGrace);
+  expect(diagnostics).toEqual([]);
+  const s = score!;
+  // A one-beat pickup, fifteen full 3/4 bars and a two-beat close; no later verse.
+  expect(s.bars).toHaveLength(17);
+  expect(s.bars.every((bar) => bar.num === 3 && bar.den === 4)).toBe(true);
+  expect(s.bars[0].ticks).toBe(s.ppq);
+  expect(s.bars[16].ticks).toBe(2 * s.ppq);
+  expect(s.playOrder).toEqual([...Array(17)].map((_, i) => i));
+
+  const parts = choralParts(s);
+  expect(parts.map((part) => part.voice)).toEqual(['sop', 'alt', 'ten', 'bas']);
+  expect(parts.map((part) => part.notes.length)).toEqual([35, 29, 32, 31]);
+  expect(parts.map((part) => partRange(part.notes))).toEqual([
+    { lowMidi: 62, highMidi: 74 },
+    { lowMidi: 59, highMidi: 67 },
+    { lowMidi: 50, highMidi: 62 },
+    { lowMidi: 43, highMidi: 55 },
+  ]);
+  for (const part of parts) expectMonophonic(part);
+
+  const midi = fixture('amazing-grace.mid', '78e0ec32c4e2111d544685f28def8ea01c42987004672551adc5df44b26b73c9');
+  expect(midi.division).toBe(480);
+  expect(midi.timeSignatures.map((time) => [time.num, time.den])).toEqual([[3, 4]]);
+  expect(midi.keySignatures[0]).toMatchObject({ fifths: 1, minor: false });
+  expect([...new Set(midi.notes.map((note) => note.track))].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+  // The soprano-only introduction is dropped; verse 1 runs from beat 12 to where verse 2 begins.
+  for (let i = 0; i < 4; i++) expectPartMatchesTrack(parts[i], midi, i + 1, 12, 60.5);
+});
+
+it('keeps verse 1 of Holy, Holy, Holy in four monophonic SATB parts after the soprano introduction', () => {
+  const { score, diagnostics } = compile(holyHolyHoly);
+  expect(diagnostics).toEqual([]);
+  const s = score!;
+  // Sixteen 4/4 bars, with no pickup and no later verse.
+  expect(s.bars).toHaveLength(16);
+  expect(s.bars.every((bar) => bar.num === 4 && bar.den === 4)).toBe(true);
+  expect(s.playOrder).toEqual([...Array(16)].map((_, i) => i));
+
+  const parts = choralParts(s);
+  expect(parts.map((part) => part.voice)).toEqual(['sop', 'alt', 'ten', 'bas']);
+  expect(parts.map((part) => part.notes.length)).toEqual([45, 52, 55, 45]);
+  expect(parts.map((part) => partRange(part.notes))).toEqual([
+    { lowMidi: 62, highMidi: 74 },
+    { lowMidi: 57, highMidi: 66 },
+    { lowMidi: 50, highMidi: 62 },
+    { lowMidi: 42, highMidi: 55 },
+  ]);
+  for (const part of parts) expectMonophonic(part);
+
+  const midi = fixture('holy-holy-holy.mid', 'ccd114c53c6cf679967123bba4e1ef8ddcb3232d11cd33bbc2e4f325b8ac85ea');
+  expect(midi.division).toBe(480);
+  expect(midi.timeSignatures.map((time) => [time.num, time.den])).toEqual([[4, 4]]);
+  expect(midi.keySignatures[0]).toMatchObject({ fifths: 2, minor: false });
+  expect([...new Set(midi.notes.map((note) => note.track))].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+  // The soprano-only introduction is dropped; verse 1 runs from beat 8 to where verse 2 begins.
+  for (let i = 0; i < 4; i++) expectPartMatchesTrack(parts[i], midi, i + 1, 8, 72.5);
+});
+
+it('keeps one stanza of O Sacred Head in four monophonic SATB parts after the soprano introduction', () => {
+  const { score, diagnostics } = compile(oSacredHead);
+  expect(diagnostics).toEqual([]);
+  const s = score!;
+  // A one-beat pickup, fifteen full 4/4 bars and a three-beat close; no later stanza.
+  expect(s.bars).toHaveLength(17);
+  expect(s.bars.every((bar) => bar.num === 4 && bar.den === 4)).toBe(true);
+  expect(s.bars[0].ticks).toBe(s.ppq);
+  expect(s.bars[16].ticks).toBe(3 * s.ppq);
+  expect(s.playOrder).toEqual([...Array(17)].map((_, i) => i));
+
+  const parts = choralParts(s);
+  expect(parts.map((part) => part.voice)).toEqual(['sop', 'alt', 'ten', 'bas']);
+  expect(parts.map((part) => part.notes.length)).toEqual([56, 69, 66, 67]);
+  expect(parts.map((part) => partRange(part.notes))).toEqual([
+    { lowMidi: 62, highMidi: 74 },
+    { lowMidi: 57, highMidi: 67 },
+    { lowMidi: 53, highMidi: 64 },
+    { lowMidi: 40, highMidi: 57 },
+  ]);
+  for (const part of parts) expectMonophonic(part);
+
+  const midi = fixture('o-sacred-head.mid', 'ad5e2b865b089a244794a7e441ae554bb1f36b643f3b4f3111677bcc6fe9a81a');
+  expect(midi.division).toBe(480);
+  expect(midi.timeSignatures.map((time) => [time.num, time.den])).toEqual([[4, 4]]);
+  expect(midi.keySignatures[0]).toMatchObject({ fifths: 0 });
+  expect([...new Set(midi.notes.map((note) => note.track))].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+  // The soprano-only introduction is dropped; verse 1 runs from beat 8 to where verse 2 begins.
+  for (let i = 0; i < 4; i++) expectPartMatchesTrack(parts[i], midi, i + 1, 8, 72.5);
+});
+
+it('keeps verse 1 of Be Thou My Vision in four monophonic SATB parts, spelling A-flat in E-flat major', () => {
+  const { score, diagnostics } = compile(beThouMyVision);
+  expect(diagnostics).toEqual([]);
+  const s = score!;
+  // Sixteen 3/4 bars, with no pickup and no later verse.
+  expect(s.bars).toHaveLength(16);
+  expect(s.bars.every((bar) => bar.num === 3 && bar.den === 4)).toBe(true);
+  expect(s.key).toBe(-3);
+  expect(s.mode).toBe('major');
+  expect(s.playOrder).toEqual([...Array(16)].map((_, i) => i));
+
+  const parts = choralParts(s);
+  expect(parts.map((part) => part.voice)).toEqual(['sop', 'alt', 'ten', 'bas']);
+  expect(parts.map((part) => part.notes.length)).toEqual([47, 48, 47, 46]);
+  expect(parts.map((part) => partRange(part.notes))).toEqual([
+    { lowMidi: 58, highMidi: 75 },
+    { lowMidi: 56, highMidi: 72 },
+    { lowMidi: 51, highMidi: 63 },
+    { lowMidi: 43, highMidi: 60 },
+  ]);
+  for (const part of parts) expectMonophonic(part);
+
+  const midi = fixture('be-thou-my-vision.mid', 'e30193925d0a8c72f54c307c2bd0dffc6c6414c574fd8040ccd8ec8adbb057fa');
+  expect(midi.division).toBe(480);
+  expect(midi.timeSignatures.map((time) => [time.num, time.den])).toEqual([[3, 4]]);
+  expect(midi.keySignatures[0]).toMatchObject({ fifths: -3, minor: false });
+  expect([...new Set(midi.notes.map((note) => note.track))].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+  // The soprano-only introduction is dropped; verse 1 runs from beat 12 to where verse 2 begins.
+  for (let i = 0; i < 4; i++) expectPartMatchesTrack(parts[i], midi, i + 1, 12, 60.5);
+});
+
+it('offers the four rounds, then the five Open Hymnal hymns, in the Choir curriculum', () => {
   expect(CHOIR_PACKS.map((pack) => pack.id)).toEqual([
     'frere-jacques',
     'dona-nobis-pacem',
     'viva-la-musica',
     'tallis-canon',
     'praise-god-old-100th',
+    'amazing-grace',
+    'holy-holy-holy',
+    'o-sacred-head',
+    'be-thou-my-vision',
   ]);
-  expect(CHOIR_PACKS.map((pack) => pack.tier)).toEqual([0, 0, 0, 0, 1]);
+  expect(CHOIR_PACKS.map((pack) => pack.tier)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1]);
 });

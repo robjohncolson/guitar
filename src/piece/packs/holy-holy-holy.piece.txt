@@ -1,0 +1,114 @@
+% Holy, Holy, Holy (Nicaea), the standard SATB setting from the Open Hymnal Project's 2005 Revision. Transcribed
+% from the Open Hymnal MIDI, whose tracks are soprano, alto, tenor and bass in order. The source opens with a
+% two-bar soprano-only introduction; verse 1 begins when all four parts enter at beat 8 and ends where the second
+% verse begins. Only that one verse is kept, in sixteen 4/4 bars. Notes held across a bar line are tied. Checked
+% note for note (pitch and onset) against the trimmed MIDI in tests/piece-choral-packs.test.ts. No lyrics are kept:
+% choral mode sings la, solfège or note names.
+title: Holy, Holy, Holy
+composer: Words: Reginald Heber, 1826. Music: Nicaea, John Bacchus Dykes, 1861. Setting: Hymns Ancient and Modern, 1869
+source: Open Hymnal Project, 2005 Revision, https://openhymnal.org/Midi/Holy_Holy_Holy-Nicaea.mid
+licence: Public domain (words, music and setting). The Open Hymnal ABC states "copyright: public domain".
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 2#
+mode: major
+time: 4/4
+tempo: q=110
+voices: sop@1:R alt@1:L ten@2:R bas@2:L
+== 1
+sop: d4:4 d4:4 f#4:4 f#4:4
+alt: a3:4 a3:4 d4:4 d4:4
+ten: f#3:4 f#3:4 d3:4 d3:4
+bas: d3:4 d3:4 b2:4 b2:4
+
+== 2
+sop: a4:2 a4:2
+alt: c#4:4 e4:4 d4:4 c#4:4
+ten: e3:4 g3:4 f#3:4 a3:4
+bas: a2:2 d3:2
+
+== 3
+sop: b4:2 b4:4 b4:4
+alt: b3:4 c#4:4 d4:4 e4:4
+ten: g3:4 a3:4 b3:4 c#4:4
+bas: g2:2 g3:4 g3:4
+
+== 4
+sop: a4:2 f#4:2
+alt: f#4:2 d4:2
+ten: d4:4 a3:4 a3:2
+bas: d3:2 d3:2
+
+== 5
+sop: a4:4. a4:8 a4:4 a4:4
+alt: e4:4 e4:4 f#4:4 e4:4
+ten: a3:4 a3:4 a3:4 a3:4
+bas: c#3:4 c#3:4 d3:4 c#3:4
+
+== 6
+sop: d5:2 c#5:4 a4:4
+alt: d4:4 e4:4 e4:4 f#4:4
+ten: f#3:4 g#3:4 a3:4 a3:4
+bas: b2:2 c#3:4 d3:4
+
+== 7
+sop: e4:4 a4:4 b4:4. a4:8
+alt: e4:4 c#4:4 d4:4. c#4:8
+ten: c#4:4 a3:4 g#3:4. a3:8
+bas: e3:4 e3:4 e3:4. a2:8
+
+== 8
+sop: a4:1
+alt: c#4:1
+ten: a3:2 g3:2
+bas: a2:1
+
+== 9
+sop: d4:4 d4:4 f#4:4 f#4:4
+alt: a3:4 a3:4 d4:4 d4:4
+ten: f#3:4 f#3:4 d3:4 d3:4
+bas: d3:4 d3:4 b2:4 b2:4
+
+== 10
+sop: a4:2 a4:2
+alt: c#4:4 e4:4 d4:4 c#4:4
+ten: e3:4 g3:4 f#3:4 a3:4
+bas: a2:2 d3:2
+
+== 11
+sop: b4:4. b4:8 b4:4 b4:4
+alt: b3:4 c#4:4 d4:4 e4:4
+ten: g3:4 a3:4 b3:4 c#4:4
+bas: g2:4. g2:8 g3:4 g3:4
+
+== 12
+sop: a4:2 a4:2
+alt: f#4:2 d4:2
+ten: d4:4 a3:4 f#3:2
+bas: d3:2 d3:2
+
+== 13
+sop: d5:2 a4:4 a4:4
+alt: d4:2 d4:4 d4:4
+ten: f#3:4 g3:4 a3:4 cn4:4
+bas: b2:2 f#2:4 f#2:4
+
+== 14
+sop: b4:2 f#4:2
+alt: d4:2 d4:4 cn4:4
+ten: b3:2 a3:2
+bas: g2:2 d3:2
+
+== 15
+sop: g4:4 e4:4 e4:4. d4:8
+alt: b3:4 b3:4 c#4:4. d4:8
+ten: g3:4 g3:4 g3:4. f#3:8
+bas: g2:4 g2:4 a2:4. d3:8
+
+== 16
+sop: d4:1
+alt: d4:1
+ten: d3:1
+bas: f#3:1
