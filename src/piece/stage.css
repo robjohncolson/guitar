@@ -1376,7 +1376,7 @@ main.piece:not(.calm) .drawer[open] {
   main.piece .stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
-    grid-template-areas: 'inst inst' 'hud next' 'head head' 'vbar vbar' 'lane lane' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
+    grid-template-areas: 'inst inst' 'hud next' 'head head' 'vbar vbar' 'lane lane' 'choir choir' 'shapes shapes' 'notice notice' 'spot spot' 'actions actions' 'result result' 'choices choices';
     grid-template-rows: auto 1fr;
     column-gap: 24px;
     align-items: start;
@@ -1391,7 +1391,7 @@ main.piece:not(.calm) .drawer[open] {
   }
   main.piece .hud {
     grid-area: hud;
-    padding: var(--sp-2) 0;
+    padding: var(--sp-1) 0;
     border: 0;
     background: none;
   }
@@ -1407,11 +1407,11 @@ main.piece:not(.calm) .drawer[open] {
   }
   main.piece .readout {
     gap: var(--sp-5);
-    min-height: 84px;
+    min-height: 64px;
   }
   main.piece .bpm-num {
-    font-size: 88px;
-    line-height: 84px;
+    font-size: 64px;
+    line-height: 60px;
   }
   main.piece .ladder {
     max-width: 480px;
@@ -1422,7 +1422,7 @@ main.piece:not(.calm) .drawer[open] {
   }
   main.piece #piece-next-take {
     grid-area: next;
-    margin-top: var(--sp-3);
+    margin-top: var(--sp-1);
     padding: var(--sp-2) var(--sp-4) var(--sp-3);
   }
   main.piece .next-muted {
@@ -1443,9 +1443,32 @@ main.piece:not(.calm) .drawer[open] {
   }
   main.piece .lane-wrap {
     grid-area: lane;
-    height: 440px;
+    height: clamp(260px, 34vh, 360px);
     border-width: 1px;
     border-radius: 16px;
+  }
+  main.piece .choir {
+    grid-area: choir;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--sp-2);
+    padding: var(--sp-2) 0 0;
+  }
+  main.piece .choir-parts,
+  main.piece .choir-controls,
+  main.piece .choir-note {
+    grid-column: 1 / -1;
+  }
+  main.piece .choir-parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+  }
+  main.piece .choir-part {
+    padding: 5px var(--sp-2);
+  }
+  main.piece .choir-controls {
+    gap: var(--sp-2) var(--sp-3);
+    align-items: center;
   }
   main.piece .unit-shapes {
     grid-area: shapes;
@@ -1465,7 +1488,7 @@ main.piece:not(.calm) .drawer[open] {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-4);
-    padding: var(--sp-3) 0 0;
+    padding: var(--sp-2) 0 0;
   }
   main.piece :is(#piece-start, #piece-stop) {
     width: auto;
