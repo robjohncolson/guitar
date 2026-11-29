@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import praiseGodOld100th from '../src/piece/packs/praise-god-old-100th.piece.txt?raw';
 import {
   choralParts,
   isChoral,
@@ -136,6 +137,30 @@ it('suggests the lowest part that fits the learner range, moving it by an octave
   // No part fits a range narrower than every part's own span.
   expect(suggestStartingPart(parts, { lowMidi: 60, highMidi: 61 })).toBeUndefined();
   expect(suggestStartingPart([], VOICE_PRESETS.bass!)).toBeUndefined();
+});
+
+it('suggests the lowest fitting Old 100th part and walks upward as the range rises', () => {
+  const parts = choralParts(compile(praiseGodOld100th).score!);
+  expect(suggestStartingPart(parts, VOICE_PRESETS.bass!)).toEqual({
+    voice: 'bas',
+    octaveShift: 0,
+    lowMidi: 43,
+    highMidi: 55,
+  });
+  // A2–F4: the bass is out of reach, so the tenor is the lowest part that fits as written.
+  expect(suggestStartingPart(parts, VOICE_PRESETS.baritone!)).toEqual({
+    voice: 'ten',
+    octaveShift: 0,
+    lowMidi: 54,
+    highMidi: 64,
+  });
+  // C4–A5: the tenor moves up an octave.
+  expect(suggestStartingPart(parts, VOICE_PRESETS.soprano!)).toEqual({
+    voice: 'ten',
+    octaveShift: 12,
+    lowMidi: 66,
+    highMidi: 76,
+  });
 });
 
 it('reports a part shift only when it is a whole octave', () => {

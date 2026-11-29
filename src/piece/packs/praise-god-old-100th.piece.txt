@@ -1,0 +1,85 @@
+% Praise God From Whom All Blessings Flow (Old 100th), the standard SATB doxology setting from the Open Hymnal
+% Project's 2006 Revision, after Sternhold and Hopkins' Psalter (1561); the tune is the Genevan Psalter's Old 100th,
+% attributed to Louis Bourgeois (c. 1551). Transcribed from the Open Hymnal MIDI, whose tracks are soprano, alto,
+% tenor and bass in order. This MIDI has no separate introduction: verse 1 begins at beat 0 and lasts 52 quarter-notes,
+% so the whole verse is kept in thirteen 4/4 bars. Notes that the source holds across a bar line are tied. Checked
+% note for note (pitch and onset) against the trimmed MIDI in tests/piece-choral-packs.test.ts. No lyrics are kept:
+% choral mode sings la, solfège or note names.
+title: Praise God From Whom All Blessings Flow (Old 100th)
+composer: Words: Thomas Ken, 1674. Music: Old 100th, Genevan Psalter, attr. Louis Bourgeois, c. 1551. Setting: Sternhold and Hopkins' Psalter, 1561
+source: Open Hymnal Project, 2006 Revision, https://openhymnal.org/Midi/Praise_God_From_Whom_All_Blessings_Flow-Old_100th.mid
+licence: Public domain (words, music and setting). The Open Hymnal ABC states "copyright: public domain".
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 1#
+mode: major
+time: 4/4
+tempo: q=120
+voices: sop@1:R alt@1:L ten@2:R bas@2:L
+== 1
+sop: g4:2 g4:4 f#4:4
+alt: d4:2 d4:4 d4:4
+ten: b3:2 b3:4 a3:4
+bas: g3:2 g3:4 d3:4
+== 2
+sop: e4:4 d4:4 g4:2
+alt: b3:4 b3:4 b3:2
+ten: g3:4 f#3:4 g3:2
+bas: e3:4 b2:4 e3:2
+== 3
+sop: a4:2 b4:2~
+alt: d4:2 d4:2~
+ten: f#3:2 g3:2~
+bas: d3:2 g2:2~
+== 4
+sop: b4:4 b4:2 b4:4
+alt: d4:4 d4:2 d4:4
+ten: g3:4 g3:2 b3:4
+bas: g2:4 g3:2 g3:4
+== 5
+sop: b4:4 a4:4 g4:4 c5:4~
+alt: g4:4 f#4:4 g4:4 g4:4~
+ten: d4:4 c4:4 b3:4 e4:4~
+bas: g3:4 d3:4 e3:4 c3:4~
+== 6
+sop: c5:4 b4:2 a4:4~
+alt: g4:4 g4:2 f#4:4~
+ten: e4:4 d4:2 d4:4~
+bas: c3:4 g2:2 d3:4~
+== 7
+sop: a4:2 g4:2
+alt: f#4:2 g4:2
+ten: d4:2 b3:2
+bas: d3:2 e3:2
+== 8
+sop: a4:4 b4:4 a4:4 g4:4
+alt: f#4:4 g4:4 f#4:4 d4:4
+ten: d4:4 d4:4 d4:4 d4:4
+bas: d3:4 g3:4 d3:4 b2:4
+== 9
+sop: e4:2 f#4:2
+alt: e4:2 d4:2
+ten: c4:4 b3:4 a3:2
+bas: c3:2 d3:2
+== 10
+sop: g4:2. d5:4~
+alt: d4:2. d4:4~
+ten: b3:2. b3:4~
+bas: g2:2. g3:4~
+== 11
+sop: d5:4 b4:4 g4:4 a4:4
+alt: d4:4 d4:4 g4:4 f#4:4
+ten: b3:4 g3:4 b3:4 d4:4
+bas: g3:4 g3:4 e3:4 d3:4
+== 12
+sop: c5:4 b4:2 a4:4~
+alt: e4:8 f#4:8 g4:2 f#4:4~
+ten: e4:4 d4:2 d4:4
+bas: a2:4 b2:4 c3:4 d3:4~
+== 13
+sop: a4:4 g4:2.
+alt: f#4:4 d4:2.
+ten: c4:4 b3:2.
+bas: d3:4 g2:2.

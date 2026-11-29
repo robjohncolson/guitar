@@ -50,13 +50,23 @@ Choral packs are transcribed from the source MIDI named below; ABC or LilyPond f
 - **Arrangement:** The standard SATB hymn setting, not the staggered canon: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. Verse 1 only (the source's second 32-note block, beats 8–39; the eight-note optional introduction at beats 0–7 and all later verses are dropped). Nine bars with a one-beat pickup and a three-beat close.
 - **Test fixture:** `tests/fixtures/choral/tallis-canon.mid`
 
+### Praise God From Whom All Blessings Flow (Old 100th)
+
+- **Pack:** `praise-god-old-100th.piece.txt`
+- **Composer:** Words: Thomas Ken, 1674. Music: Old 100th, Genevan Psalter, attr. Louis Bourgeois, c. 1551. Setting: Sternhold and Hopkins' Psalter, 1561
+- **Source:** Open Hymnal Project, 2006 Revision, after Sternhold and Hopkins' Psalter (1561) — https://openhymnal.org/Midi/Praise_God_From_Whom_All_Blessings_Flow-Old_100th.mid
+- **Source file:** https://openhymnal.org/Midi/Praise_God_From_Whom_All_Blessings_Flow-Old_100th.mid
+- **Licence:** Public domain (words, music and setting). The Open Hymnal ABC states `copyright: public domain`.
+- **Credit:** Open Hymnal Project; music attributed to Louis Bourgeois and the Genevan Psalter, with the setting from Sternhold and Hopkins' Psalter, 1561.
+- **Arrangement:** The standard SATB doxology: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. One verse only, all 52 quarter-notes of it, in thirteen 4/4 bars. This MIDI has no separate introduction before verse 1; the verse begins at beat 0 and every later repeat is dropped. Notes held across a bar line are tied.
+- **Test fixture:** `tests/fixtures/choral/praise-god-old-100th.mid`
+
 ## Planned starter set
 
 These entries are reserved here so that each later pack has its attribution ready. A row is a licence and source record, not a claim that the pack is already bundled.
 
 | Piece | Source | Licence and credit |
 | --- | --- | --- |
-| Praise God From Whom All Blessings Flow (Old 100th) | Open Hymnal Project, 2006 Revision; Genevan Psalter, attr. Louis Bourgeois, c. 1551 — https://openhymnal.org/Midi/Praise_God_From_Whom_All_Blessings_Flow-Old_100th.mid | Public domain; Open Hymnal Project |
 | Amazing Grace (New Britain) | Open Hymnal Project, 2006 Revision; setting by Edwin Othello Excell, 1900 — https://openhymnal.org/Midi/Amazing_Grace-New_Britain.mid | Public domain; Open Hymnal Project |
 | Holy, Holy, Holy (Nicaea) | Open Hymnal Project, 2005 Revision; John Bacchus Dykes, 1861 — https://openhymnal.org/Midi/Holy_Holy_Holy-Nicaea.mid | Public domain; Open Hymnal Project |
 | O Sacred Head, Now Wounded (Passion Chorale) | Open Hymnal Project, 2007 Revision, after the Episcopal Hymnal, 1916, Hymn 158 — https://openhymnal.org/Midi/O_Sacred_Head_Now_Wounded-Passion_Chorale-Herzlich_Tut_Mich_Verlangen.mid | Public domain; Open Hymnal Project |

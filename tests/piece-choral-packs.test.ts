@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import donaNobisPacem from '../src/piece/packs/dona-nobis-pacem.piece.txt?raw';
 import frereJacques from '../src/piece/packs/frere-jacques.piece.txt?raw';
+import praiseGodOld100th from '../src/piece/packs/praise-god-old-100th.piece.txt?raw';
 import tallisCanon from '../src/piece/packs/tallis-canon.piece.txt?raw';
 import vivaLaMusica from '../src/piece/packs/viva-la-musica.piece.txt?raw';
 import { choralParts, isChoral, partRange, type ChoralPart } from '../src/piece/choral';
@@ -250,12 +251,41 @@ it("keeps verse 1 only of Tallis' Canon, with soprano, alto, tenor and bass in t
   expect(midi.notes.filter((note) => note.track === 1).length).toBeGreaterThan(32);
 });
 
-it('offers the four rounds in teaching order in the Choir curriculum', () => {
+it('keeps one full verse of Old 100th in four monophonic SATB parts, tracks S, A, T, B', () => {
+  const { score, diagnostics } = compile(praiseGodOld100th);
+  expect(diagnostics).toEqual([]);
+  const s = score!;
+  // One verse of 52 quarter-notes in thirteen 4/4 bars, with no introduction and no later repeat.
+  expect(s.bars).toHaveLength(13);
+  expect(s.bars.every((bar) => bar.num === 4 && bar.den === 4)).toBe(true);
+  expect(s.playOrder).toEqual([...Array(13)].map((_, i) => i));
+
+  const parts = choralParts(s);
+  expect(parts.map((part) => part.voice)).toEqual(['sop', 'alt', 'ten', 'bas']);
+  expect(parts.map((part) => part.notes.length)).toEqual([32, 33, 34, 33]);
+  expect(parts.map((part) => partRange(part.notes))).toEqual([
+    { lowMidi: 62, highMidi: 74 },
+    { lowMidi: 59, highMidi: 67 },
+    { lowMidi: 54, highMidi: 64 },
+    { lowMidi: 43, highMidi: 55 },
+  ]);
+  for (const part of parts) expectMonophonic(part);
+
+  const midi = fixture('praise-god-old-100th.mid', '972c266c091bc8174abcd21f6826730cf9e6f817e9c18abd91a211e63ee7cb6c');
+  expect(midi.division).toBe(480);
+  expect(midi.timeSignatures.map((time) => [time.num, time.den])).toEqual([[4, 4]]);
+  expect([...new Set(midi.notes.map((note) => note.track))].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+  // The whole verse, from its first onset at beat 0 to the end of its last note at beat 52.
+  for (let i = 0; i < 4; i++) expectPartMatchesTrack(parts[i], midi, i + 1, 0, 52);
+});
+
+it('offers the four rounds, then Old 100th as the first hymn, in the Choir curriculum', () => {
   expect(CHOIR_PACKS.map((pack) => pack.id)).toEqual([
     'frere-jacques',
     'dona-nobis-pacem',
     'viva-la-musica',
     'tallis-canon',
+    'praise-god-old-100th',
   ]);
-  expect(CHOIR_PACKS.every((pack) => pack.tier === 0)).toBe(true);
+  expect(CHOIR_PACKS.map((pack) => pack.tier)).toEqual([0, 0, 0, 0, 1]);
 });
