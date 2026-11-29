@@ -5,7 +5,7 @@ import gymnopedie from '../src/piece/packs/gymnopedie-1.piece.txt?raw';
 import { compile } from '../src/piece/notation';
 import { choralParts } from '../src/piece/choral';
 import { choralTimbre } from '../src/piece/choral-playback';
-import { CHOIR_STAGES, CHOIR_TIERS } from '../src/piece/curriculum';
+import { CHOIR_PACKS, CHOIR_STAGES, CHOIR_TIERS } from '../src/piece/curriculum';
 import { noteName } from '../src/piece/score';
 import {
   CHOIR_STACK_ID,
@@ -20,6 +20,7 @@ import {
   choirPartsHtml,
   choirSetting,
   choirShiftOptions,
+  choirSongOptionsHtml,
   isChoralText,
   lowToHighParts,
   octaveShiftText,
@@ -29,6 +30,15 @@ import {
 import { recordPartSung, sungVoices, type ChoralShifts } from '../src/piece/choral-progress';
 import { parsePieceProgress } from '../src/piece/progress';
 import { pieceMarkup } from '../src/piece/view';
+
+/** Every bundled pack as a `ChoirPackRef`, keyed by its file name. */
+const allPacks = Object.entries(
+  import.meta.glob('../src/piece/packs/*.piece.txt', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>,
+).map(([path, text]) => ({ id: path.split('/').pop()!.replace('.piece.txt', ''), text }));
 
 const score = compile(frereJacques).score!,
   parts = choralParts(score),
@@ -79,6 +89,34 @@ describe('the Choir section is Singing only', () => {
     expect(html).toContain('aria-current="true"');
     expect(html).toContain('4 parts · Traditional French round');
     expect(choirListHtml([], '', CHOIR_TIERS)).toBe('');
+  });
+
+  it('offers every registered pack in a tiered song menu, with the open one selected and none disabled', () => {
+    const entries = choirEntries(allPacks);
+    // All ten bundled choral packs compile and are offered, in teaching order.
+    expect(entries).toHaveLength(10);
+    expect(entries.map((entry) => entry.id)).toEqual(CHOIR_PACKS.map((pack) => pack.id));
+    const html = choirSongOptionsHtml(entries, 'amazing-grace', CHOIR_TIERS);
+    for (const tier of new Set(entries.map((entry) => entry.tier)))
+      expect(html).toContain(`<optgroup label="${CHOIR_TIERS[tier]}">`);
+    expect(html.match(/<optgroup/g)).toHaveLength(new Set(entries.map((entry) => entry.tier)).size);
+    expect(html.match(/<option/g)).toHaveLength(10);
+    expect(html.match(/ selected/g)).toHaveLength(1);
+    expect(html).toContain('<option value="amazing-grace" selected>Amazing Grace (4 parts)</option>');
+    expect(html).toContain('<option value="frere-jacques">Frère Jacques (4 parts)</option>');
+    // Choosing a song only loads it, so no song is ever disabled.
+    expect(html).not.toContain('disabled');
+  });
+
+  it('keeps the Choir song menu inside the Choir section, beside the part octave menu', () => {
+    const page = pieceMarkup(),
+      start = page.indexOf('id="piece-choir"'),
+      end = page.indexOf('</section>', start),
+      choir = page.slice(start, end);
+    expect(start).toBeGreaterThan(-1);
+    expect(choir).toContain('id="choir-song"');
+    expect(choir).toContain('aria-label="Choir piece"');
+    expect(choir).toMatch(/class="choir-controls">[\s\S]*id="choir-song"[\s\S]*id="choir-shift"/);
   });
 });
 

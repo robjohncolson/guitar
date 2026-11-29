@@ -140,6 +140,7 @@ export function pieceMarkup(): string {
         <p id="choir-range" class="choir-range muted"></p>
         <div id="choir-parts" class="choir-parts" role="group" aria-label="Choral parts"></div>
         <div class="choir-controls">
+          <label class="choir-song-label">Piece <select id="choir-song" aria-label="Choir piece"></select></label>
           <label>Part octave <select id="choir-shift"></select></label>
           <button id="choir-hear" type="button">Hear stack</button>
         </div>

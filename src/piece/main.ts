@@ -40,6 +40,7 @@ import {
   choirPartsHtml,
   choirSetting,
   choirShiftOptions,
+  choirSongOptionsHtml,
   isChoralText,
   lowToHighParts,
   octaveShiftText,
@@ -1305,6 +1306,8 @@ function paintChoir(): void {
     ordered = lowToHighParts(view.parts),
     at = ordered.findIndex((part) => part.voice === view.selected),
     selected = ordered[at >= 0 ? at : 0];
+  el('choir-song').innerHTML = choirSongOptionsHtml(choirEntries(packs()), pack.id, CHOIR_TIERS);
+  el<HTMLSelectElement>('choir-song').value = pack.id;
   el('choir-gain').textContent = choirGainText();
   text('choir-range', choirRangeLine());
   el('choir-parts').innerHTML = choirPartsHtml(view);
@@ -2922,6 +2925,18 @@ el<HTMLSelectElement>('choir-shift').onchange = () => {
   }
   selectUnit(unit.id);
 };
+/**
+ * The Choir song menu. Switching only loads the chosen pack: it never starts a take or opens the microphone, and it
+ * is disabled while a take runs.
+ */
+el<HTMLSelectElement>('choir-song').onchange = () => {
+  if (active() || !isChoir()) return;
+  const nextId = el<HTMLSelectElement>('choir-song').value;
+  if (!nextId || nextId === pack?.id) return;
+  cancelVoiceCheck();
+  progress.selected.unit = '';
+  loadPack(nextId);
+};
 for (const id of ['course-list', 'map-body'])
   el(id).addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-choir]');
@@ -3979,6 +3994,7 @@ function paint(): void {
       'voice-check-stop',
       'choir-hear',
       'choir-shift',
+      'choir-song',
     ])
       // A built-in course keeps each lesson's own goal tempo, so its goal field stays disabled even while nothing runs.
       disable(id, id === 'piece-goal' ? running || isBuiltIn() : running);

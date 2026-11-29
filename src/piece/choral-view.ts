@@ -286,6 +286,29 @@ export function choirListHtml(entries: readonly ChoirEntry[], currentId: string,
   return groups ? `<div class="choir-list" aria-label="Choir">${groups}</div>` : '';
 }
 
+/**
+ * The song menu on the Choir stage: every offered pack, grouped by tier, with the open one marked. Every song is
+ * selectable and none is ever disabled; choosing one only loads that pack.
+ */
+export function choirSongOptionsHtml(
+  entries: readonly ChoirEntry[],
+  currentId: string,
+  tiers: readonly string[],
+): string {
+  return tiers
+    .map((name, tier) => {
+      const members = entries.filter((entry) => entry.tier === tier);
+      if (!members.length) return '';
+      return `<optgroup label="${escape(name)}">${members
+        .map(
+          (entry) =>
+            `<option value="${escape(entry.id)}"${entry.id === currentId ? ' selected' : ''}>${escape(entry.title)} (${entry.parts} part${entry.parts === 1 ? '' : 's'})</option>`,
+        )
+        .join('')}</optgroup>`;
+    })
+    .join('');
+}
+
 /** The stack setting for the Hear stack button: sung parts on the choir, everything else on the guitar. */
 export function choirSetting(
   view: Pick<ChoirPartView, 'parts' | 'sung' | 'shifts' | 'piece' | 'range'>,
