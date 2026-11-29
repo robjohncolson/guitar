@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import amazingGrace from '../src/piece/packs/amazing-grace.piece.txt?raw';
 import beThouMyVision from '../src/piece/packs/be-thou-my-vision.piece.txt?raw';
+import bwv269 from '../src/piece/packs/bwv-269.piece.txt?raw';
 import donaNobisPacem from '../src/piece/packs/dona-nobis-pacem.piece.txt?raw';
 import frereJacques from '../src/piece/packs/frere-jacques.piece.txt?raw';
 import holyHolyHoly from '../src/piece/packs/holy-holy-holy.piece.txt?raw';
@@ -59,6 +60,18 @@ const expectPartMatchesTrack = (part: ChoralPart, midi: MidiFile, track: number,
     fromMidi = notes.map((note) => key(note.tick / midi.division - midiBase, note.midi)).sort(),
     fromScore = part.notes.map((note) => key(note.beat - scoreBase, note.midi)).sort();
   expect(fromScore, `${part.voice} against MIDI track ${track}`).toEqual(fromMidi);
+};
+
+/**
+ * Compare two parts merged into one staff with a MIDI track that holds both voices on that staff, by pitch and onset
+ * only. A unison sounds once in MIDI, so duplicate onset–pitch pairs collapse on both sides.
+ */
+const expectUnionMatchesTrack = (parts: readonly ChoralPart[], midi: MidiFile, track: number) => {
+  const notes = midi.notes.filter((note) => note.track === track),
+    key = (beat: number, midiPitch: number) => `${beat.toFixed(2)}:${midiPitch}`,
+    fromMidi = [...new Set(notes.map((note) => key(note.tick / midi.division, note.midi)))].sort(),
+    fromScore = [...new Set(parts.flatMap((part) => part.notes.map((note) => key(note.beat, note.midi))))].sort();
+  expect(fromScore, `parts ${parts.map((part) => part.voice).join('+')} against MIDI track ${track}`).toEqual(fromMidi);
 };
 
 /** No chord and no overlapping notes inside one voice. */
@@ -405,7 +418,53 @@ it('keeps verse 1 of Be Thou My Vision in four monophonic SATB parts, spelling A
   for (let i = 0; i < 4; i++) expectPartMatchesTrack(parts[i], midi, i + 1, 12, 60.5);
 });
 
-it('offers the four rounds, then the five Open Hymnal hymns, in the Choir curriculum', () => {
+it('keeps Bach chorale BWV 269 in four monophonic parts, with its repeat and measure changes', () => {
+  const { score, diagnostics } = compile(bwv269);
+  expect(diagnostics).toEqual([]);
+  const s = score!;
+  // A one-beat pickup, six 3/4 bars and a 2/4 cadence, repeated as a whole; then a 1/4 pickup, fourteen 3/4 bars
+  // and a two-beat close.
+  expect(s.bars).toHaveLength(23);
+  expect(s.bars[0]).toMatchObject({ num: 3, den: 4, ticks: s.ppq });
+  expect(s.bars[7]).toMatchObject({ num: 2, den: 4, ticks: 2 * s.ppq });
+  expect(s.bars[8]).toMatchObject({ num: 1, den: 4, ticks: s.ppq });
+  expect(s.bars[22]).toMatchObject({ num: 3, den: 4, ticks: 2 * s.ppq });
+  const first = [...Array(8)].map((_, i) => i),
+    second = [...Array(15)].map((_, i) => i + 8);
+  // |: and :| take the first section twice, as the LilyPond source's \repeat volta 2 asks.
+  expect(s.playOrder).toEqual([...first, ...first, ...second]);
+  const performance = s.playOrder.reduce((beats, index) => beats + s.bars[index].ticks / s.ppq, 0);
+  expect(performance).toBe(84);
+
+  // The MIDI plays the repeat only once, so the one-pass (written) order is what its two staves are compared with.
+  const written = s.bars.map((bar) => bar.index),
+    parts = choralParts(s, written);
+  expect(parts.map((part) => part.voice)).toEqual(['sop', 'alt', 'ten', 'bas']);
+  expect(parts.map((part) => part.notes.length)).toEqual([46, 58, 59, 60]);
+  expect(parts.map((part) => partRange(part.notes))).toEqual([
+    { lowMidi: 67, highMidi: 74 },
+    { lowMidi: 59, highMidi: 69 },
+    { lowMidi: 54, highMidi: 64 },
+    { lowMidi: 42, highMidi: 55 },
+  ]);
+  for (const part of parts) expectMonophonic(part);
+  // In performance order the repeated first section returns before the second, so its notes appear twice.
+  expect(choralParts(s).map((part) => part.notes.length)).toEqual([62, 77, 81, 80]);
+
+  const midi = fixture('bwv-269.mid', '783a5a944f28030876a84c753a47abeeff93c56adb6a3dd7c396d06e07184d10');
+  expect(midi.division).toBe(384);
+  expect(midi.timeSignatures.map((time) => [time.num, time.den])).toEqual([[3, 4]]);
+  expect(midi.keySignatures[0]).toMatchObject({ fifths: 1, minor: false });
+  // The Mutopia MIDI has only two note tracks, one per staff: S+A on the treble staff and T+B on the bass staff.
+  expect([...new Set(midi.notes.map((note) => note.track))].sort((a, b) => a - b)).toEqual([1, 2]);
+  // It does not play the repeat: the one 21-beat first section and the second section end at beat 63.
+  const end = Math.max(...midi.notes.map((note) => (note.tick + note.dur) / midi.division));
+  expect(end).toBe(63);
+  expectUnionMatchesTrack([parts[0], parts[1]], midi, 1);
+  expectUnionMatchesTrack([parts[2], parts[3]], midi, 2);
+});
+
+it('offers the four rounds, then the five Open Hymnal hymns, then the Bach chorale in the Choir curriculum', () => {
   expect(CHOIR_PACKS.map((pack) => pack.id)).toEqual([
     'frere-jacques',
     'dona-nobis-pacem',
@@ -416,6 +475,7 @@ it('offers the four rounds, then the five Open Hymnal hymns, in the Choir curric
     'holy-holy-holy',
     'o-sacred-head',
     'be-thou-my-vision',
+    'bwv-269',
   ]);
-  expect(CHOIR_PACKS.map((pack) => pack.tier)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1]);
+  expect(CHOIR_PACKS.map((pack) => pack.tier)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1, 2]);
 });

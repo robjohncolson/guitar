@@ -1,0 +1,138 @@
+% Aus meines Herzens Grunde (Chorale 1), BWV 269, by Johann Sebastian Bach. Transcribed from the Mutopia
+% Project's LilyPond edition (piece 378, typeset by Laurent Ducos) using its italiano note names, whose separate
+% Soprane, Alto, Tenor and Basse voices are kept as four monophonic parts. The first section is a \repeat volta 2,
+% marked with |: and :|; the source then changes measure length to 2/4 for its cadence and to 1/4 for the second
+% section's pickup. Checked part for part against the Mutopia MIDI in tests/piece-choral-packs.test.ts; that MIDI
+% merges soprano with alto on the treble staff and tenor with bass on the bass staff, and plays the repeat only once.
+% No lyrics are kept: choral mode sings la, solfège or note names.
+title: Aus meines Herzens Grunde (Chorale 1), BWV 269
+composer: Johann Sebastian Bach (1685–1750)
+source: Mutopia Project piece 378, LilyPond typeset by Laurent Ducos (Mutopia-2013/03/22-378), https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=378
+licence: Public domain. Mutopia: "Placed in the public domain by the typesetter"
+redistributable: yes
+verified: sources
+pitch-mode: sounding
+kind: choral
+key: 1#
+mode: major
+time: 3/4
+tempo: q=72
+voices: sop@1:R alt@1:L ten@2:R bas@2:L
+
+|:
+== 1 partial
+sop: g4:4
+alt: d4:4
+ten: b3:4
+bas: g2:4
+== 2
+sop: g4:2 d5:4
+alt: d4:4 e4:4 d4:4
+ten: b3:4 c4:8 b3:8 a3:4
+bas: g3:4 e3:4 f#3:4
+== 3
+sop: b4:4. a4:8 g4:4
+alt: d4:2 b3:4
+ten: g3:4 f#3:4 g3:4
+bas: g3:4 d3:4 e3:4
+== 4
+sop: g4:4. a4:8 b4:4
+alt: e4:8 d4:8 e4:8 f#4:8 g4:4
+ten: c4:8 b3:8 c4:4 d4:4
+bas: c3:4 b2:8 a2:8 g2:4
+== 5
+sop: a4:2 b4:4
+alt: f#4:2 g4:4
+ten: d4:2 d4:4
+bas: d3:2 g2:4
+== 6
+sop: d5:2 c5:4
+alt: d4:4 e4:4 f#4:4
+ten: a3:4 b3:4 c4:4
+bas: f#2:4 g2:4 a2:4
+== 7
+sop: b4:4 a4:2
+alt: g4:2 f#4:4
+ten: d4:4 e4:4 d4:8 c4:8
+bas: b2:4 c3:4 d3:4
+== 8 time: 2/4
+sop: g4:2
+alt: d4:2
+ten: b3:2
+bas: g2:2
+:|
+== 9 time: 1/4
+sop: b4:4
+alt: g4:4~
+ten: d4:4
+bas: g2:4
+== 10 time: 3/4
+sop: b4:4 c5:4 d5:4
+alt: g4:8 f#4:8 e4:8 f#4:8 g4:4~
+ten: d4:4 c4:4 b3:8 a3:8
+bas: g2:4 a2:4 b2:4
+== 11
+sop: d5:4. c5:8 b4:4
+alt: g4:8 a4:8 g4:8 f#4:8 g4:4
+ten: b3:8 c4:8 d4:4 d4:4
+bas: b2:4. a2:8 g2:4
+== 12
+sop: a4:2 g4:4
+alt: f#4:2 e4:4
+ten: d4:2 b3:4
+bas: d3:2 e3:4~
+== 13
+sop: b4:2 c5:4
+alt: e4:4 f#4:8 g4:8 a4:4
+ten: g3:4 a3:4 e4:4
+bas: e3:4 d3:4 c3:4
+== 14
+sop: d5:2 c5:4
+alt: a4:4 g4:4. f#4:8
+ten: d4:2 d4:4
+bas: b2:4. c3:8 d3:4
+== 15
+sop: b4:2.
+alt: g4:2 fn4:4
+ten: d4:2.
+bas: g2:8 a2:8 b2:4 g2:4
+== 16
+sop: g4:2 b4:4
+alt: e4:2 g4:4
+ten: c4:2 d4:4
+bas: c3:2 g2:4
+== 17
+sop: d5:2 c5:4
+alt: a4:4. g4:8 f#4:4
+ten: d4:8 c4:8 b3:4 c4:4
+bas: f#2:4 g2:4 a2:4
+== 18
+sop: b4:2 a4:4
+alt: g4:2 f#4:4~
+ten: d4:2 d4:8 c4:8
+bas: b2:4 g2:4 d3:4
+== 19
+sop: g4:4. a4:8 b4:4
+alt: f#4:8 e4:8 e4:8 f#4:8 g4:4
+ten: b3:4 c4:4 d4:4
+bas: e3:8 d3:8 c3:8 b2:8 a2:8 g2:8
+== 20
+sop: a4:2 b4:4
+alt: f#4:2 g4:4
+ten: d4:2 d4:4
+bas: d3:2 g3:4~
+== 21
+sop: d5:2 c5:4
+alt: a4:2 g4:8 f#4:8
+ten: d4:2 e4:4
+bas: g3:4 f#3:4 e3:4~
+== 22
+sop: b4:4 a4:2
+alt: g4:2 f#4:4
+ten: e4:2 d4:8 c4:8
+bas: e3:8 d3:8 c3:4 d3:4
+== 23 partial
+sop: g4:2
+alt: d4:2
+ten: b3:2
+bas: g2:2

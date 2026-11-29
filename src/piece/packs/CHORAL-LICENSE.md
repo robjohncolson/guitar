@@ -105,13 +105,18 @@ Choral packs are transcribed from the source MIDI named below; ABC or LilyPond f
 - **Arrangement:** The standard SATB setting: four simultaneous parts (soprano, alto, tenor, bass) from the source MIDI's tracks 1–4 in that order. Verse 1 only: the source opens with a four-bar soprano-only introduction, and the verse begins when all four parts enter at beat 12 and ends where the second verse begins. All later verses are dropped. Sixteen 3/4 bars. The key is E-flat major, so the lowered fourth is spelled A-flat (not G-sharp), as the source ABC writes it.
 - **Test fixture:** `tests/fixtures/choral/be-thou-my-vision.mid`
 
-## Planned starter set
+### Aus meines Herzens Grunde (Chorale 1), BWV 269
 
-These entries are reserved here so that each later pack has its attribution ready. A row is a licence and source record, not a claim that the pack is already bundled.
+- **Pack:** `bwv-269.piece.txt`
+- **Composer:** Johann Sebastian Bach (1685–1750)
+- **Source:** Mutopia Project piece 378, LilyPond typeset by Laurent Ducos (Mutopia-2013/03/22-378) — https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=378
+- **Source file:** https://www.mutopiaproject.org/ftp/BachJS/BWV269/bwv_269/bwv_269.mid (LilyPond: https://www.mutopiaproject.org/ftp/BachJS/BWV269/bwv_269/bwv_269.ly)
+- **Licence:** Public domain. Mutopia: "Placed in the public domain by the typesetter"; the edition is dedicated to the public domain.
+- **Credit:** Laurent Ducos, who typeset the edition, and the Mutopia Project.
+- **Arrangement:** Four simultaneous parts (soprano, alto, tenor, bass), transcribed from the LilyPond edition's separate Soprane, Alto, Tenor and Basse voices and its italiano note names. The first section is a `\repeat volta 2` (a one-beat pickup, six 3/4 bars and a 2/4 cadence) and is kept as `|:`/`:|`; the second section opens with a 1/4 pickup and runs fourteen 3/4 bars to a two-beat close. The source MIDI has only two note tracks, merging soprano with alto on the treble staff and tenor with bass on the bass staff, and plays the repeat only once. `tests/piece-choral-packs.test.ts` compares the union of each staff's two parts with its track by pitch and onset, over the MIDI's actual span.
+- **Test fixture:** `tests/fixtures/choral/bwv-269.mid`
 
-| Piece | Source | Licence and credit |
-| --- | --- | --- |
-| Aus meines Herzens Grunde (Chorale 1), BWV 269 | Mutopia Project piece 378, typeset by Laurent Ducos (Mutopia-2013/03/22-378) — https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=378 | Public domain; credit Laurent Ducos and the Mutopia Project |
+## Not bundled
 
 Not bundled, and not to be bundled: the music21 corpus Bach chorales, craigsapp/KernScores encodings (CC BY-NC-SA), CPDL License editions, and Open Hymnal settings credited to the 1931 Evangelical Lutheran Hymn-Book.
 
