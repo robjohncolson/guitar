@@ -1,183 +1,142 @@
-# Reviewer notes (Dev, 2026-11-28) — read first; they override the plan where they differ
+# PLAN.md — Resonance & Rhythm Studio (`studio.html`)
 
-Open each file and use its real names before editing. The plan was written from a zip of the repo at 11ef95c.
-
-## Steps (implement exactly one when asked; the plan's Tasks map to these)
-1. Task 1 plus its tests from Task 4: `choirSongOptionsHtml` in `choral-view.ts`, the `#choir-song` select in `view.ts` inside `#piece-choir`, painting and onchange wiring in `main.ts`, and `'choir-song'` added to the disabled-while-running list. Add the unit tests in `tests/piece-choral-ui.test.ts`. The Choir tab must still open on the first piece that has an open part.
-2. Task 2: desktop layout only, in the desktop media query of `src/piece/stage.css`. Mobile stays as it is. Update `tests/piece-stage.test.ts` only where a real assertion about the changed values needs it, and keep the intent of the existing assertions.
-3. Task 3: the lane-hint copy. Choir (and Singing, where notes are lavender) must not say "green target notes". Piano and guitar copy stays as is. Fix tests and add one honest-text assertion.
-4. Final verify only: run `npm run format`, then `npm run verify`, fix what fails without weakening tests, and stop.
-
-## Guardrails (firm)
-- No mic autostart: switching the song must only load the pack, never start a take, call `audio.start`, or open the microphone.
-- Do not change `src/piece/listen.ts`, `src/trainer/grader.ts`, thresholds, or LENIENCY. No new dependencies; `package.json` and the lock file stay untouched.
-- Choral copy stays gains-only with no lyrics. Use existing theme tokens only (see `tests/theme-contrast.test.ts`).
-- The picker must offer all 10 `CHOIR_PACKS`. The `#piece-select` Piano/Guitar picker must keep excluding choral packs.
-- Do not `git commit` or `git push`; the reviewer does.
+> Scope: Add `/studio.html` to Clean Take dedicated to alternate tunings (12-TET, Pythagorean pure fifths, 5-Limit Just Intonation), warm acoustic reference drones, pedal-tone harmonic ear training, and organic polyrhythmic / somatic time practice — while keeping the unified main app (`/`, `index.html`) contracts and tests completely intact.
 
 ---
 
-# PLAN.md — Tighten Choir Layout & Make All Choir Songs Directly Selectable
+## 1. Context & Architecture
 
-**Target repo:** `robjohncolson/guitar` (local working copy)
-**Executor:** DeepSeek 4.1 Flash (local CLI / IDE agent)
-**Goal:**
-1. Make all 10 bundled Choir songs (`CHOIR_PACKS`) directly selectable from the Choir stage without digging into the menu drawer.
-2. Tighten the desktop stage layout—especially the Choir view—so the header, pitch lane, Choir controls/parts, and primary **Sing part** button fit cleanly on a standard laptop/desktop screen without clipping or awkward half-width stacking.
-3. Fix the Choir lane-hint color copy mismatch (`green target notes` vs. lavender notes).
-
----
-
-## Pre-Flight Check (Read First)
-
-Before editing any file, inspect the existing tests that assert on Choir markup, picker behavior, and copy so you do not break invariants:
-- `tests/piece-choral-ui.test.ts`
-- `tests/piece-choral-packs.test.ts`
-- `tests/piece-stage.test.ts`
-- `tests/piece-single-page.test.ts`
-- `tests/piece-honest-texts.test.ts`
-
-Run the current test suite once to confirm a green baseline:
-```bash
-npm test
-```
+- **Why `/studio.html`:** Clean Take's main app runs as a single-page app at `/` (`index.html`). Adding `studio.html` as a second entry point (`input: { main: 'index.html', studio: 'studio.html' }` in `vite.config.ts`) and rendering its own `.studio-nav` bar inside `src/studio/view.ts` keeps `src/ui/nav.ts` untouched and preserves all existing app behavior, storage keys, and tests (`BACKUP_KEYS`, `piece-*`, `theme-contrast`) with zero regressions.
+- **Reused Infrastructure:**
+  - `src/audio/context.ts` (`enableContext`, `outputDelay`) — single `AudioContext` per page and output-latency compensation (`AudioContext.currentTime - outputDelay(context)`).
+  - `src/piece/clock.ts` (`AudioClock`) — smooth 60 fps audio-clock interpolation for canvas visuals.
+  - `src/audio/tap-tempo.ts` (`TapTempo`) — tap-tempo median estimator.
+  - `src/audio/ear.ts` + `src/audio/worklet-grabber.ts` (`Ear` + `Microphone`) — real local `crepe-tiny` pitch ear outputting continuous `hz` and `confidence` (never substituting YIN as default).
+  - `src/music/notes.ts` (`noteNames`) — shared note spelling.
+- **Conventions:**
+  - TypeScript `strict: true` and `verbatimModuleSyntax: true` (`import type` for type-only imports).
+  - Prettier: `singleQuote: true`, `printWidth: 120`, `endOfLine: "lf"`.
+  - `Stop`, `Escape`, and `pagehide` immediately release the microphone and silence all audio.
 
 ---
 
-## Task 1: Make All Choir Songs Directly Selectable on the Choir Stage
+## 2. File Map
 
-### Context
+### New Files
+- `src/music/tuning.ts` — Temperament math (12-TET, Pythagorean, 5-Limit Just), presets, cent deviations, string matching.
+- `src/music/intervals.ts` — Pedal-tone interval definitions, consonance/triadic/tension categories, weighted picker, octave-aware cent lock checker.
+- `src/audio/drone.ts` — `DroneEngine` (warm `PeriodicWave`, lowpass/formant filtering, shimmer detune, string reference pluck/hold, interval voice).
+- `src/audio/rhythm.ts` — Pure rhythm planner (`planWindowTicks`, `isBarSilent`, `rhythmStateAt`) + `RhythmTransport` (lookahead scheduler + organic percussion synthesis).
+- `studio.html` — Static HTML shell for the third entry point.
+- `src/entries/studio.ts` — Page entry calling `startPage('studio', () => import('../studio/main'))`.
+- `src/studio/view.ts` — DOM shell (`studioShell()`).
+- `src/studio/canvas.ts` — Breathing radial/orbital somatic pulse visualizer (`drawSomaticPulse`).
+- `src/studio/styles.css` — Studio & full-screen somatic overlay styling in Clean Take's dark botanical palette.
+- `src/studio/main.ts` — State, persistence (`studio.prefs.v1`), audio/mic lifecycle, live CREPE cent gauge, ear drill, keyboard shortcuts, and animation loop.
+- `tests/tuning.test.ts` — Unit tests for temperaments, presets, ratios, and cent deviations.
+- `tests/intervals.test.ts` — Unit tests for interval targets, category filtering, picker, and cent lock checks.
+- `tests/rhythm.test.ts` — Unit tests for bar silence cycles, polyrhythms, intermittent drops, and phase tracking.
 
-* All 10 Choir packs are registered in `src/piece/curriculum.ts` (`CHOIR_PACKS` + `CHOIR_TIERS`: Rounds and canons, Hymns, Chorales):
-  * `frere-jacques`, `dona-nobis-pacem`, `viva-la-musica`, `tallis-canon`
-  * `praise-god-old-100th`, `amazing-grace`, `holy-holy-holy`, `o-sacred-head`, `be-thou-my-vision`
-  * `bwv-269`
-* Currently, `openChoir()` (`src/piece/main.ts`) auto-loads the first piece with an unsung part, and `paintPicker()` (`src/piece/main.ts`) deliberately keeps choral packs out of the Piano/Guitar `#piece-select` dropdown (rendering only a disabled option for the current choir title). The only list of all 10 choir songs is buried inside `#course-list` / `#map-body` in the drawer.
-* **Do not** break `pickerPacks()` or the Piano/Guitar picker invariants if tests assert that choral packs stay out of `#piece-select`. Instead, expose a first-class song selector directly inside `#piece-choir`.
-
-### Changes
-
-1. **`src/piece/view.ts` (`pieceMarkup`)**
-   * Inside `<section id="piece-choir" class="choir" ...>`, add a `<select id="choir-song">` control inside `.choir-controls` (or a dedicated `.choir-head` row at the top of `#piece-choir`) with an accessible `<label>`:
-     ```html
-     <label class="choir-song-label">Piece <select id="choir-song" aria-label="Choir piece"></select></label>
-     ```
-   * Keep all existing IDs (`choir-gain`, `choir-range`, `choir-parts`, `choir-shift`, `choir-hear`, `choir-note`) intact so existing selectors and tests keep working.
-
-2. **`src/piece/choral-view.ts`**
-   * Add a pure helper `choirSongOptionsHtml(entries: readonly ChoirEntry[], currentId: string, tiers: readonly string[]): string`:
-     * Groups `entries` by `entry.tier` into `<optgroup label="...">` elements using `tiers[tier]`.
-     * Renders one `<option value="${escape(entry.id)}"${entry.id === currentId ? ' selected' : ''}>${escape(entry.title)} (${entry.parts} parts)</option>` per entry.
-     * Verify every entry in `CHOIR_PACKS` that compiles via `choirEntries(packs())` is included and selectable (no `disabled` attribute on any song).
-
-3. **`src/piece/main.ts`**
-   * Import `choirSongOptionsHtml` from `./choral-view`.
-   * In `paintChoir()`:
-     * Populate `el<HTMLSelectElement>('choir-song').innerHTML = choirSongOptionsHtml(choirEntries(packs()), pack.id, CHOIR_TIERS);`
-     * Set `el<HTMLSelectElement>('choir-song').value = pack.id;`
-   * Wire the change handler next to `el<HTMLSelectElement>('choir-shift').onchange`:
-     ```ts
-     el<HTMLSelectElement>('choir-song').onchange = () => {
-       if (active() || !isChoir()) return;
-       const nextId = el<HTMLSelectElement>('choir-song').value;
-       if (!nextId || nextId === pack?.id) return;
-       cancelVoiceCheck();
-       progress.selected.unit = '';
-       loadPack(nextId);
-     };
-     ```
-   * Add `'choir-song'` to the disabled-while-active controls list (around line 3980, right next to `'choir-hear'` and `'choir-shift'`) so the user cannot switch pieces mid-take.
-   * Verify `choirEntries(packs())` returns all 10 entries from `CHOIR_PACKS` (check `src/piece/packs/*.piece.txt` loading in `src/piece/main.ts` to confirm none are accidentally omitted or failing to compile).
+### Modified Files
+- `vite.config.ts` — Register `input: { main: 'index.html', studio: 'studio.html' }` in `build.rolldownOptions`.
 
 ---
 
-## Task 2: Tighten the Desktop Layout (Especially Choir View)
+## 3. Phase 1 — Pure-Math Tuning Engine (`src/music/tuning.ts`)
 
-### Context
+### Types
+- `Temperament = '12-tet' | 'pythagorean' | 'just-5'`
+- `Ratio = readonly [number, number]`
+- `TunedPitch = { midi: number; note: string; hz: number; tetHz: number; centsFromTet: number; ratio: Ratio | null; ratioLabel: string }`
+- `GuitarPresetId = 'standard' | 'drop-d' | 'dadgad' | 'open-d' | 'open-g' | 'open-c' | 'double-drop-d'`
+- `GuitarPreset = { id: GuitarPresetId; name: string; short: string; defaultTonic: number; description: string; strings: readonly [number, number, number, number, number, number] }` (string 6 low → string 1 high)
+- `TunedString = TunedPitch & { stringNumber: number }` (6 down to 1)
 
-In `src/piece/stage.css`:
+### Ratio Tables (`pcOffset` `0..11` relative to tonic)
+- `PYTHAGOREAN_RATIOS`:
+  `[1,1], [256,243], [9,8], [32,27], [81,64], [4,3], [729,512], [3,2], [128,81], [27,16], [16,9], [243,128]`
+- `JUST_5_RATIOS`:
+  `[1,1], [16,15], [9,8], [6,5], [5,4], [4,3], [45,32], [3,2], [8,5], [5,3], [16,9], [15,8]`
 
-* In the desktop media query (`main.piece .stage`, around lines 1376–1477), `grid-template-areas` does **not** include an area for `main.piece .choir`. As a result, `#piece-choir` falls into an implicit grid slot in column 1 only (half-width underneath the pitch lane), leaving the right half empty and pushing `.trainer-actions` (**Sing part**) down to the bottom edge of the viewport.
-* `.lane-wrap` is fixed at `height: 440px` on desktop, `.bpm-num` is `88px`, and `.choir-parts` stacks all 4 parts vertically in 1 column.
+### Guitar Presets
+- `standard`: tonic `4` (E), `[40, 45, 50, 55, 59, 64]`
+- `drop-d`: tonic `2` (D), `[38, 45, 50, 55, 59, 64]`
+- `dadgad`: tonic `2` (D), `[38, 45, 50, 55, 57, 62]`
+- `open-d`: tonic `2` (D), `[38, 45, 50, 54, 57, 62]`
+- `open-g`: tonic `7` (G), `[38, 43, 50, 55, 59, 62]`
+- `open-c`: tonic `0` (C), `[36, 43, 48, 55, 60, 64]`
+- `double-drop-d`: tonic `2` (D), `[38, 45, 50, 55, 59, 62]`
 
-### Changes in `src/piece/stage.css`
-
-1. **Explicit full-width grid area for `#piece-choir` on desktop:**
-   * Update `main.piece .stage` `grid-template-areas` in the desktop media query to include `'choir choir'` directly below `'lane lane'` and above `'shapes shapes'` / `'actions actions'`:
-     ```css
-     grid-template-areas:
-       'inst inst'
-       'hud next'
-       'head head'
-       'vbar vbar'
-       'lane lane'
-       'choir choir'
-       'shapes shapes'
-       'notice notice'
-       'spot spot'
-       'actions actions'
-       'result result'
-       'choices choices';
-     ```
-   * Add a desktop rule:
-     ```css
-     main.piece .choir {
-       grid-area: choir;
-       padding: var(--sp-2) 0 0;
-       gap: var(--sp-2);
-     }
-     ```
-
-2. **Compact 2-column parts grid & single-row controls on desktop:**
-   * Inside the desktop media query:
-     * Set `main.piece .choir-parts` to `grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px;` so a 4-part piece takes 2 rows instead of 4.
-     * Tighten `main.piece .choir-part` vertical padding on desktop (e.g., `padding: 5px var(--sp-2);`).
-     * Keep `main.piece .choir-controls` as a single wrapping flex row (`gap: var(--sp-2) var(--sp-3); align-items: center;`) so **Piece**, **Part octave**, and **Hear stack** sit cleanly on one line.
-     * Put `.choir-gain` and `.choir-range` on a compact header row (or inline with subtle spacing) so they don't eat two tall vertical blocks.
-
-3. **Tighten overall desktop vertical rhythm so the primary button stays above the fold:**
-   * In the desktop media query (`src/piece/stage.css`):
-     * Change `main.piece .lane-wrap` height from `440px` to `clamp(260px, 34vh, 360px)` so it scales gracefully on 768p–1080p laptop screens without squashing the pitch lane.
-     * Tighten `main.piece .hud` padding to `var(--sp-1) 0`.
-     * Tighten `main.piece .bpm-num` from `88px` / `line-height: 84px` to `64px` / `line-height: 60px`, and `main.piece .readout` `min-height` from `84px` to `64px`.
-     * Tighten `main.piece #piece-next-take` `margin-top` from `var(--sp-3)` to `var(--sp-1)`.
-     * Tighten `main.piece .trainer-actions` `padding` from `var(--sp-3) 0 0` to `var(--sp-2) 0 0`.
-   * Ensure mobile layout (outside the desktop media query) remains single-column, readable, and meets tap-target minimums (`var(--tap)`).
+### Core Math
+- `midiTo12TetHz(midi, a4Hz = 440)` = `a4Hz * 2 ** ((midi - 69) / 12)`
+- `centsBetween(hz, referenceHz)` = `hz > 0 && referenceHz > 0 ? 1200 * Math.log2(hz / referenceHz) : 0`
+- `tuneMidi(midi, temperament, tonicPc, a4Hz = 440)`:
+  - Anchor tonic at `tonicBaseMidi = 60 + mod12(tonicPc)` and `tonicBaseHz = midiTo12TetHz(tonicBaseMidi, a4Hz)`.
+  - `diff = midi - tonicBaseMidi`, `pcOffset = mod12(diff)`, `octaves = (diff - pcOffset) / 12`.
+  - `hz = tonicBaseHz * multiplier * 2 ** octaves`, `tetHz = midiTo12TetHz(midi, a4Hz)`, `centsFromTet = centsBetween(hz, tetHz)`.
+- `tunePreset(preset, temperament, tonicPc = preset.defaultTonic, a4Hz = 440)` → `TunedString[]` (string 6 down to 1).
+- `nearestTunedString(hz, strings)` → `{ string: TunedString; cents: number } | null`.
 
 ---
 
-## Task 3: Fix Choir Lane-Hint Copy Mismatch
+## 4. Phase 2 — Warm Resonance Drone & Pedal-Tone Interval Lab
 
-### Context
+### `src/music/intervals.ts`
+- `IntervalCategory = 'consonant' | 'triadic' | 'tension'`
+- `INTERVALS` (semitones `0..12`):
+  - `consonant`: Unison (`0`), Perfect 4th (`5`), Perfect 5th (`7`), Octave (`12`)
+  - `triadic`: Minor 3rd (`3`), Major 3rd (`4`), Minor 6th (`8`), Major 6th (`9`)
+  - `tension`: Minor 2nd (`1`), Major 2nd (`2`), Tritone (`6`), Minor 7th (`10`), Major 7th (`11`)
+- `droneRootMidi(tonicPc)`: keeps root in warm bass register (`tonicPc <= 1 ? 48 + tonicPc : 36 + tonicPc`, i.e., `D2..C♯3`).
+- `intervalTarget(spec, tonicPc, temperament, a4Hz = 440, registerOffset = 12)`: uses `tuneMidi(droneRootMidi(tonicPc) + registerOffset + spec.semitones, ...)`.
+- `pickInterval(pool, previousSemitones, rng = Math.random)`: picks without immediate repeat when `pool.length > 1`.
+- `checkIntervalLock(heardHz, targetHz, toleranceCents = 15, octaveEquivalent = true)`: folds cent difference into `[-600, 600]` when `octaveEquivalent` is true, returning `{ locked, cents, direction }`.
 
-* In `src/piece/main.ts` around line 577, the pitch-lane hint says:
-  `Pitch runs up the lane · green target notes show the melody · your voice is the amber line while you sing · a guide only, recorded takes are graded after you stop`
-* In Choir mode, target notes are rendered in lavender/purple (`--accent-singing`), not green.
-
-### Changes
-
-* Check `tests/piece-honest-texts.test.ts` and `tests/piece-choral-ui.test.ts` to see if that exact string is asserted.
-* Update the lane-hint text when `isChoir()` (or for Singing/Choir if appropriate without breaking tests) so it does not claim target notes are green when they are lavender (e.g., `lavender target notes show the melody` or neutral `target notes show the melody`).
+### `src/audio/drone.ts`
+- `DroneConfig`: `tonicPc`, `temperament`, `a4Hz`, `fifth`, `sub`, `third`, `warmth` (`0..1`), `body` (`0..1`), `shimmer` (`0..1`, `0` = beatless pure unison), `volume` (`0..1`).
+- `DroneEngine(context: AudioContext)`:
+  - Custom `PeriodicWave` (`real = [0, 1, 0.52, 0.34, 0.22, 0.14, 0.08, 0.05, 0.03]`).
+  - Dual oscillators per active drone voice (`±shimmer * 3.5` cents) → voice gain → shared lowpass (`220 * (2800 / 220) ** warmth`, `Q = 0.7 + body * 3.5`) + parallel `320 Hz` bandpass (`Q = 1.6`, gain scaled by `body * 0.45`) → master gain → `context.destination`.
+  - Smooth `setTargetAtTime` (`0.06 s`) updates so live temperament switching (`12-TET ↔ Pythagorean ↔ Just`) is click-free.
+  - `playReference(hz, mode: 'pluck' | 'hold', volume)` for per-string ear tuning.
+  - `playInterval(hz, duration, volume)` for singing melody/interval tones over the drone.
+  - `stop()` / `stopReference()` / `stopAll()` clean up all oscillators and gain nodes.
 
 ---
 
-## Task 4: Tests & Verification
+## 5. Phase 3 — Organic Rhythm, Polyrhythm & Accent-Drop Engine (`src/audio/rhythm.ts`)
 
-1. **Add / update unit tests in `tests/piece-choral-ui.test.ts`:**
-   * Test `choirSongOptionsHtml()` renders `<optgroup>`s for all `CHOIR_TIERS` and selectable `<option>` elements for all 10 entries in `CHOIR_PACKS`, with the active `currentId` selected and no options disabled.
-   * Verify `pieceMarkup()` includes `#choir-song` inside `#piece-choir`.
+### Pure Functions
+- `Polyrhythm = 'off' | '2' | '3' | '4' | '3:2' | '4:3' | '5:4' | '7:4'`
+- `AccentMode = 'downbeat' | 'backbeat' | 'none'`
+- `isBarSilent(barIndex, barsOn, barsOff)`: returns `(barIndex % (barsOn + barsOff)) >= barsOn` when `barsOff > 0`.
+- `isAccentedBeat(beatIndex, beatsPerBar, mode)`: handles `'downbeat'`, `'backbeat'`, and `'none'`.
+- `polySpec(poly)`: returns `{ num, den, skipOnBeat }` (`skipOnBeat: true` for `'2' | '3' | '4'`, `false` for cross-rhythms `'3:2' | '4:3' | '5:4' | '7:4'`).
+- `planWindowTicks(fromTime, toTime, startTime, config, rng = Math.random)`: emits primary + poly ticks inside `[fromTime, toTime)`, applying `barSilent` and `dropChance` (honoring `dropDownbeat`).
+- `rhythmStateAt(now, startTime, config)`: computes `{ running, bar, beat, beatProgress, barProgress, barSilent, polyPhase, polyCount, lastPrimaryMuted }`.
 
-2. **Verify CSS grid & layout integrity:**
-   * Run `tests/piece-stage.test.ts`, `tests/piece-single-page.test.ts`, and `tests/theme-contrast.test.ts` to confirm no layout or contrast regressions.
+### `RhythmTransport`
+- Lookahead scheduler (`20 ms` interval, `120 ms` lookahead, `30 ms` stale threshold) scheduling at `Math.max(context.currentTime, tick.time - outputDelay(context))`.
+- Re-anchors `startTime` on live BPM/meter changes so tempo adjustments never cause jumps.
+- Organic synthesized percussion: warm low wood/frame-drum downbeat, mid woodblock beat, soft kalimba/rim cross-rhythm pulse.
 
-3. **Run full repo verification:**
-   ```bash
-   npm run format
-   npm run verify
-   ```
-   (`npm run verify` runs `prettier --check .`, `vitest run`, `tsc --noEmit`, `tsc --noEmit -p tsconfig.server.json`, and `vite build`.)
+---
 
-4. **Manual spot-check (if dev server is started):**
-   * Open `npm run dev`, switch to the **Choir** tab at `1280×800` and `1440×900`.
-   * Confirm all 10 songs appear in the **Piece** dropdown and switching between them loads each piece's parts and pitch lane cleanly.
-   * Confirm the top bar, mode tabs, pitch lane, 2-column Choir parts, controls, and **Sing part** button all fit cleanly in the viewport without horizontal overflow or bottom clipping.
+## 6. Phase 4 — Studio UI, Live CREPE Gauge & Full-Screen Somatic View
+
+- `studio.html` & `src/entries/studio.ts` — entry page matching `index.html` / `piece.html`.
+- `src/ui/nav.ts` & `vite.config.ts` — add Studio nav link and Rollup/Rolldown entry.
+- `src/studio/view.ts` & `src/studio/styles.css`:
+  1. **Tuning & Reference Drone card:** Temperament selector, tonic & `A4 Hz` (`432`/`440` quick buttons), 7 guitar preset buttons, 6-string Hz/Ratio/Δ12-TET table (`Pluck` + `Hold`), Live CREPE mic cent gauge (`-50¢..+50¢` vs pure target), and Drone voicing/timbre controls.
+  2. **Harmonic Ear Training card:** Explore mode + Ear Drill mode over pedal drone, category filters, A/B temperament comparison readout, and optional CREPE pitch-lock feedback.
+  3. **Organic Rhythm & Somatic Time card:** Transport, BPM + Tap Tempo, beats/bar, accent mode, polyrhythm + mix, intermittent drop % + structured `barsOn / barsOff` bar gaps, and embedded pulse canvas.
+  4. **Full-Screen Somatic View (`#somatic-overlay`):** Minimal `#0e1210` view (`F` / `Esc`) with large geometric `drawSomaticPulse` canvas, subtle readout, and transport/drone controls.
+- `src/studio/main.ts` — Coordinates `DroneEngine`, `RhythmTransport`, `AudioClock`, `TapTempo`, lazy `Ear` (real CREPE) + `Microphone`, `localStorage['studio.prefs.v1']`, keyboard shortcuts (`Space`, `D`, `F`, `T`, `Esc`), `fullscreenchange`, and `pagehide`.
+
+---
+
+## 7. Verification Checklist
+
+1. `npm run format`
+2. `npm run verify` (`format:check` + `vitest run` + `tsc --noEmit` + `tsc --noEmit -p tsconfig.server.json` + `vite build`)
+3. Confirm `dist/studio.html`, `dist/index.html`, and `dist/piece.html` are emitted cleanly and all existing + new tests pass.

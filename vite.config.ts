@@ -12,6 +12,7 @@ export default defineConfig({
     // Ships the licences of every bundled dependency (TensorFlow.js and its MIT-licensed parts) with the site.
     license: { fileName: 'third-party-licenses.md' },
     rolldownOptions: {
+      input: { main: 'index.html', studio: 'studio.html' },
       output: {
         // Keep TensorFlow.js (the pitch ear behind src/audio/ear.ts) and pdf.js (the reader's PDF pages) in their own
         // async chunks. Both are only reached through dynamic imports, so the main entry never statically references
