@@ -2,6 +2,7 @@ import '../styles.css';
 import './styles.css';
 import './hud.css';
 import './stage.css';
+import './guitar-wizard.css';
 import { compile, type Diagnostic } from './notation';
 import { pickPack } from './pack';
 import {
@@ -119,6 +120,16 @@ import {
   voiceRangeLabel,
 } from './view';
 import { countInPhaseText, drawVoiceLane, type VoicePoint } from './voice-lane';
+import { cueAt, drawGuitarLane, guitarLaneView, type GuitarLaneState } from './guitar-lane';
+import {
+  applyWizard,
+  foundationsRunningClass,
+  readFoundationsWizard,
+  tunerMarks,
+  wizardHtml,
+  type FoundationsWizard,
+  type WizardAction,
+} from './guitar-wizard';
 import { defaultSyllableMode, type SyllableMode } from './syllables';
 import {
   defaultVoiceSettings,
@@ -413,6 +424,7 @@ const inputPrefs = (() => {
         v.choral && typeof v.choral === 'object' && !Array.isArray(v.choral)
           ? (v.choral as Record<string, unknown>)
           : {},
+      foundations: readFoundationsWizard(v.foundations),
     };
   } catch {
     return {
@@ -431,6 +443,7 @@ const inputPrefs = (() => {
       lastBackupNudgeAt: undefined as number | undefined,
       theme: 'dark' as ThemePref,
       choral: {} as Record<string, unknown>,
+      foundations: readFoundationsWizard(undefined),
     };
   }
 })();
@@ -474,11 +487,40 @@ function mountThemePicker(): void {
     paintTheme();
   };
 }
+/** The Foundations setup wizard: preferences and markup only. It never starts audio or opens the microphone. */
+function paintGuitarWizard(): void {
+  const show = isFoundations() && !inputPrefs.foundations.done && !active();
+  wizardHost.hidden = !show;
+  if (!show) return;
+  const html = wizardHtml(inputPrefs.foundations, tunerMarks(undefined));
+  if (wizardHost.dataset.html === html) return;
+  wizardHost.dataset.html = html;
+  wizardHost.innerHTML = html;
+}
 // A device change only repaints while the learner is following the device.
 systemLight.addEventListener?.('change', () => {
   if (inputPrefs.theme === 'system') paintTheme();
 });
 mountThemePicker();
+const wizardHost = document.createElement('div');
+wizardHost.id = 'guitar-wizard-host';
+document.querySelector('main.piece')?.append(wizardHost);
+wizardHost.addEventListener('click', (event) => {
+  const trigger = (event.target as Element | null)?.closest<HTMLElement>('[data-wizard]');
+  if (!trigger) return;
+  const kind = trigger.dataset.wizard;
+  let action: WizardAction | undefined;
+  if (kind === 'next' || kind === 'back' || kind === 'skip' || kind === 'begin') action = { type: kind };
+  else if (kind === 'pace') {
+    const pace = trigger.dataset.pace;
+    if (pace === 'wait' || pace === 'flow') action = { type: 'pace', pace };
+  }
+  if (!action) return;
+  const next: FoundationsWizard = applyWizard(inputPrefs.foundations, action);
+  inputPrefs.foundations = next;
+  saveInput();
+  paintGuitarWizard();
+});
 paintTheme();
 let labels = keyLabels({ lower: 48, upper: 60 });
 const keyInput = new KeyInput(
@@ -599,7 +641,7 @@ const courseTag = () =>
         : pieceCourse()
           ? '#guitar-piece'
           : '#guitar';
-/** Foundations is a guitar-only built-in course with its own six stages. */
+/** Foundations is a guitar-only built-in course with its own stages. */
 function isFoundations(): boolean {
   return pack?.id === FOUNDATIONS_ID;
 }
@@ -734,6 +776,8 @@ let voiceCheck: VoiceCheck | undefined,
   voiceRangeSaid = '';
 /** The live pitch guide's points for this take. A guide only: never a grade, a star or a ladder step. */
 let voiceTrace: VoicePoint[] = [];
+/** The guitar lane's lock memory. A guide only: never a grade, a star or a ladder step. */
+let guitarLane: GuitarLaneState = { lockedSince: null };
 /**
  * The last few confident live pitches, for the calm "Hearing a steady voice" cue during a range check and the unscored
  * warm-ups. A presence indicator only: it never compares against a target note and earns nothing.
@@ -808,6 +852,7 @@ function resetLive(): void {
   runFrom = undefined;
   wrong.clear();
   voiceTrace = [];
+  guitarLane = { lockedSince: null };
   forgetSteadyVoice();
 }
 function startWait(): void {
@@ -990,7 +1035,7 @@ function loadFoundations(all: Pack[]): void {
   pressCourse();
   paintPicker(all);
   el('piece-title').textContent = FOUNDATIONS_TITLE;
-  el('piece-composer').textContent = '13 lessons · six stages';
+  el('piece-composer').textContent = `${lessons.length} lessons · ${FOUNDATIONS_STAGES.length} stages`;
   el('piece-summary').textContent = curriculum.summary.slice(1).join(' · ');
   paintVerified();
   el<HTMLInputElement>('piece-goal').value = String(goal());
@@ -1034,7 +1079,7 @@ function loadVocalFoundations(all: Pack[]): void {
 function paintPicker(all = packs()): void {
   const choir = isChoir() ? `<option value="" disabled selected>${escape(score.meta.title)} · Choir</option>` : '';
   el<HTMLSelectElement>('piece-select').innerHTML =
-    `<option value="${FOUNDATIONS_ID}"${isFoundations() ? ' selected' : ''}>${escape(FOUNDATIONS_TITLE)} (13 lessons)</option>` +
+    `<option value="${FOUNDATIONS_ID}"${isFoundations() ? ' selected' : ''}>${escape(FOUNDATIONS_TITLE)} (${lessons.length} lessons)</option>` +
     `<option value="${VOCAL_FOUNDATIONS_ID}"${isVocalFoundations() ? ' selected' : ''}>${escape(VOCAL_FOUNDATIONS_TITLE)} (13 lessons)</option>` +
     choir +
     pickerPacks(all)
@@ -1046,7 +1091,7 @@ function paintPicker(all = packs()): void {
 }
 function paintVerified(): void {
   if (isFoundations()) {
-    el('piece-verified').textContent = `${FOUNDATIONS_STAGES.length} stages · 13 short guitar lessons`;
+    el('piece-verified').textContent = `${FOUNDATIONS_STAGES.length} stages · ${lessons.length} short guitar lessons`;
     return;
   }
   if (isVocalFoundations()) {
@@ -3950,9 +3995,17 @@ function paint(): void {
     // A calm presence cue on the unscored warm-up only: no target note, no score, no pass or fail.
     setHidden('stage-voice-steady', !(singing && unit.unscored && hearsSteadyVoice()));
   } else setHidden('stage-voice-steady', true);
+  if (instrument === 'guitar' && isFoundations()) audio.sampleGuitarGuide();
+  paintGuitarWizard();
   // These buttons follow only whether a take runs; updating them on every frame would repeat 26 lookups for nothing.
   if (lastRunning !== running) {
     lastRunning = running;
+    document
+      .querySelector('main.piece')
+      ?.classList.toggle(
+        'foundations-running',
+        foundationsRunningClass(isFoundations(), running) === 'foundations-running',
+      );
     disable('piece-stop', !running);
     for (const id of [
       'piece-start',
@@ -4287,7 +4340,7 @@ function paint(): void {
     level: plan?.kind === 'practice' && audio.micActive ? audio.level : undefined,
     quiet: Boolean(plan) && (plan!.kind !== 'practice' || audio.input !== 'keys'),
   };
-  const signature = `${spot ? spot.id : unit.id}|${instrument}|${p.support}|${hide}|${result ? audio.take?.id : ''}|${[...audio.held].join()}|${keyInput.layout.lower},${keyInput.layout.upper}|${usingKeys()}|${reduced.matches}|${look.lively}|${instrument === 'voice' ? `${voiceTrace.length}:${syllableMode}` : 0}`;
+  const signature = `${spot ? spot.id : unit.id}|${instrument}|${p.support}|${hide}|${result ? audio.take?.id : ''}|${[...audio.held].join()}|${keyInput.layout.lower},${keyInput.layout.upper}|${usingKeys()}|${reduced.matches}|${look.lively}|${instrument === 'voice' ? `${voiceTrace.length}:${syllableMode}` : 0}${isFoundations() ? `|${audio.guitarGuide?.midi ?? ''}` : ''}`;
   if (!moving && laneExercise === exercise && signature === laneSignature) return;
   laneExercise = exercise;
   laneSignature = signature;
@@ -4320,7 +4373,15 @@ function paint(): void {
       syllableMode,
       breathe,
     );
-  else
+  else if (isFoundations() && plan && (plan.kind === 'practice' || plan.kind === 'creative')) {
+    const playBeat = (frameNow - plan.playAt) / plan.period;
+    const stepped = guitarLaneView(guitarLane, audio.guitarGuide, cueAt(exercise.events, playBeat), performance.now());
+    guitarLane = stepped.state;
+    drawGuitarLane(lane, stepped.view, reduced.matches);
+  } else {
+    delete lane.dataset.guitarLane;
+    delete lane.dataset.guitarBloom;
+    delete lane.dataset.guitarDrift;
     drawStrings(
       lane,
       exercise,
@@ -4334,6 +4395,7 @@ function paint(): void {
       look.lively,
       look.quiet === true,
     );
+  }
 }
 /**
  * NOTICE: an audio error first, then the last message, then a grand piano that could not load. The visible line has no

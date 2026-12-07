@@ -6,7 +6,7 @@ import { FOUNDATIONS_ID } from './foundations-migrate';
 
 /** The built-in guitar course, defined once in `foundations-migrate.ts`. */
 export { FOUNDATIONS_ID };
-/** The six stages of the guitar course, as the Pieces course view shows them. */
+/** The stages of the guitar course, as the Pieces course view shows them. */
 export const FOUNDATIONS_STAGES = stages;
 export const FOUNDATIONS_TITLE = 'Guitar Foundations';
 
@@ -37,7 +37,7 @@ function foundationsUnit(lesson: Lesson): Unit {
   };
 }
 
-/** All 13 guitar lessons as one Pieces course, in teaching order. */
+/** Every guitar lesson as one Pieces course, in teaching order. */
 export function buildFoundationsCurriculum(): Curriculum {
   const tuning = [...openStrings]
     .reverse()
@@ -61,6 +61,7 @@ export function foundationsExercise(unit: Unit): Exercise {
   const id = unit.lessonId ?? unit.id,
     lesson = lessons.find((candidate) => candidate.id === id);
   if (!lesson) throw new Error(`Unknown Foundations lesson: ${id}`);
+  const beatsPerBar = lesson.beatsPerBar ?? BEATS_PER_BAR;
   const notes: (XNote & { beat: number })[] = lesson.notes.map((cue) => ({
     beat: cue.beat,
     midi: cueMidi(cue),
@@ -75,17 +76,22 @@ export function foundationsExercise(unit: Unit): Exercise {
     id: unit.id,
     title: unit.title,
     instrument: 'guitar',
-    beatsPerBar: BEATS_PER_BAR,
+    beatsPerBar,
     beats: lesson.beats,
     keySig: 0,
     // Strummed lessons are judged on their attacks only; every other lesson checks pitch too.
     events: toEvents(notes, lesson.rhythmOnly ? 'onset' : 'pitch'),
-    bars: Array.from({ length: Math.max(1, Math.ceil(lesson.beats / BEATS_PER_BAR)) }, (_, bar) => ({
-      beat: bar * BEATS_PER_BAR,
+    bars: Array.from({ length: Math.max(1, Math.ceil(lesson.beats / beatsPerBar)) }, (_, bar) => ({
+      beat: bar * beatsPerBar,
       number: bar + 1,
     })),
     chords: [],
     lessonId: lesson.id,
     ...(lesson.byEar ? { byEar: true } : {}),
   };
+}
+
+/** Wait until the learner has one clean take of a lesson, then the ordinary tempo. Does not start audio or move the ladder. */
+export function foundationPace(cleanTakes: number): 'wait' | 'flow' {
+  return Number.isFinite(cleanTakes) && cleanTakes > 0 ? 'flow' : 'wait';
 }

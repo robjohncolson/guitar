@@ -114,15 +114,15 @@ try {
   await until("document.getElementById('piece-title')?.textContent === 'Guitar Foundations'");
   assert.equal(
     await evaluate("document.querySelectorAll('#course-list [data-unit]').length"),
-    13,
-    'Foundations has 13 lessons',
+    22,
+    'Foundations has 22 lessons',
   );
   assert.equal(
     await evaluate("document.querySelectorAll('#course-list .course-stage').length"),
-    6,
-    'Foundations has 6 stages',
+    12,
+    'Foundations has 12 stages',
   );
-  assert.match(await evaluate("document.getElementById('piece-verified').textContent"), /6 stages/);
+  assert.match(await evaluate("document.getElementById('piece-verified').textContent"), /12 stages/);
   await evaluate(
     "document.getElementById('piece-settings').open = true; __piece.calibration = true; document.getElementById('piece-calibrate').click()",
   );
@@ -202,7 +202,7 @@ try {
     );
     await until(`document.getElementById('piece-title')?.textContent === ${JSON.stringify(title)}`, 30000);
   };
-  // Foundations, the 13-lesson guitar course inside Pieces: real CREPE, the guitar course's own articulation rule, a
+  // Foundations, the guitar course inside Pieces: real CREPE, the guitar course's own articulation rule, a
   // rhythm-only strum, a by-ear lesson, the fading cues and an unscored "Make it yours" take.
   await select('pulse', 100);
   await until("document.getElementById('unit-title').textContent === 'Leave some space'");
@@ -492,7 +492,9 @@ try {
     'Vocal Foundations has 13 lessons',
   );
   assert.equal(
-    await evaluate("document.querySelectorAll('#course-list .course-stage').length"),
+    await evaluate(
+      "[...document.querySelectorAll('#course-list .course-stage')].filter((n) => !n.textContent.startsWith('Choir')).length",
+    ),
     5,
     'Vocal Foundations has 5 stages',
   );

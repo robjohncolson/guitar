@@ -5,6 +5,7 @@ import {
   buildFoundationsCurriculum,
   FOUNDATIONS_ID,
   FOUNDATIONS_STAGES,
+  foundationPace,
   foundationsExercise,
 } from '../src/piece/foundations';
 import { cueMidi, lessons, stages, type Lesson } from '../src/trainer/curriculum';
@@ -43,13 +44,51 @@ function mainHelper(name: string, params: string, deps: Record<string, unknown>)
 }
 
 describe('Foundations curriculum', () => {
-  it('builds every guitar lesson, in order, across the six stages', () => {
+  it('builds every guitar lesson, in order, across the twelve stages', () => {
     expect(FOUNDATIONS_ID).toBe('foundations');
     expect(FOUNDATIONS_STAGES).toBe(stages);
     expect(curriculum.units.map((unit) => unit.id)).toEqual(lessons.map((lesson) => lesson.id));
-    expect(curriculum.units).toHaveLength(13);
+    expect(curriculum.units).toHaveLength(22);
     expect(new Set(curriculum.units.map((unit) => unit.stage))).toEqual(new Set(lessons.map((lesson) => lesson.stage)));
-    expect(new Set(curriculum.units.map((unit) => unit.stage))).toHaveLength(6);
+    expect(new Set(curriculum.units.map((unit) => unit.stage))).toHaveLength(12);
+    expect(lessons.slice(0, 13).map((lesson) => lesson.id)).toEqual([
+      'pulse',
+      'quarters',
+      'two-notes',
+      'crossing',
+      'rests',
+      'phrase',
+      'minor',
+      'major',
+      'offbeats',
+      'strum',
+      'fingerpick',
+      'ear',
+      'transfer',
+    ]);
+    expect(lessons.slice(13).map((lesson) => lesson.id)).toEqual([
+      'open-six',
+      'first-frets',
+      'chromatic-one',
+      'chromatic-cross',
+      'waltz-arp',
+      'dyad-stagger',
+      'gym-dmaj7',
+      'gym-gmaj7',
+      'gym-waltz',
+    ]);
+  });
+
+  it('keeps the bridge lessons in three where the waltz needs it and four elsewhere', () => {
+    expect(foundationsExercise(unitOf('pulse')).beatsPerBar).toBe(4);
+    expect(foundationsExercise(unitOf('waltz-arp')).beatsPerBar).toBe(3);
+    expect(foundationsExercise(unitOf('gym-waltz')).beatsPerBar).toBe(3);
+  });
+
+  it('waits for a first clean take before the ordinary tempo', () => {
+    expect(foundationPace(0)).toBe('wait');
+    expect(foundationPace(Number.NaN)).toBe('wait');
+    expect(foundationPace(1)).toBe('flow');
   });
 
   it('carries each lesson’s text, goal tempo and the standard Pieces ladder', () => {
@@ -81,10 +120,10 @@ describe('Foundations curriculum', () => {
       expect(exercise).toMatchObject({
         id: lesson.id,
         instrument: 'guitar',
-        beatsPerBar: 4,
         beats: lesson.beats,
         lessonId: lesson.id,
       });
+      expect(exercise.beatsPerBar).toBe(lesson.beatsPerBar ?? 4);
       expect(exercise.title).toBe(lesson.title);
       expect(exercise.events).toHaveLength(lesson.notes.length);
       expect(exercise.events.every((event) => event.grade === (lesson.rhythmOnly ? 'onset' : 'pitch'))).toBe(true);

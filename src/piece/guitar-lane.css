@@ -1,0 +1,7 @@
+#piece-lane[data-guitar-lane='locked'][data-guitar-bloom='true'] {
+  box-shadow: 0 0 28px rgba(158, 230, 184, 0.35);
+}
+#piece-lane[data-guitar-lane='flat'],
+#piece-lane[data-guitar-lane='sharp'] {
+  box-shadow: 0 0 18px rgba(246, 227, 161, 0.28);
+}

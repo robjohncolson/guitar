@@ -7,9 +7,9 @@ const clean = (): Evidence => ({
   clipped: 0,
   attacks: lesson.notes.map((n) => ({ t: n.beat, midi: cueMidi(n) - 0.2, confidence: 0.9 })),
 });
-it('provides a playable course through six stages with valid frets, timing and musical instruction', () => {
+it('provides a playable course through twelve stages with valid frets, timing and musical instruction', () => {
   expect(new Set(lessons.map((l) => l.id)).size).toBe(lessons.length);
-  expect(new Set(lessons.map((l) => l.stage)).size).toBe(6);
+  expect(new Set(lessons.map((l) => l.stage)).size).toBe(12);
   for (const l of lessons) {
     expect(l.notes.length).toBeGreaterThan(2);
     expect(l.theory.length).toBeGreaterThan(30);

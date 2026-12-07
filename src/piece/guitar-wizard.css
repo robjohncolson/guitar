@@ -1,0 +1,134 @@
+/* Guitar Foundations setup wizard. A calm overlay: no microphone, no grading, no red. */
+#guitar-wizard-host:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+.guitar-wizard {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: min(34rem, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: var(--sp-5);
+  color: var(--text);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+}
+
+.guitar-wizard h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-xl);
+}
+
+.guitar-wizard p {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+
+.guitar-wizard button {
+  min-height: 44px;
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--text);
+  font: inherit;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.guitar-wizard button[data-wizard='next'],
+.guitar-wizard button[data-wizard='begin'] {
+  color: var(--on-fill);
+  background: var(--accent-guitar);
+  border-color: var(--accent-guitar);
+}
+
+.guitar-wizard .wizard-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+
+.guitar-wizard .wizard-strings {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guitar-wizard .wizard-string {
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.guitar-wizard .locked {
+  color: var(--feedback-clean);
+  border-color: var(--feedback-clean);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--feedback-clean) 45%, transparent);
+}
+
+.guitar-wizard button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.guitar-wizard .wizard-skip {
+  color: var(--accent-guitar);
+  background: transparent;
+  border-color: transparent;
+}
+
+.guitar-wizard .wizard-pace[aria-pressed='true'] {
+  color: var(--on-fill);
+  background: var(--accent-guitar);
+  border-color: var(--accent-guitar);
+}
+
+.guitar-wizard .wizard-dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+.guitar-wizard .wizard-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--line);
+  border-radius: 50%;
+}
+
+.guitar-wizard .wizard-dot.on {
+  background: var(--accent-guitar);
+}
+
+/* While a Foundations take runs, the practice screen folds its guidance away. Start, Stop, Calibrate, the
+   unit title and the lane stay visible: the rules below name only the three things that step aside. */
+main.foundations-running .act-more {
+  display: none;
+}
+
+main.foundations-running #piece-tempo {
+  display: none;
+}
+
+main.foundations-running #piece-next-take {
+  display: none;
+}

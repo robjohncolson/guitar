@@ -24,6 +24,8 @@ import { PieceVoice } from './voice';
 import { PianoSampler } from './sampler';
 import { extractVocalContour, gradeVoice } from './voice-grade';
 import { DEFAULT_VOICE } from './voice-range';
+import type { GuitarLivePitch } from '../audio/guitar-live-pitch';
+import { GuitarLivePitchTracker } from '../audio/guitar-live-pitch';
 import type { Exercise, XEvent } from './exercise';
 import type { AnalysisRequest } from './analysis.worker';
 
@@ -154,6 +156,8 @@ export class PieceAudio {
   /** The live pitch guide's last reading, in MIDI (0 when nothing is heard). Never a grade. */
   liveMidi = 0;
   liveConfidence = 0;
+  /** The guitar guide's last reading, from the same tap. A guide only; CREPE grades the recorded take. */
+  guitarGuide: GuitarLivePitch | undefined;
   /** A quick range check is listening through the live tap; nothing is recorded, graded or saved. */
   rangeCheck = false;
   /** mic: listen to an acoustic instrument. keys: grade the computer keyboard or MIDI presses; no microphone. */
@@ -185,6 +189,9 @@ export class PieceAudio {
   /** The live pitch guide's tap on the same microphone stream: voice takes and quick range checks only. */
   private tap?: AnalyserNode;
   private tapData?: Float32Array<ArrayBuffer>;
+  /** The guitar guide's tracker, kept between frames and replaced if the context's sample rate changes. */
+  private guitarTracker?: GuitarLivePitchTracker;
+  private guitarTrackerRate = 0;
   private recorder?: AudioWorkletNode;
   private silent?: GainNode;
   private playback?: AudioBufferSourceNode;
@@ -244,6 +251,8 @@ export class PieceAudio {
     this.tap = undefined;
     this.tapData = undefined;
     this.liveMidi = 0;
+    this.guitarGuide = undefined;
+    this.guitarTracker?.reset();
     this.liveConfidence = 0;
     this.recorder?.disconnect();
     this.recorder?.port.close();
@@ -426,7 +435,12 @@ export class PieceAudio {
       if (
         kind !== 'demo' &&
         !keys &&
-        !(await this.microphone(generation, kind === 'calibration', exercise.instrument === 'voice'))
+        !(await this.microphone(
+          generation,
+          kind === 'calibration',
+          exercise.instrument === 'voice' ||
+            (exercise.instrument === 'guitar' && Boolean(exercise.lessonId) && kind !== 'calibration'),
+        ))
       )
         return;
       // Singing's optional starting pitch: the melody's first sung note, sounded before the count-in. A demonstration
@@ -782,6 +796,28 @@ export class PieceAudio {
     const { midi, confidence } = tapPitch(this.tapData, this.context.sampleRate);
     this.liveMidi = midi;
     this.liveConfidence = confidence;
+  }
+  /**
+   * Reads the same live tap once for the guitar lane's visual guide during a Foundations take. It never writes the
+   * singing fields and never reaches a grade, a score or a ladder step.
+   */
+  sampleGuitarGuide(): void {
+    const tap = this.tap;
+    const guitar =
+      this.current?.exercise.instrument === 'guitar' &&
+      Boolean(this.current.exercise.lessonId) &&
+      (this.plan?.kind === 'practice' || this.plan?.kind === 'creative');
+    if (!tap || !this.context || !guitar) {
+      this.guitarGuide = undefined;
+      return;
+    }
+    if (!this.guitarTracker || this.guitarTrackerRate !== this.context.sampleRate) {
+      this.guitarTracker = new GuitarLivePitchTracker({ sampleRate: this.context.sampleRate });
+      this.guitarTrackerRate = this.context.sampleRate;
+    }
+    this.tapData ??= new Float32Array(tap.fftSize);
+    tap.getFloatTimeDomainData(this.tapData);
+    this.guitarGuide = this.guitarTracker.push(this.tapData, this.context.currentTime);
   }
   keyUp(midi: number): void {
     this.held.delete(midi);

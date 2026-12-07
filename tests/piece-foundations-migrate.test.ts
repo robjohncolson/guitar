@@ -91,6 +91,25 @@ describe('importTrainerProgress', () => {
     });
     // Lessons without a saved skill add nothing.
     expect(unitOf(out, 'two-notes')).toBeUndefined();
+
+    // A record with only a pulse skill leaves the appended bridge lessons untouched.
+    const onlyPulse = importTrainerProgress(
+      piece(),
+      parseProgress(
+        JSON.stringify({
+          version: 1,
+          selected: 'pulse',
+          skills: { pulse: pulseSkill },
+          history: [],
+          offset: 0,
+          calibrated: false,
+          calibrationKey: '',
+          auto: true,
+        }),
+      ),
+    );
+    expect(unitOf(onlyPulse, 'gym-waltz')).toBeUndefined();
+    expect(unitOf(onlyPulse, 'open-six')).toBeUndefined();
   });
 
   it('picks the highest ladder step at or below the saved tempo', () => {

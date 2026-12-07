@@ -17,6 +17,7 @@ export interface Lesson {
   startBpm: number;
   maxBpm: number;
   beats: number;
+  beatsPerBar?: number;
   notes: Cue[];
   rhythmOnly?: boolean;
   byEar?: boolean;
@@ -28,6 +29,12 @@ export const stages = [
   'Hear the harmony',
   'Build a groove',
   'Play independently',
+  'Open strings',
+  'First frets',
+  'One finger at a time',
+  'Arpeggio flow',
+  'Bass then melody',
+  'Toward Gymnopedie',
 ];
 export const openStrings = [64, 59, 55, 50, 45, 40]; // strings 1 (thin E) through 6 (thick E)
 export const cueMidi = (cue: Cue) => openStrings[cue.string - 1] + cue.fret;
@@ -237,6 +244,159 @@ export const lessons: Lesson[] = [
     maxBpm: 110,
     beats: 8,
     notes: [n(0, 5, 3), n(1, 4, 2), n(2, 3, 0, 1.5), n(4, 3), n(5, 4, 2), n(6, 5, 3, 1.5)],
+  },
+  {
+    id: 'open-six',
+    stage: 6,
+    title: 'All six open strings',
+    goal: 'Visit each open string once, from the thickest to the thinnest, and let every one ring.',
+    theory:
+      'In standard tuning the open strings are E, A, D, G, B and E. Walking down them one at a time helps your ear learn the shape of the whole fretboard.',
+    technique:
+      'Begin on string 6, the thickest, and move toward string 1, the thinnest. Keep each pluck small and let the string ring until the next one sounds.',
+    create: 'Play the six open strings in the other direction and notice how the last note feels different.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 8,
+    notes: [n(0, 6), n(1, 5), n(2, 4), n(3, 3), n(4, 2), n(5, 1)],
+  },
+  {
+    id: 'first-frets',
+    stage: 7,
+    title: 'The first three frets',
+    goal: 'Use the first three frets of string 1, then walk back down the same path.',
+    theory:
+      'The first fret raises the open note by one step. Fret 2 and fret 3 continue upward, so a short climb on one string makes a small scale.',
+    technique:
+      'String 1 is the thinnest string. Press just behind each fret with enough pressure for a clear note, then release back to open.',
+    create: 'Make a short melody on the same string using frets 1, 2 and 3 in any order.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 8,
+    notes: [n(0, 1, 0), n(1, 1, 1), n(2, 1, 2), n(3, 1, 3), n(4, 1, 2), n(5, 1, 1), n(6, 1, 0), n(7, 1, 0)],
+  },
+  {
+    id: 'chromatic-one',
+    stage: 8,
+    title: 'One string, four frets',
+    goal: 'Climb frets 1 to 4 on string 4, then return to the open string.',
+    theory:
+      'Each fret is one semitone. Moving up four frets on one string and back gives a small four-step pattern your fingers can learn as a group.',
+    technique:
+      'String 4 is the D string. Let your fingers fall in order, one per fret, and keep the fretting hand relaxed as you descend.',
+    create: 'Try the same four-fret group on the string next to it and compare the sound.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 8,
+    notes: [n(0, 4, 1), n(1, 4, 2), n(2, 4, 3), n(3, 4, 4), n(4, 4, 3), n(5, 4, 2), n(6, 4, 1), n(7, 4, 0)],
+  },
+  {
+    id: 'chromatic-cross',
+    stage: 8,
+    title: 'The same fret, next string',
+    goal: 'Hold one fret and move between string 4 and string 3, then step up a fret.',
+    theory:
+      'The same fret on a neighbouring string gives a new pitch. Crossing strings at a steady fret helps your fretting hand settle while your picking hand moves.',
+    technique:
+      'Keep the fretting finger close to the string and let the picking hand move only a short distance. Stay relaxed as the fret number changes.',
+    create: 'Choose two frets and make your own pattern that crosses between the two strings.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 8,
+    notes: [n(0, 4, 1), n(1, 3, 1), n(2, 4, 2), n(3, 3, 2), n(4, 4, 3), n(5, 3, 3), n(6, 4, 4), n(7, 3, 1)],
+  },
+  {
+    id: 'waltz-arp',
+    stage: 9,
+    title: 'A slow three-note pattern',
+    beatsPerBar: 3,
+    goal: 'Let a three-note pattern repeat across two bars of three beats.',
+    theory:
+      'A waltz counts three beats to a bar. A repeating three-note figure fits that pulse naturally and gives the music a gentle sway.',
+    technique:
+      'D: string 4 open. F♯: string 4 fret 4. A: string 3 fret 2. Keep each note separate and let the pattern breathe with the bar.',
+    create: 'Keep the three-beat pulse and invent a different three-note figure on the same strings.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 6,
+    notes: [n(0, 4, 0), n(1, 4, 4), n(2, 3, 2), n(3, 4, 0), n(4, 4, 4), n(5, 3, 2)],
+  },
+  {
+    id: 'dyad-stagger',
+    stage: 10,
+    title: 'Bass, then a higher note',
+    beatsPerBar: 3,
+    goal: 'Place a low note on beat 1, then answer it with a higher note on the next beat.',
+    theory:
+      'A low bass note followed by a higher note gives the ear two layers at once. Played one after the other in three beats, it suggests a gentle waltz accompaniment.',
+    technique:
+      'A: string 5 open. E: string 1 open. B: string 2 open. Low E: string 6 open. Play each note on its own; the ear hears one pitch at a time.',
+    create: 'Make your own bass-then-melody pair, keeping the low note on beat 1.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 6,
+    notes: [n(0, 5, 0), n(1, 1, 0), n(2, 2, 0), n(3, 6, 0), n(4, 1, 0), n(5, 2, 1)],
+  },
+  {
+    id: 'gym-dmaj7',
+    stage: 11,
+    title: 'A Dmaj7 colour',
+    beatsPerBar: 3,
+    goal: 'Walk through the notes of a Dmaj7 shape one at a time, in three beats.',
+    theory:
+      'Dmaj7 is one of the colours of Gymnopédie No. 1. Its notes are D, F♯, A and C♯, played here one after another rather than together.',
+    technique:
+      'D: string 4 open. F♯: string 4 fret 4. A: string 3 fret 2. C♯: string 2 fret 2. Keep each attack even across the three beats.',
+    create: 'Play the same notes in a different order and listen for how the colour shifts.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 6,
+    notes: [n(0, 4, 0), n(1, 4, 4), n(2, 3, 2), n(3, 2, 2), n(4, 3, 2), n(5, 4, 4)],
+  },
+  {
+    id: 'gym-gmaj7',
+    stage: 11,
+    title: 'A Gmaj7 colour',
+    beatsPerBar: 3,
+    goal: 'Walk through the notes of a Gmaj7 shape one at a time, in three beats.',
+    theory:
+      'Gmaj7 is another colour of Gymnopédie No. 1. Its notes are G, B, D and F♯, played here one after another rather than together.',
+    technique:
+      'G: string 3 open. B: string 2 open. D: string 2 fret 3. F♯: string 1 fret 2. Let every note ring clearly and keep the three-beat sway.',
+    create: 'Repeat the shape a little slower and let each new colour settle before moving on.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 6,
+    notes: [n(0, 3, 0), n(1, 2, 0), n(2, 2, 3), n(3, 1, 2), n(4, 2, 3), n(5, 2, 0)],
+  },
+  {
+    id: 'gym-waltz',
+    stage: 11,
+    title: 'Two colours in a waltz',
+    beatsPerBar: 3,
+    goal: 'Move between a Dmaj7 colour and a Gmaj7 colour across four gentle bars.',
+    theory:
+      'Gymnopédie No. 1 drifts between colours like these. Here Dmaj7 and Gmaj7 alternate over a three-beat waltz, with each note played on its own.',
+    technique:
+      'Dmaj7: D, A, C♯. Gmaj7: G, B, F♯. Keep the bass note of each bar soft and let the upper notes answer. Play one pitch at a time.',
+    create: 'Let the four bars loop and hum a slow line above them in your own time.',
+    startBpm: 50,
+    maxBpm: 80,
+    beats: 12,
+    notes: [
+      n(0, 4, 0),
+      n(1, 3, 2),
+      n(2, 2, 2),
+      n(3, 3, 0),
+      n(4, 2, 0),
+      n(5, 1, 2),
+      n(6, 4, 0),
+      n(7, 4, 4),
+      n(8, 3, 2),
+      n(9, 3, 0),
+      n(10, 2, 3),
+      n(11, 2, 0),
+    ],
   },
 ];
 export const lessonById = (id: string) => lessons.find((lesson) => lesson.id === id) ?? lessons[0];

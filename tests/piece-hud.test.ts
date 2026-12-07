@@ -512,3 +512,11 @@ it('words the pitch ear plainly, like the guitar course, and keeps the fallback 
   expect(earText('CREPE error: boom')).toBe('CREPE error: boom');
   for (const s of ['not needed', 'CREPE loading', 'CREPE ready (tiny)']) expect(earText(s)).not.toMatch(/CREPE/);
 });
+
+it('folds Foundations guidance away while a take runs without changing the ladder markup', () => {
+  const wizard = readFileSync(new URL('../src/piece/guitar-wizard.css', import.meta.url), 'utf8'),
+    hud = readFileSync(new URL('../src/piece/hud.ts', import.meta.url), 'utf8');
+  expect(wizard).toContain('main.foundations-running .act-more');
+  expect(wizard).toContain('main.foundations-running #piece-tempo');
+  expect(hud).toContain('export function ladderHtml');
+});
